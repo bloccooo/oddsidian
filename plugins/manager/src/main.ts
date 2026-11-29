@@ -231,7 +231,7 @@ export default class ManagerPlugin extends Plugin {
     await this.plugins.loadManifests();
   }
 
-  /** Bump every locked plugin to the latest published version. */
+  /** Bump every locked plugin to the latest published version, then install what's pinned. */
   async updateAll() {
     try {
       const registry = await this.fetchRegistry();
@@ -244,13 +244,12 @@ export default class ManagerPlugin extends Plugin {
           lock[id] = latest;
         }
       }
-      if (!bumped.length) {
-        new Notice("All team plugins are already on the latest version.");
-        return;
+      if (bumped.length) {
+        await this.writeLockfile(lock);
+        new Notice(`Lock file updated:\n${bumped.join("\n")}\n\nPush it so teammates get the update.`, 10_000);
       }
-      await this.writeLockfile(lock);
-      new Notice(`Lock file updated:\n${bumped.join("\n")}\n\nPush it so teammates get the update.`, 10_000);
-      await this.installFromLockfile(false);
+      // Always end with the pinned versions installed, even when nothing was bumped.
+      await this.installFromLockfile(true);
     } catch (e) {
       new Notice(`Odd Manager: ${e instanceof Error ? e.message : String(e)}`, 10_000);
     }

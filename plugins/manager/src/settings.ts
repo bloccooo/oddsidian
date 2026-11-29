@@ -50,7 +50,17 @@ export class ManagerSettingTab extends PluginSettingTab {
       .addButton((b) => b.setButtonText("Refresh").onClick(() => void this.loadTable(tableEl)))
       .addButton((b) =>
         b
+          .setButtonText("Install now")
+          .setTooltip("Install the pinned versions on this computer (doesn't change the lock file)")
+          .onClick(async () => {
+            await this.plugin.installFromLockfile(true);
+            await this.loadTable(tableEl);
+          })
+      )
+      .addButton((b) =>
+        b
           .setButtonText("Update all")
+          .setTooltip("Pin every team plugin to its latest version, then install")
           .setCta()
           .onClick(async () => {
             await this.plugin.updateAll();
