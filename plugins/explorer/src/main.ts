@@ -141,7 +141,7 @@ class ExplorerSettingTab extends PluginSettingTab {
       .setName("How it works")
       .setDesc(
         "Copy files or folders in Finder / Explorer, click a folder in the file list, then press ⌘V (Ctrl+V). " +
-          "Or right-click a folder → Paste files here. A copied picture is saved as a PNG."
+          "Or right-click a folder → Paste files here. A copied picture is saved as a PNG (Odd Images then makes pictures smaller WebP files)."
       );
 
     new Setting(containerEl).setName("Page icons").setHeading();

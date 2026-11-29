@@ -48,6 +48,8 @@ you). When on, opening a file opens its folders in the list and highlights it.
 Copy files or folders in Finder / Explorer, click a folder in the file list, press **⌘V /
 Ctrl+V**. Or right-click a folder → **Paste files here**. A copied picture (screenshot) is
 saved as `Pasted image <date>.png`. Existing files are never overwritten (`name 2.png`).
+Pasted files are announced to other plugins (`announceFilesAdded` in `@oddsidian/shared/obsidian`):
+Odd Images then turns the pictures into smaller WebP files.
 
 ## Page icons
 

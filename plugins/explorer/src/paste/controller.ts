@@ -1,4 +1,5 @@
 import { FileSystemAdapter, Notice, Platform, TFile, TFolder, type TAbstractFile, type View } from "obsidian";
+import { announceFilesAdded } from "@oddsidian/shared/obsidian";
 import type ExplorerPlugin from "../main";
 import { type ClipboardLike, readClipboardPaths } from "./clipboard";
 import { isInside, pastedImageName, uniqueName } from "./names";
@@ -131,6 +132,7 @@ export class PasteFiles {
     const destDir = path.join(adapter.getBasePath(), folder.isRoot() ? "" : folder.path);
     const where = folder.isRoot() ? "the vault" : `“${folder.name}”`;
     const taken = (name: string) => fs.existsSync(path.join(destDir, name));
+    const vaultPath = (name: string) => (folder.isRoot() ? name : `${folder.path}/${name}`);
 
     const sources = readClipboardPaths(clip, this.platform());
     try {
@@ -139,10 +141,12 @@ export class PasteFiles {
         if (image.isEmpty()) return;
         const name = uniqueName(pastedImageName(new Date()), taken);
         await fs.promises.writeFile(path.join(destDir, name), image.toPNG(), { flag: "wx" });
+        announceFilesAdded(app, [vaultPath(name)]);
         new Notice(`Pasted the picture into ${where} as “${name}”.`);
         return;
       }
       let count = 0;
+      const added: string[] = [];
       const skipped: string[] = [];
       for (const src of sources) {
         if (isInside(destDir, src, path.sep)) {
@@ -161,7 +165,9 @@ export class PasteFiles {
         if (st.isDirectory()) await fs.promises.cp(src, dest, { recursive: true, errorOnExist: true, force: false });
         else await fs.promises.copyFile(src, dest, fs.constants.COPYFILE_EXCL);
         count++;
+        added.push(vaultPath(name));
       }
+      announceFilesAdded(app, added);
       const what = count === 1 ? "1 item" : `${count} items`;
       new Notice(
         skipped.length

@@ -1,0 +1,36 @@
+/* Drag handle shown over the bottom-right corner of the hovered picture (DragResize). */
+.odd-img-handle {
+  position: fixed;
+  z-index: var(--layer-popover);
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--interactive-accent);
+  border: 2px solid var(--background-primary);
+  box-shadow: var(--shadow-s);
+  cursor: nwse-resize;
+  display: none;
+  touch-action: none;
+}
+
+.odd-img-handle.is-visible {
+  display: block;
+}
+
+.odd-img-handle-label {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  padding: 2px 6px;
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-message);
+  color: var(--text-on-accent);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+  pointer-events: none;
+  display: none;
+}
+
+.odd-img-handle.is-dragging .odd-img-handle-label {
+  display: block;
+}

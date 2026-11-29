@@ -75,3 +75,22 @@ export function newFileKindsFromPlugins(app: App): NewFileKind[] {
   }
   return out;
 }
+
+/**
+ * Tells the other Odd plugins that this person just added these files or folders (vault paths),
+ * e.g. Odd Explorer's paste. Any plugin with a public `filesAdded(paths: string[])` method gets
+ * them (Odd Images converts the pictures). Private plugin registry, guarded.
+ */
+export function announceFilesAdded(app: App, paths: string[]): void {
+  if (paths.length === 0) return;
+  const plugins = (app as unknown as { plugins?: { plugins?: Record<string, unknown> } }).plugins?.plugins ?? {};
+  for (const plugin of Object.values(plugins)) {
+    const fn = (plugin as { filesAdded?: unknown } | null)?.filesAdded;
+    if (typeof fn !== "function") continue;
+    try {
+      fn.call(plugin, paths);
+    } catch (e) {
+      console.warn("[oddsidian] a plugin's filesAdded() failed", e);
+    }
+  }
+}

@@ -61,6 +61,9 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
   a page (comments on the selection, or the whole page). Right-click a file or a canvas card works too.
   A 💬 mark shows where; the Comments panel (💬 in the left ribbon) has replies, _Resolve_ and a list
   of every open comment. Resolved comments vanish after a month.
+- **Pictures**: hover a picture in a note and drag the handle in its corner to resize it. Pictures you
+  paste or drop are saved as smaller WebP files (animated ones, SVGs and `*.raw.jpg`-style names are
+  left alone). Right-click a picture or folder → _Make pictures smaller_ for ones already there.
 - **Explorer extras**: single click opens files in Obsidian, **double-click** opens pictures,
   videos, spreadsheets… in their own app. The eye button shows hidden files (`.git`, `.obsidian`,
   `.gitignore`…). ⌘V / Ctrl+V on a folder pastes files copied in Finder / Explorer. _Add icon_
@@ -77,6 +80,7 @@ plugins/gallery/    odd-gallery: gallery view, lightbox, ```gallery code block
 plugins/file-info/  odd-file-info: File info sidebar tab
 plugins/explorer/   odd-explorer: show hidden dot-files, paste files from the OS, emoji page icons
 plugins/comments/   odd-comments: comment threads on text, files and canvas cards (.comments/)
+plugins/images/     odd-images: drag-to-resize pictures in notes, added pictures saved as WebP
 relay/              Node service (Hono): plugin registry now; share site + presence next
 shared/             TS types/helpers shared by plugins and relay (lock file, registry)
 vault-template/     .gitignore, .gitattributes (LFS), shared .obsidian settings for the vault
