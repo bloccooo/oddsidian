@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { parseTable } from "../src/model";
+import { arrange, filterRows, sortRows } from "../src/query";
+
+const t = () =>
+  parseTable(
+    [
+      '{"column":"n","name":"Name","type":"text"}',
+      '{"column":"d","name":"Done","type":"checkbox"}',
+      '{"column":"s","name":"Status","type":"tags","options":[{"id":"a","name":"Todo","color":"blue"},{"id":"b","name":"Doing","color":"red"},{"id":"c","name":"Later","color":"gray"}]}',
+      '{"column":"w","name":"Due","type":"date"}',
+      '{"row":"r1","n":"item 10","s":["b"],"w":"2026-02-01"}',
+      '{"row":"r2","n":"**item 2**","d":true,"s":["a","b"]}',
+      '{"row":"r3","d":true,"w":"2026-01-01"}'
+    ].join("\n")
+  );
+
+const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
+
+describe("sort", () => {
+  it("sorts text naturally, ignoring markup, empty last both ways", () => {
+    const table = t();
+    expect(ids(sortRows(table, table.rows, [{ col: "n", desc: false }]))).toEqual(["r2", "r1", "r3"]);
+    expect(ids(sortRows(table, table.rows, [{ col: "n", desc: true }]))).toEqual(["r1", "r2", "r3"]);
+  });
+
+  it("sorts tags by option order and dates by day", () => {
+    const table = t();
+    expect(ids(sortRows(table, table.rows, [{ col: "s", desc: false }]))).toEqual(["r2", "r1", "r3"]);
+    expect(ids(sortRows(table, table.rows, [{ col: "w", desc: false }]))).toEqual(["r3", "r1", "r2"]);
+  });
+
+  it("uses later rules to break ties", () => {
+    const table = t();
+    expect(
+      ids(
+        sortRows(table, table.rows, [
+          { col: "d", desc: true },
+          { col: "w", desc: false }
+        ])
+      )
+    ).toEqual(["r3", "r2", "r1"]);
+  });
+});
+
+describe("filter", () => {
+  it("combines rules with AND", () => {
+    const table = t();
+    table.view.filter = [
+      { col: "n", op: "contains", value: "ITEM" },
+      { col: "d", op: "checked", value: "" }
+    ];
+    expect(ids(filterRows(table, table.rows))).toEqual(["r2"]);
+  });
+
+  it("supports tags, dates and empty checks; ignores half-typed rules", () => {
+    const table = t();
+    table.view.filter = [{ col: "s", op: "has", value: "b" }];
+    expect(ids(filterRows(table, table.rows))).toEqual(["r1", "r2"]);
+    table.view.filter = [{ col: "w", op: "before", value: "2026-01-15" }];
+    expect(ids(filterRows(table, table.rows))).toEqual(["r3"]);
+    table.view.filter = [{ col: "n", op: "empty", value: "" }];
+    expect(ids(filterRows(table, table.rows))).toEqual(["r3"]);
+    table.view.filter = [{ col: "n", op: "contains", value: "" }];
+    expect(filterRows(table, table.rows)).toHaveLength(3);
+  });
+});
+
+describe("group", () => {
+  it("groups tags by first tag in option order, shows every option, empty group last", () => {
+    const table = t();
+    table.view.group = "s";
+    const a = arrange(table);
+    expect(a.groups.map((g) => [g.label, ids(g.rows)])).toEqual([
+      ["Todo", ["r2"]],
+      ["Doing", ["r1"]],
+      ["Later", []],
+      ["No Status", ["r3"]]
+    ]);
+    expect(a.groups[1]!.cells).toEqual({ s: ["b"] });
+  });
+
+  it("groups checkboxes into not checked / checked", () => {
+    const table = t();
+    table.view.group = "d";
+    expect(arrange(table).groups.map((g) => [g.label, ids(g.rows)])).toEqual([
+      ["Not Done", ["r1"]],
+      ["Done", ["r2", "r3"]]
+    ]);
+  });
+
+  it("counts shown rows after filtering", () => {
+    const table = t();
+    table.view.filter = [{ col: "d", op: "checked", value: "" }];
+    const a = arrange(table);
+    expect([a.shown, a.total]).toEqual([2, 3]);
+  });
+});

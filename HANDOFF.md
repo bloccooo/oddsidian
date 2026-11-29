@@ -105,6 +105,15 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
   pastes via `announceFilesAdded` (shared). Confirmed by the user: canvas drops (the rename
   updates the canvas node), resize in reading view, paste/drop into notes.
 
+- **odd-table 0.1.0 (built 2026-11-29, not yet tried in Obsidian)**: `.table` files, design in §5 +
+  the user's answers: view state (sort/filter/group/widths) **in the file, shared**; **one view** per
+  table; text cells allow **bold/italic** + links; a **long text** type (one ellipsed line, click →
+  floating textarea); **tags = multi-select with per-column options and colours** (Notion-like,
+  optional "one tag per row"); embedding `![[x.table]]` in notes **later**. Format: one JSON object
+  per line (header, one line per column, one per row with stable ids, a view line); see the plugin
+  README. Own sort/filter/group code (no TanStack: tiny data, easier to test). Undo/redo stack in
+  the view. Rewrites links in all `.table` files on rename. Next: user feedback round in Obsidian.
+
 - **Pinned Obsidian version: 1.15.1** (`TESTED_OBSIDIAN_VERSION` in `shared/`). Odd Manager's
   settings show it at the top and warn when the running Obsidian differs. Bump it only after
   re-testing the plugins (several use private APIs) on the new version.
@@ -165,7 +174,9 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
    "All open" list) and have the user try it, canvas parts especially.
 6. **odd-images**: built and confirmed working. Release 0.1.0 + odd-explorer 0.3.1 and
    pin odd-images in cembro. Later maybe: WASM encoder for animated GIFs.
-7. Then block editing / colour syntax (§5), then tables.
+7. **odd-table**: built (tables done before block editing, user's choice). Try it in Obsidian, fix
+   feedback, release 0.1.0 and pin in cembro. Later: `![[x.table]]` embeds, share-site rendering.
+8. Then block editing / colour syntax (§5).
 
 ---
 

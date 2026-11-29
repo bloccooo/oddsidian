@@ -68,6 +68,9 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
   videos, spreadsheets… in their own app. The eye button shows hidden files (`.git`, `.obsidian`,
   `.gitignore`…). ⌘V / Ctrl+V on a folder pastes files copied in Finder / Explorer. _Add icon_
   above a page title picks an emoji. Properties at the top of pages are kept quiet.
+- **Tables**: right-click a folder → _New table_. Click a cell to edit, click a column header for
+  its options (type, tags, sort, group…), drag the ⋮⋮ handle to move rows. Sort / Filter / Group
+  at the top are shared with the team.
 
 ## What's in this repo
 
@@ -81,6 +84,7 @@ plugins/file-info/  odd-file-info: File info sidebar tab
 plugins/explorer/   odd-explorer: show hidden dot-files, paste files from the OS, emoji page icons
 plugins/comments/   odd-comments: comment threads on text, files and canvas cards (.comments/)
 plugins/images/     odd-images: drag-to-resize pictures in notes, added pictures saved as WebP
+plugins/table/      odd-table: .table files: small tables with tags, dates, sort/filter/group
 relay/              Node service (Hono): plugin registry now; share site + presence next
 shared/             TS types/helpers shared by plugins and relay (lock file, registry)
 vault-template/     .gitignore, .gitattributes (LFS), shared .obsidian settings for the vault

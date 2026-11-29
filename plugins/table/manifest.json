@@ -1,0 +1,9 @@
+{
+  "id": "odd-table",
+  "name": "Odd Tables",
+  "version": "0.1.0",
+  "minAppVersion": "1.8.0",
+  "description": "Small tables of text, links, checkboxes, tags and dates in .table files, with sort, filter and group.",
+  "author": "blocco",
+  "isDesktopOnly": false
+}
