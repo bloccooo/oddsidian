@@ -1,3 +1,4 @@
+import { identityApi } from "@oddsidian/shared/identity";
 import { type App, PluginSettingTab, Setting } from "obsidian";
 import type GitSyncPlugin from "./main";
 
@@ -63,8 +64,32 @@ export class GitSyncSettingTab extends PluginSettingTab {
             })
         );
 
-    text("authorName", "Your name", "Shown in the history next to your changes. Stored on this device only.", "Ada");
-    text("authorEmail", "Your email", "Stored on this device only.", "ada@example.com");
+    const identity = identityApi(this.app);
+    const me = identity?.me();
+    if (identity && me?.email) {
+      new Setting(containerEl)
+        .setName("Your name and email")
+        .setDesc(`Your changes are saved as ${me.name} <${me.email}>, from your Odd Identity profile.`)
+        .addButton((b) => b.setButtonText("Edit profile").onClick(() => identity.openSettings()));
+    } else {
+      if (identity) {
+        new Setting(containerEl)
+          .setName("Your profile")
+          .setDesc(
+            me
+              ? "Add your email to your Odd Identity profile and git sync will use it; until then the fields below are used."
+              : "Set up your Odd Identity profile and git sync will use its name and email; until then the fields below are used."
+          )
+          .addButton((b) =>
+            b.setButtonText(me ? "Edit profile" : "Set up").onClick(() => {
+              if (me) identity.openSettings();
+              else void identity.setUp().then(() => this.display());
+            })
+          );
+      }
+      text("authorName", "Your name", "Shown in the history next to your changes. Stored on this device only.", "Ada");
+      text("authorEmail", "Your email", "Stored on this device only.", "ada@example.com");
+    }
     text("gitPath", "Git executable", "Leave empty unless git isn't found automatically.", "git");
     new Setting(containerEl)
       .setName("Check for teammates' changes every (minutes)")

@@ -140,6 +140,17 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
   settings show it at the top and warn when the running Obsidian differs. Bump it only after
   re-testing the plugins (several use private APIs) on the new version.
 
+- **odd-identity 0.1.0 (built 2026-11-29, not yet tried in Obsidian)**: team profiles, one file per
+  person `.people/<id>.json` (name, initial, colour, email, GitHub account; id = name slug + 4 chars,
+  never changes). "Which one is me" per device (local storage). Warning ribbon button while unset →
+  "Who are you?" (pick an existing profile = second computer, or create; prefilled from the old
+  comments / git-sync names). Other plugins use `@oddsidian/shared/identity` (`identityApi`,
+  `personDisplay`, `renderAvatar`, `oddIdentityChanged()` callback), no hard dependency.
+  **odd-comments 0.1.5**: messages store `authorId` next to `author` (resolved: `byId`), panel shows a
+  coloured initial badge and the profile's current name; without Odd Identity, the old name prompt.
+  **odd-git-sync 0.2.6**: name/email from the profile when it has an email; `.people/` labelled
+  "Team profile", commit message "update team profiles". Next: **presence** (§5) uses these profiles.
+
 ### Lessons / conventions (learned the hard way, keep following them)
 - **Settings tabs: every text in a `Setting` row** (`setName`/`setDesc`, fragments for code
   samples), never free `createDiv`/`<p>` text: the user finds it misaligned.
@@ -191,7 +202,8 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
 2. **git-sync conflict resolution UI** (§3): md line merge (`@codemirror/merge`),
    canvas semantic merge by node/edge id, per-file current/incoming for others.
 3. Manager: third-party plugins in the lock file (see "No plugin drift").
-4. Relay: Gitea webhook → pull vault → share site; presence WebSocket; per-user auth.
+4. Relay: Gitea webhook → pull vault → share site; presence WebSocket (next, on top of odd-identity);
+   per-user auth.
 5. **Release odd-comments 0.1.2** if not done (header button, click-to-jump cards, unified
    "All open" list) and have the user try it, canvas parts especially.
 6. **odd-images**: built and confirmed working. Release 0.1.0 + odd-explorer 0.3.1 and

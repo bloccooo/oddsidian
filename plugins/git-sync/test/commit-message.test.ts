@@ -43,6 +43,7 @@ describe("suggestCommitMessage", () => {
     expect(msg([m("Lore.md"), m(".comments/abc123.json"), m(".obsidian/app.json")])).toBe(
       "Edit Lore; update comments, update vault settings"
     );
+    expect(msg([m(".people/ada-k3f9.json")])).toBe("Update team profiles");
   });
 
   it("keeps 'edits' when there is nothing to describe", () => {

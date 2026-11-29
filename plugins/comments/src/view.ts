@@ -1,3 +1,4 @@
+import { personDisplay, renderAvatar } from "@oddsidian/shared/identity";
 import { ItemView, TFile, type WorkspaceLeaf, setIcon } from "obsidian";
 import { enterSends } from "./compose";
 import type CommentsPlugin from "./main";
@@ -230,7 +231,9 @@ export class CommentsView extends ItemView {
     for (const m of t.messages) {
       const msg = card.createDiv({ cls: "odd-comment-message" });
       const meta = msg.createDiv({ cls: "odd-comment-meta" });
-      meta.createSpan({ cls: "odd-comment-author", text: m.author || "Someone" });
+      const who = personDisplay(this.app, { id: m.authorId, name: m.author });
+      renderAvatar(meta, who, 18).addClass("odd-comment-avatar");
+      meta.createSpan({ cls: "odd-comment-author", text: who.name });
       meta.createSpan({
         cls: "odd-comment-time",
         text: timeAgo(m.at, now),
@@ -239,9 +242,13 @@ export class CommentsView extends ItemView {
       msg.createDiv({ cls: "odd-comment-text", text: m.text });
     }
     if (t.resolved) {
+      const resolver =
+        t.resolved.by || t.resolved.byId
+          ? personDisplay(this.app, { id: t.resolved.byId, name: t.resolved.by }).name
+          : "";
       card.createDiv({
         cls: "odd-comments-hint",
-        text: `Resolved${t.resolved.by ? ` by ${t.resolved.by}` : ""} ${timeAgo(t.resolved.at, now)}.`
+        text: `Resolved${resolver ? ` by ${resolver}` : ""} ${timeAgo(t.resolved.at, now)}.`
       });
       return;
     }

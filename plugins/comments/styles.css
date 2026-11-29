@@ -163,7 +163,7 @@
 .odd-comment-meta {
   display: flex;
   gap: var(--size-4-2);
-  align-items: baseline;
+  align-items: center;
 }
 .odd-comment-author {
   font-weight: var(--font-semibold);

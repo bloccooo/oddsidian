@@ -34,6 +34,15 @@ describe("thread files", () => {
     expect(parseThread(serializeThread(t))).toEqual(t);
   });
 
+  it("keeps Odd Identity ids next to the names", () => {
+    const t = thread({
+      messages: [{ author: "Alex", authorId: "alex-k3f9", at: "2026-11-01T10:00:00.000Z", text: "Hi" }],
+      resolved: { by: "Sam", byId: "sam-0a1b", at: "2026-11-02T00:00:00.000Z" }
+    });
+    expect(parseThread(serializeThread(t))).toEqual(t);
+    expect(serializeThread(thread())).not.toContain("authorId");
+  });
+
   it("rejects broken files and fills gaps", () => {
     expect(parseThread("{nope")).toBeNull();
     expect(parseThread(JSON.stringify({ path: "a.md" }))).toBeNull();

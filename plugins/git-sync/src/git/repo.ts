@@ -147,7 +147,9 @@ export class GitRepo {
     const name = a.name?.trim() || (await this.run(["config", "user.name"])).stdout.trim();
     const email = a.email?.trim() || (await this.run(["config", "user.email"])).stdout.trim();
     if (!name || !email) {
-      throw new GitSyncError("Please fill in your name and email in Settings → Git sync first.");
+      throw new GitSyncError(
+        "Please fill in your name and email first: Settings → Odd Identity (or Settings → Git sync)."
+      );
     }
   }
 

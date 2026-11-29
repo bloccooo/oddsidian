@@ -1,3 +1,4 @@
+import { identityApi } from "@oddsidian/shared/identity";
 import { singleLeaf } from "@oddsidian/shared/obsidian";
 import { FileSystemAdapter, Notice, Plugin, TFile, debounce } from "obsidian";
 import { suggestCommitMessage } from "./commit-message";
@@ -32,7 +33,7 @@ export default class GitSyncPlugin extends Plugin {
     this.repo = new GitRepo({
       cwd: adapter.getBasePath(),
       gitBinary: () => this.settings.gitPath,
-      author: () => ({ name: this.settings.authorName, email: this.settings.authorEmail })
+      author: () => this.author()
     });
 
     this.registerView(VIEW_TYPE, (leaf) => new GitSyncView(leaf, this));
@@ -113,6 +114,15 @@ export default class GitSyncPlugin extends Plugin {
   override onunload() {
     if (this.fetchTimer !== null) window.clearInterval(this.fetchTimer);
     this.explorer?.destroy();
+  }
+
+  /** Name and email saved with changes: the Odd Identity profile first, else this plugin's settings. */
+  author(): { name: string; email: string } {
+    const me = identityApi(this.app)?.me();
+    return {
+      name: me?.name || this.settings.authorName,
+      email: me?.email || this.settings.authorEmail
+    };
   }
 
   async persistSettings() {

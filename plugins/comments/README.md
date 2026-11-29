@@ -61,3 +61,11 @@ messages.
   `selectOnly`, `zoomToSelection`) and the `canvas:node-menu` event. Guarded: without them, canvas
   comments fall back to whole-file comments.
 - The vault `raw` event (file-system changes in dot-folders); polling covers it if it goes away.
+
+## Authors
+
+With **Odd Identity** installed, each message is signed with the person's profile: the thread
+file keeps the name as written (`author`) plus the profile id (`authorId`; `resolved.byId`), and
+the panel shows a round badge with their initial and colour and their _current_ name (so renames
+follow). Older messages without an id are matched to a profile by name. Without Odd Identity,
+the plugin asks for a plain name the first time, as before.

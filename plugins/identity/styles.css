@@ -1,0 +1,39 @@
+/* Left ribbon button while this person has no profile yet. */
+.side-dock-ribbon-action.odd-identity-missing {
+  color: var(--text-warning);
+}
+.side-dock-ribbon-action.odd-identity-missing:hover {
+  color: var(--text-warning);
+}
+
+.odd-identity-person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.odd-identity-initial {
+  width: 4em;
+  text-align: center;
+}
+
+.odd-identity-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 220px;
+}
+.odd-identity-swatch {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+.odd-identity-swatch.is-active {
+  outline: 2px solid var(--text-normal);
+  outline-offset: 1px;
+}

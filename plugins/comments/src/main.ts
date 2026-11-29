@@ -25,6 +25,7 @@ import {
   selectedNode,
   setNodeText
 } from "./canvas";
+import { identityApi, personDisplay } from "@oddsidian/shared/identity";
 import { callPlugins, singleLeaf } from "@oddsidian/shared/obsidian";
 import { askName, compose } from "./compose";
 import { commentMarkers, type MarkerHost, refreshEditorView } from "./editor";
@@ -42,6 +43,7 @@ import {
   markerText,
   removeMarker,
   renamedPath,
+  type CommentMessage,
   type Thread
 } from "./thread";
 import { COMMENTS_VIEW_TYPE, CommentsView } from "./view";
@@ -50,6 +52,12 @@ const AUTHOR_KEY = "odd-comments:author";
 /** git-sync already asks for a name: reuse it until the person sets one here. */
 const GIT_SYNC_AUTHOR_KEY = "odd-git-sync:authorName";
 const RESCAN_MS = 10_000;
+
+/** Who wrote a message: the name as written, plus the Odd Identity profile id when there is one. */
+interface Author {
+  author: string;
+  authorId?: string;
+}
 
 interface EditorWithCm {
   cm?: unknown;
@@ -122,24 +130,52 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     void this.openPanel({ thread: id });
   }
 
+  authorName(m: CommentMessage): string {
+    return personDisplay(this.app, { id: m.authorId, name: m.author }).name;
+  }
+
   // ------------------------------------------------------------ identity
 
-  get author(): string {
+  /** Odd Identity calls this when a profile changes: redraw names and badges. */
+  oddIdentityChanged() {
+    this.refreshSoon();
+  }
+
+  /** Name typed in this plugin. Only used when Odd Identity isn't installed. */
+  get localName(): string {
     const own = this.app.loadLocalStorage(AUTHOR_KEY) as unknown;
     if (typeof own === "string" && own.trim()) return own.trim();
     const git = this.app.loadLocalStorage(GIT_SYNC_AUTHOR_KEY) as unknown;
     return typeof git === "string" ? git.trim() : "";
   }
 
-  set author(name: string) {
+  set localName(name: string) {
     this.app.saveLocalStorage(AUTHOR_KEY, name.trim());
   }
 
-  private async ensureAuthor(): Promise<string | null> {
-    if (this.author) return this.author;
+  /** The person commenting on this device, or null if we don't know yet. */
+  private currentAuthor(): Author | null {
+    const api = identityApi(this.app);
+    if (api) {
+      const me = api.me();
+      return me ? { author: me.name, authorId: me.id } : null;
+    }
+    const name = this.localName;
+    return name ? { author: name } : null;
+  }
+
+  /** The current author, asking who they are (Odd Identity's setup, else just a name) if needed. */
+  private async ensureAuthor(): Promise<Author | null> {
+    const known = this.currentAuthor();
+    if (known) return known;
+    const api = identityApi(this.app);
+    if (api) {
+      const me = await api.setUp();
+      return me ? { author: me.name, authorId: me.id } : null;
+    }
     const name = await askName(this.app);
-    if (name) this.author = name;
-    return name;
+    if (name) this.localName = name;
+    return name ? { author: name } : null;
   }
 
   // ------------------------------------------------------------ commands & menus
@@ -233,25 +269,30 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
 
   // ------------------------------------------------------------ creating threads
 
-  private async startThread(
-    title: string,
-    quote: string | undefined
-  ): Promise<{ text: string; author: string } | null> {
-    const known = this.author;
+  private async startThread(title: string, quote: string | undefined): Promise<({ text: string } & Author) | null> {
+    let known = this.currentAuthor();
+    // With Odd Identity, set up the profile first; without it, the compose window asks a name.
+    if (!known && identityApi(this.app)) {
+      known = await this.ensureAuthor();
+      if (!known) return null;
+    }
     const r = await compose(this.app, { title, quote, askName: !known });
     if (!r) return null;
-    if (r.name) this.author = r.name;
-    return { text: r.text, author: r.name || known };
+    if (r.name) {
+      this.localName = r.name;
+      known = { author: r.name };
+    }
+    return { text: r.text, ...(known ?? { author: "" }) };
   }
 
-  private newThread(path: string, first: { text: string; author: string }, extra: Partial<Thread>): Thread {
+  private newThread(path: string, first: { text: string } & Author, extra: Partial<Thread>): Thread {
     const now = new Date().toISOString();
     return {
       id: this.store.newId(),
       path,
       anchor: "file",
       created: now,
-      messages: [{ author: first.author, at: now, text: first.text }],
+      messages: [{ ...authorFields(first), at: now, text: first.text }],
       ...extra
     };
   }
@@ -330,7 +371,8 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     if (!t) return false;
     const author = await this.ensureAuthor();
     if (!author) return false;
-    const next: Thread = { ...t, messages: [...t.messages, { author, at: new Date().toISOString(), text }] };
+    const message = { ...authorFields(author), at: new Date().toISOString(), text };
+    const next: Thread = { ...t, messages: [...t.messages, message] };
     await this.store.save(next);
     return true;
   }
@@ -338,7 +380,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
   async resolve(id: string) {
     const t = this.store.get(id);
     if (!t || t.resolved) return;
-    const by = this.author;
+    const by = this.currentAuthor();
     try {
       await this.removeMarkerFromFile(t);
     } catch (e) {
@@ -346,7 +388,15 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     }
     // The mark is gone, so a reopened thread is about the whole file (or its canvas card).
     const anchor = t.anchor === "marker" ? (t.node ? "node" : "file") : t.anchor;
-    await this.store.save({ ...t, anchor, resolved: { by, at: new Date().toISOString() } });
+    await this.store.save({
+      ...t,
+      anchor,
+      resolved: {
+        by: by?.author ?? "",
+        ...(by?.authorId ? { byId: by.authorId } : {}),
+        at: new Date().toISOString()
+      }
+    });
   }
 
   async reopen(id: string) {
@@ -560,6 +610,11 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
   }
 }
 
+/** Just the author fields, in file order (no stray `authorId: undefined`). */
+function authorFields(a: Author): Author {
+  return a.authorId ? { author: a.author, authorId: a.authorId } : { author: a.author };
+}
+
 class CommentsSettingTab extends PluginSettingTab {
   constructor(
     app: App,
@@ -571,17 +626,35 @@ class CommentsSettingTab extends PluginSettingTab {
   override display() {
     const { containerEl } = this;
     containerEl.empty();
-    new Setting(containerEl)
-      .setName("Your name")
-      .setDesc("Shown on your comments. Saved on this computer only (not shared with the vault).")
-      .addText((t) =>
-        t
-          .setPlaceholder("Alex")
-          .setValue(this.plugin.author)
-          .onChange((v) => {
-            this.plugin.author = v;
+    const identity = identityApi(this.app);
+    if (identity) {
+      const me = identity.me();
+      new Setting(containerEl)
+        .setName("Your name")
+        .setDesc(
+          me
+            ? `Your comments are signed ${me.name}, with your badge from Odd Identity.`
+            : "Comes from your Odd Identity profile, which isn't set up yet."
+        )
+        .addButton((b) =>
+          b.setButtonText(me ? "Edit profile" : "Set up").onClick(() => {
+            if (me) identity.openSettings();
+            else void identity.setUp().then(() => this.display());
           })
-      );
+        );
+    } else {
+      new Setting(containerEl)
+        .setName("Your name")
+        .setDesc("Shown on your comments. Saved on this computer only (not shared with the vault).")
+        .addText((t) =>
+          t
+            .setPlaceholder("Alex")
+            .setValue(this.plugin.localName)
+            .onChange((v) => {
+              this.plugin.localName = v;
+            })
+        );
+    }
 
     new Setting(containerEl).setName("How it works").setHeading();
     new Setting(containerEl)

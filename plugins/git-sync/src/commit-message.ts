@@ -1,4 +1,4 @@
-import { isCommentPath, isSettingsPath } from "./file-state";
+import { isCommentPath, isProfilePath, isSettingsPath } from "./file-state";
 import type { FileChange } from "./git/status";
 
 const MAX_LENGTH = 72;
@@ -60,10 +60,17 @@ export function suggestCommitMessage(changes: FileChange[]): string {
   const content = changes.filter((c) => !isSettingsPath(c.path));
   const hidden = changes.filter((c) => isSettingsPath(c.path));
   const comments = hidden.some((c) => isCommentPath(c.path));
-  const settings = hidden.some((c) => !isCommentPath(c.path));
+  const profiles = hidden.some((c) => isProfilePath(c.path));
+  const settings = hidden.some((c) => !isCommentPath(c.path) && !isProfilePath(c.path));
   if (changes.length === 0) return "edits";
-  // "update comments", "update vault settings" or both.
-  const extra = [comments ? "update comments" : "", settings ? "update vault settings" : ""].filter(Boolean).join(", ");
+  // e.g. "update comments, update vault settings".
+  const extra = [
+    comments ? "update comments" : "",
+    profiles ? "update team profiles" : "",
+    settings ? "update vault settings" : ""
+  ]
+    .filter(Boolean)
+    .join(", ");
   if (content.length === 0) return capitalize(extra);
 
   const groups = new Map<Verb, FileChange[]>();

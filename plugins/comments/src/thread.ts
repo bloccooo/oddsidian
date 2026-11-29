@@ -11,7 +11,10 @@ export const ARCHIVE_DIR = `${COMMENTS_DIR}/archive`;
 export const ARCHIVE_DAYS = 30;
 
 export interface CommentMessage {
+  /** Name as written (kept so the thread stays readable without Odd Identity). */
   author: string;
+  /** Odd Identity profile id, when the author had one. */
+  authorId?: string;
   /** ISO date. */
   at: string;
   text: string;
@@ -39,7 +42,7 @@ export interface Thread {
   quote?: string;
   /** ISO date. */
   created: string;
-  resolved?: { by: string; at: string };
+  resolved?: { by: string; byId?: string; at: string };
   messages: CommentMessage[];
 }
 
@@ -88,11 +91,13 @@ export function parseThread(text: string, fallbackId?: string): Thread | null {
     if (!m || typeof m !== "object") continue;
     const msg = m as Record<string, unknown>;
     if (typeof msg.text !== "string") continue;
-    messages.push({
+    const message: CommentMessage = {
       author: typeof msg.author === "string" ? msg.author : "",
       at: typeof msg.at === "string" ? msg.at : "",
       text: msg.text
-    });
+    };
+    if (typeof msg.authorId === "string" && msg.authorId) message.authorId = msg.authorId;
+    messages.push(message);
   }
   const anchor: Anchor =
     r.anchor === "marker" || r.anchor === "node" || (r.anchor === "cell" && typeof r.row === "string")
@@ -112,6 +117,7 @@ export function parseThread(text: string, fallbackId?: string): Thread | null {
   const res = r.resolved as Record<string, unknown> | undefined;
   if (res && typeof res === "object" && typeof res.at === "string") {
     thread.resolved = { by: typeof res.by === "string" ? res.by : "", at: res.at };
+    if (typeof res.byId === "string" && res.byId) thread.resolved.byId = res.byId;
   }
   return thread;
 }
@@ -124,8 +130,16 @@ export function serializeThread(t: Thread): string {
   if (t.col) out.col = t.col;
   if (t.quote) out.quote = t.quote;
   out.created = t.created;
-  if (t.resolved) out.resolved = { by: t.resolved.by, at: t.resolved.at };
-  out.messages = t.messages.map((m) => ({ author: m.author, at: m.at, text: m.text }));
+  if (t.resolved) {
+    out.resolved = t.resolved.byId
+      ? { by: t.resolved.by, byId: t.resolved.byId, at: t.resolved.at }
+      : { by: t.resolved.by, at: t.resolved.at };
+  }
+  out.messages = t.messages.map((m) =>
+    m.authorId
+      ? { author: m.author, authorId: m.authorId, at: m.at, text: m.text }
+      : { author: m.author, at: m.at, text: m.text }
+  );
   return `${JSON.stringify(out, null, 2)}\n`;
 }
 
