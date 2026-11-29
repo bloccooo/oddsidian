@@ -1,5 +1,5 @@
 import { singleLeaf } from "@oddsidian/shared/obsidian";
-import { FileSystemAdapter, FileView, Notice, Plugin, TFile, debounce } from "obsidian";
+import { FileSystemAdapter, Notice, Plugin, TFile, debounce } from "obsidian";
 import { suggestCommitMessage } from "./commit-message";
 import { askCommitMessage, confirmModal } from "./commit-modal";
 import { ExplorerHighlighter } from "./explorer";
@@ -21,8 +21,6 @@ export default class GitSyncPlugin extends Plugin {
   private statusBar!: HTMLElement;
   private explorer!: ExplorerHighlighter;
   private fetchTimer: number | null = null;
-  /** "Push page changes" header buttons, one per open file view. */
-  private pageActions = new Map<FileView, HTMLElement>();
 
   override async onload() {
     const adapter = this.app.vault.adapter;
@@ -95,14 +93,8 @@ export default class GitSyncPlugin extends Plugin {
       })
     );
 
-    this.registerEvent(
-      this.app.workspace.on("file-open", () => {
-        this.renderStatusBar();
-        this.renderPageActions();
-      })
-    );
+    this.registerEvent(this.app.workspace.on("file-open", () => this.renderStatusBar()));
     this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.renderStatusBar()));
-    this.registerEvent(this.app.workspace.on("layout-change", () => this.renderPageActions()));
 
     const refreshSoon = debounce(() => void this.refresh(), 1000, true);
     this.registerEvent(this.app.vault.on("modify", refreshSoon));
@@ -121,8 +113,6 @@ export default class GitSyncPlugin extends Plugin {
   override onunload() {
     if (this.fetchTimer !== null) window.clearInterval(this.fetchTimer);
     this.explorer?.destroy();
-    for (const el of this.pageActions.values()) el.remove();
-    this.pageActions.clear();
   }
 
   async persistSettings() {
@@ -259,7 +249,6 @@ export default class GitSyncPlugin extends Plugin {
   private render() {
     this.renderRibbon();
     this.renderStatusBar();
-    this.renderPageActions();
     this.explorer.update(this.state);
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       if (leaf.view instanceof GitSyncView) leaf.view.setSyncData(this.state, this.lastError, this.busy);
@@ -298,28 +287,6 @@ export default class GitSyncPlugin extends Plugin {
     this.statusBar.addClass(`is-${st}`);
     this.statusBar.setText(FILE_STATE_LABEL[st]);
     this.statusBar.setAttr("aria-label", "This file's sync state. Click for the sync panel.");
-  }
-
-  /** Header button on each open page, visible only while that page has unsynced changes. */
-  private renderPageActions() {
-    const alive = new Set<FileView>();
-    this.app.workspace.iterateAllLeaves((leaf) => {
-      const view = leaf.view;
-      if (!(view instanceof FileView) || view.getViewType() === VIEW_TYPE) return;
-      alive.add(view);
-      let el = this.pageActions.get(view);
-      if (!el) {
-        el = view.addAction("upload", "Push page changes", () => {
-          if (view.file) void this.pushFile(view.file.path);
-        });
-        el.addClass("odd-git-sync-page-action");
-        this.pageActions.set(view, el);
-      }
-      const st = view.file ? fileSyncState(this.state, view.file.path) : null;
-      el.toggle(st === "changed" || st === "new");
-    });
-    // Forget views that were closed.
-    for (const view of [...this.pageActions.keys()]) if (!alive.has(view)) this.pageActions.delete(view);
   }
 
   async openView() {

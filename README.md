@@ -38,7 +38,7 @@ If the vault is shared with git, you can push the changes so teammates get this 
 - The **status bar** (bottom right) tells you about the page you're on:
   ✓ Synced, ● Not synced, ↑ Not pushed yet, ↓ Teammate changes to get.
 - Unsynced files are **coloured in the file list** (M = modified, A = new).
-- On a page with changes, **Push page changes** (top right) sends only that page.
+- To send only one page: right-click it (or its tab's ⋯ menu) → **Push only this file**.
 - Click the status bar for the **sync panel**: every changed file, with _Push_ and
   _Discard_ per file, and a _Vault settings_ section for hidden Obsidian settings.
 - If git says your changes clash with a teammate's, nothing is lost: the sync is

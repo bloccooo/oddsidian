@@ -1,4 +1,5 @@
 import { Notice, Plugin, TFolder, normalizePath, type TAbstractFile } from "obsidian";
+import type { NewFileKind } from "@oddsidian/shared/obsidian";
 import { CODE_VIEW_TYPE, CodeView } from "./code/view";
 import { RESERVED_EXTENSIONS } from "./code/languages";
 import { nameFromFigmaUrl, safeFileName, serializeFigmaFile } from "./figma/file";
@@ -62,6 +63,11 @@ export default class FileViewsPlugin extends Plugin {
   hasViewType(type: string): boolean {
     const registry = (this.app as unknown as { viewRegistry?: { viewByType?: Record<string, unknown> } }).viewRegistry;
     return !!registry?.viewByType?.[type];
+  }
+
+  /** Entries for Odd Explorer's "New…" menu (see NewFileKind). */
+  newFileKinds(): NewFileKind[] {
+    return [{ title: "Figma link", icon: "figma", create: (folder) => this.newFigmaLink(folder) }];
   }
 
   refreshCodeViews() {

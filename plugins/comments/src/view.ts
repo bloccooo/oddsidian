@@ -158,13 +158,7 @@ export class CommentsView extends ItemView {
       .sort((a, b) => (b.resolved?.at ?? "").localeCompare(a.resolved?.at ?? ""));
 
     if (!open.length) {
-      root.createDiv({
-        cls: "odd-comments-empty",
-        text:
-          file?.extension === "md"
-            ? "No comments here. Select some text, right-click → Add comment (or use the button above)."
-            : "No comments here."
-      });
+      root.createDiv({ cls: "odd-comments-empty", text: "No comments here." });
     }
     for (const t of open) this.card(root, t, this.fileText);
 

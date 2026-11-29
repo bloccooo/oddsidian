@@ -512,7 +512,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
         "aria-label",
         count
           ? `${count === 1 ? "1 open comment" : `${count} open comments`} (with text selected: comment on it)`
-          : "Add comment (on the selected text, or on the whole page)"
+          : "Add comment"
       );
     });
     for (const view of [...this.headerActions.keys()]) if (!alive.has(view)) this.headerActions.delete(view);

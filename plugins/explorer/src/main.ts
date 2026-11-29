@@ -1,8 +1,10 @@
 import { type App, Platform, Plugin, PluginSettingTab, Setting } from "obsidian";
+import { NewFileMenu } from "./create/controller";
 import { HiddenFiles } from "./hidden/controller";
 import { DEFAULT_HIDDEN_PATTERNS, parsePatterns } from "./hidden/plan";
 import { PageIcons } from "./icons/controller";
 import { ClickToOpen } from "./open/controller";
+import { TidyButtons } from "./tidy/controller";
 import { PasteFiles } from "./paste/controller";
 
 /** Shared with the team (data.json is committed). Whether hidden files are shown is personal. */
@@ -11,14 +13,22 @@ interface ExplorerSettings {
   hiddenPatterns: string[];
   /** Smaller, quieter properties block at the top of pages. */
   minimalProperties: boolean;
+  /** Hide the Canvas plugin's icon in the left bar (the New… menu makes canvases). */
+  hideCanvasRibbon: boolean;
 }
 
-const DEFAULT_SETTINGS: ExplorerSettings = { hiddenPatterns: DEFAULT_HIDDEN_PATTERNS, minimalProperties: true };
+const DEFAULT_SETTINGS: ExplorerSettings = {
+  hiddenPatterns: DEFAULT_HIDDEN_PATTERNS,
+  minimalProperties: true,
+  hideCanvasRibbon: true
+};
 
 export default class ExplorerPlugin extends Plugin {
   override settings: ExplorerSettings = DEFAULT_SETTINGS;
   private hidden: HiddenFiles | null = null;
   private icons: PageIcons | null = null;
+  private newFiles: NewFileMenu | null = null;
+  tidy: TidyButtons | null = null;
 
   override async onload() {
     this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<ExplorerSettings> | null) };
@@ -26,6 +36,10 @@ export default class ExplorerPlugin extends Plugin {
 
     this.icons = new PageIcons(this);
     this.icons.load();
+    this.newFiles = new NewFileMenu(this);
+    this.newFiles.load();
+    this.tidy = new TidyButtons(this);
+    this.tidy.load();
     this.applyBodyClasses();
     if (Platform.isDesktopApp) {
       this.hidden = new HiddenFiles(this);
@@ -38,6 +52,8 @@ export default class ExplorerPlugin extends Plugin {
   override onunload() {
     this.hidden?.unload();
     this.icons?.unload();
+    this.newFiles?.unload();
+    this.tidy?.unload();
     document.body.removeClass("odd-minimal-properties");
   }
 
@@ -45,6 +61,7 @@ export default class ExplorerPlugin extends Plugin {
     await this.saveData(this.settings);
     this.applyBodyClasses();
     this.hidden?.rescanSoon();
+    this.tidy?.apply();
   }
 
   private applyBodyClasses() {
@@ -84,6 +101,23 @@ class ExplorerSettingTab extends PluginSettingTab {
         t.inputEl.rows = 6;
       });
 
+    new Setting(containerEl).setName("New files").setHeading();
+    new Setting(containerEl)
+      .setName("How it works")
+      .setDesc(
+        "The page-with-a-plus button at the top of the file list (next to New note and New folder) makes " +
+          "other kinds of files: a canvas, a Figma link, or a text or code file with the extension you choose."
+      );
+    new Setting(containerEl)
+      .setName("Hide the canvas icon in the left bar")
+      .setDesc("Obsidian's “Create new canvas” icon isn't needed: the menu above makes canvases. Shared with the team.")
+      .addToggle((t) =>
+        t.setValue(this.plugin.settings.hideCanvasRibbon).onChange(async (v) => {
+          this.plugin.settings.hideCanvasRibbon = v;
+          await this.plugin.persistSettings();
+        })
+      );
+
     new Setting(containerEl).setName("Opening files").setHeading();
     new Setting(containerEl)
       .setName("How it works")
@@ -91,6 +125,15 @@ class ExplorerSettingTab extends PluginSettingTab {
         "In the file list, a single click always opens the file inside Obsidian. Double-click a picture, " +
           "video, spreadsheet or other file to open it in its own app (Photoshop, Excel…)."
       );
+    const tidy = this.plugin.tidy;
+    if (tidy) {
+      new Setting(containerEl)
+        .setName("Show the open file in the file list")
+        .setDesc(
+          "When you open a file, the file list opens its folders, scrolls to it and highlights it. " + "Just for you."
+        )
+        .addToggle((t) => t.setValue(tidy.autoReveal).onChange((v) => (tidy.autoReveal = v)));
+    }
 
     new Setting(containerEl).setName("Pasting files").setHeading();
     new Setting(containerEl)

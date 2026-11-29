@@ -39,21 +39,51 @@ export class PasteFiles {
       })
     );
 
+    this.plugin.registerDomEvent(document, "pointerdown", (e) => (this.lastClicked = e.target as HTMLElement), true);
+    // Windows / Linux: ⌘V / Ctrl+V reaches the page as a key press.
     this.plugin.registerDomEvent(
       document,
       "keydown",
       (e) => {
         if (e.key.toLowerCase() !== "v" || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
-        const target = e.target as HTMLElement | null;
-        const explorerEl = target?.closest?.('.workspace-leaf-content[data-type="file-explorer"]');
-        if (!explorerEl || target?.closest("input, textarea, [contenteditable=true]")) return;
-        if (!this.hasSomethingToPaste()) return;
-        e.preventDefault();
-        e.stopPropagation();
-        void this.pasteInto(this.selectedFolder(explorerEl as HTMLElement, target));
+        if (this.tryPaste(e.target as HTMLElement | null)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
       },
       true
     );
+    // macOS: the Edit menu catches ⌘V before the page sees the key, then sends a "paste"
+    // event to whatever has focus (the file list, when it's selected).
+    this.plugin.registerDomEvent(
+      document,
+      "paste",
+      (e) => {
+        let target = e.target as HTMLElement | null;
+        // Nothing focused (the event lands on the page body): use where you last clicked.
+        if (!target || target === document.body) target = this.lastClicked;
+        if (this.tryPaste(target)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      },
+      true
+    );
+  }
+
+  private lastPaste = 0;
+  private lastClicked: HTMLElement | null = null;
+
+  /** Pastes if `target` is in the file list (not a text box) and there's something to paste. */
+  private tryPaste(target: HTMLElement | null): boolean {
+    const explorerEl = target?.closest?.('.workspace-leaf-content[data-type="file-explorer"]');
+    if (!explorerEl || target?.closest("input, textarea, [contenteditable=true]")) return false;
+    if (!this.hasSomethingToPaste()) return false;
+    // A key press and the paste event it causes are one paste.
+    if (Date.now() - this.lastPaste < 500) return true;
+    this.lastPaste = Date.now();
+    void this.pasteInto(this.selectedFolder(explorerEl as HTMLElement, target));
+    return true;
   }
 
   private clipboard(): ElectronClipboard | null {

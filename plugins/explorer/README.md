@@ -12,6 +12,24 @@ Some parts stay hidden because they're huge or change every few seconds (`.git/o
 `.git/lfs`, `.obsidian/workspace.json`, `.DS_Store`…). The list is in
 _Settings → Odd Explorer_ (shared with the team).
 
+## New files
+
+The **page-with-a-plus** button at the top of the file list (after New note and New folder)
+opens a menu: **Canvas**, **Figma link** (from Odd File Views) and **Text or code file…**, which
+asks for a name and an extension (`py`, `json`, `gd`…). Files go where New note would put them.
+
+Other plugins can add entries: a public `newFileKinds(): NewFileKind[]` method on the plugin
+(type in `@oddsidian/shared/obsidian`) is picked up each time the menu opens.
+
+Obsidian's own **Create new canvas** icon in the left bar is hidden, since the menu does the same
+(setting, shared with the team).
+
+## Show the open file
+
+Obsidian's **Auto-reveal current file** button is gone from the file list; it's a setting
+instead (_Settings → Odd Explorer → Show the open file in the file list_, on by default, just for
+you). When on, opening a file opens its folders in the list and highlights it.
+
 ## Opening files
 
 - **Single click** always opens the file inside Obsidian. Files Obsidian can't show (`.psd`,
@@ -40,6 +58,7 @@ properties block at all: _Settings → Editor → Properties in document → Hid
 
 ## Fragile bits
 
-Showing hidden files uses a private Obsidian function (`vault.onChange`); the click handling,
+Showing hidden files uses a private Obsidian function (`vault.onChange`); hiding the canvas icon
+and the auto-reveal button reads Obsidian's left bar and file list internals; the click handling,
 icon placement and paste target read the file list's internal HTML. They're guarded and fail
 silently, but an Obsidian update can break them.

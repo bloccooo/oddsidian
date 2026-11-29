@@ -22,6 +22,7 @@ import {
 } from "../src/paste/clipboard";
 import { doubleClickOpensDefaultApp, looksLikeText } from "../src/open/rules";
 import { isInside, pastedImageName, uniqueName } from "../src/paste/names";
+import { normalizeExtension, safeBaseName, uniqueFilePath } from "../src/create/names";
 import { buildIconCss, matchesQuery, normalizeIcon, pushRecent } from "../src/icons/value";
 
 const entry = (p: string, type: "file" | "folder" = "file", mtime = 1): DiskEntry => ({
@@ -234,5 +235,27 @@ describe("click to open", () => {
     expect(looksLikeText(new TextEncoder().encode("*.png filter=lfs\n"))).toBe(true);
     expect(looksLikeText(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 1]))).toBe(false);
     expect(looksLikeText(new Uint8Array())).toBe(true);
+  });
+});
+
+describe("new files: names", () => {
+  it("normalizes extensions", () => {
+    expect(normalizeExtension(" .PY ")).toBe("py");
+    expect(normalizeExtension("tscn")).toBe("tscn");
+    expect(normalizeExtension("")).toBeNull();
+    expect(normalizeExtension("a b")).toBeNull();
+    expect(normalizeExtension("tar.gz")).toBeNull();
+  });
+
+  it("cleans base names", () => {
+    expect(safeBaseName("  My: file? ")).toBe("My file");
+    expect(safeBaseName("...")).toBe("Untitled");
+    expect(safeBaseName("")).toBe("Untitled");
+  });
+
+  it("finds a free path", () => {
+    const taken = new Set(["Art/Untitled.canvas", "Art/Untitled 2.canvas"]);
+    expect(uniqueFilePath("Art", "Untitled", "canvas", (p) => taken.has(p))).toBe("Art/Untitled 3.canvas");
+    expect(uniqueFilePath("", "notes", "txt", () => false)).toBe("notes.txt");
   });
 });

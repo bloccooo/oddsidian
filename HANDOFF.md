@@ -23,8 +23,8 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
     settings" (hidden dot-files with readable names), "Saved, not pushed yet", "From
     teammates"; per-file **Push** and **Discard** (with confirm).
   - Status bar = **current file's** state (✓ Synced / ● Not synced / ↑ Not pushed /
-    ↓ Teammate changes / ! Conflict). "Push page changes" header button, visible only
-    when the page has changes. File explorer highlights unsynced files + folders via a
+    ↓ Teammate changes / ! Conflict). No per-page header button (removed: push one
+    page via its right-click / tab menu or the sync panel). File explorer highlights unsynced files + folders via a
     generated `<style>` keyed on `data-path` (private DOM attr; fails silently).
   - Safety: refuses without git / git-lfs, off `main`, vault ≠ repo root, half-finished
     rebase (→ "Repair unfinished sync" command), no author name/email (settings, stored

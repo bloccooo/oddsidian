@@ -224,8 +224,3 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
-/* ---- "Push page changes" header button ---- */
-.odd-git-sync-page-action {
-  color: var(--odd-git-changed);
-}

@@ -1,6 +1,6 @@
 // Small Obsidian helpers shared by the plugins. Import from "@oddsidian/shared/obsidian"
 // (kept out of the main entry so the relay never pulls in Obsidian types).
-import { type App, Notice, Platform, type WorkspaceLeaf } from "obsidian";
+import { type App, Notice, Platform, type TFolder, type WorkspaceLeaf } from "obsidian";
 
 interface AppWithPrivates {
   openWithDefaultApp?: (path: string) => void;
@@ -43,4 +43,35 @@ export async function singleLeaf(app: App, type: string, create = true): Promise
   const leaf = app.workspace.getRightLeaf(false);
   await leaf?.setViewState({ type, active: false });
   return leaf;
+}
+
+/**
+ * An entry in Odd Explorer's "New…" menu (top of the file list). Any plugin can add some by
+ * having a public `newFileKinds(): NewFileKind[]` method: the explorer asks every enabled
+ * plugin each time the menu opens, so nothing breaks when one is missing or reloading.
+ */
+export interface NewFileKind {
+  /** Menu text, e.g. "Figma link". */
+  title: string;
+  /** Lucide icon name. */
+  icon: string;
+  /** Creates the file in `folder` (and usually opens it). */
+  create: (folder: TFolder) => void;
+}
+
+/** Collects `newFileKinds()` from every enabled plugin. Private plugin registry, guarded. */
+export function newFileKindsFromPlugins(app: App): NewFileKind[] {
+  const plugins = (app as unknown as { plugins?: { plugins?: Record<string, unknown> } }).plugins?.plugins ?? {};
+  const out: NewFileKind[] = [];
+  for (const plugin of Object.values(plugins)) {
+    const fn = (plugin as { newFileKinds?: unknown } | null)?.newFileKinds;
+    if (typeof fn !== "function") continue;
+    try {
+      const kinds = fn.call(plugin) as unknown;
+      if (Array.isArray(kinds)) out.push(...(kinds as NewFileKind[]));
+    } catch (e) {
+      console.warn("[oddsidian] a plugin's newFileKinds() failed", e);
+    }
+  }
+  return out;
 }

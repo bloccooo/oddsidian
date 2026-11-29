@@ -1,9 +1,9 @@
 {
   "id": "odd-explorer",
   "name": "Odd Explorer",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "minAppVersion": "1.8.0",
-  "description": "File list extras: show hidden files, single click stays in Obsidian, double-click opens in the default app, paste files, emoji page icons.",
+  "description": "File list extras: new canvas or code file menu, show hidden files, single click stays in Obsidian, double-click opens in the default app, paste files, emoji page icons.",
   "author": "blocco",
   "isDesktopOnly": false
 }

@@ -166,3 +166,8 @@ body.odd-minimal-properties .metadata-container:not(:hover):not(:focus-within) .
   display: flex;
   gap: var(--size-4-2);
 }
+
+/* ---- Obsidian buttons we tidy away (canvas icon in the left bar, auto-reveal) ---- */
+.odd-tidy-hidden {
+  display: none !important;
+}
