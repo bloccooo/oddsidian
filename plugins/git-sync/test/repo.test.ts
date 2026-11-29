@@ -87,62 +87,62 @@ describe("preflight", () => {
   it("refuses to push without an author identity", async () => {
     const anon = new GitRepo({ cwd: alice.cwd });
     write(anon, "x.md", "x");
-    await expect(anon.pushAll("edits")).rejects.toThrow(/name and email/);
+    await expect(anon.syncAll("edits")).rejects.toThrow(/name and email/);
   });
 
-  it("refuses to sync without an author identity", async () => {
-    await expect(new GitRepo({ cwd: alice.cwd }).sync()).rejects.toThrow(/name and email/);
+  it("refuses to pull without an author identity", async () => {
+    await expect(new GitRepo({ cwd: alice.cwd }).pull()).rejects.toThrow(/name and email/);
   });
 });
 
 describe("push and sync", () => {
-  it("push all from Alice, sync in Bob", async () => {
+  it("sync from Alice, pull in Bob", async () => {
     write(alice, "new/idea.md", "hello");
     write(alice, "note.md", "line 1\nline 2 (alice)\nline 3\n");
-    const r = await alice.pushAll("edits");
+    const r = await alice.syncAll("edits");
     expect(r.pushed).toBe(1);
     expect((await alice.state()).changes).toEqual([]);
 
-    const s = await bob.sync();
+    const s = await bob.pull();
     expect(s.pulled).toBe(1);
     expect(read(bob, "new/idea.md")).toBe("hello");
     expect(git(bob.cwd, "log", "-1", "--format=%an %s").trim()).toBe("Alice edits");
   });
 
-  it("sync keeps Bob's uncommitted edits to other files", async () => {
+  it("pull keeps Bob's uncommitted edits to other files", async () => {
     write(alice, "a.md", "from alice");
-    await alice.pushAll("edits");
+    await alice.syncAll("edits");
     write(bob, "b.md", "bob draft");
-    await bob.sync();
+    await bob.pull();
     expect(read(bob, "a.md")).toBe("from alice");
     expect(read(bob, "b.md")).toBe("bob draft");
     expect((await bob.state()).changes.map((c) => c.path)).toEqual(["b.md"]);
   });
 
-  it("sync refuses when a teammate changed a file Bob is editing", async () => {
+  it("pull refuses when a teammate changed a file Bob is editing", async () => {
     write(alice, "note.md", "line 1 (alice)\nline 2\nline 3\n");
-    await alice.pushAll("edits");
+    await alice.syncAll("edits");
     write(bob, "note.md", "line 1\nline 2\nline 3 (bob)\n");
-    await expect(bob.sync()).rejects.toThrow(/also editing: note\.md/);
+    await expect(bob.pull()).rejects.toThrow(/also editing: note\.md/);
     expect(read(bob, "note.md")).toContain("(bob)"); // untouched
   });
 
-  it("push all auto-merges edits to different lines of the same file", async () => {
+  it("sync auto-merges edits to different lines of the same file", async () => {
     write(alice, "note.md", "line 1 (alice)\nline 2\nline 3\n");
-    await alice.pushAll("edits");
+    await alice.syncAll("edits");
     write(bob, "note.md", "line 1\nline 2\nline 3 (bob)\n");
-    await bob.pushAll("edits");
+    await bob.syncAll("edits");
     expect(read(bob, "note.md")).toBe("line 1 (alice)\nline 2\nline 3 (bob)\n");
-    await alice.sync();
+    await alice.pull();
     expect(read(alice, "note.md")).toBe("line 1 (alice)\nline 2\nline 3 (bob)\n");
   });
 
   it("a real conflict is aborted cleanly and nothing is lost", async () => {
     write(alice, "note.md", "line 1\nline 2 (alice)\nline 3\n");
-    await alice.pushAll("edits");
+    await alice.syncAll("edits");
     write(bob, "note.md", "line 1\nline 2 (bob)\nline 3\n");
 
-    const err = await bob.pushAll("bob edits").catch((e: unknown) => e);
+    const err = await bob.syncAll("bob edits").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(GitSyncError);
     expect((err as GitSyncError).conflictedFiles).toEqual(["note.md"]);
 
@@ -163,36 +163,73 @@ describe("push and sync", () => {
 
   it("push file integrates teammates' changes while other edits stay uncommitted", async () => {
     write(alice, "a.md", "alice");
-    await alice.pushAll("edits");
+    await alice.syncAll("edits");
     write(bob, "draft.md", "draft");
     write(bob, "ship.md", "ready");
     await bob.pushFile("ship.md", "edits");
     expect(read(bob, "a.md")).toBe("alice");
     expect(read(bob, "draft.md")).toBe("draft");
-    await alice.sync();
+    await alice.pull();
     expect(read(alice, "ship.md")).toBe("ready");
   });
 
-  it("nothing to push is a no-op", async () => {
-    const r = await alice.pushAll("edits");
-    expect(r.summary).toMatch(/Nothing to push/);
+  it("sync with nothing to do is a no-op", async () => {
+    const r = await alice.syncAll("edits");
+    expect(r.summary).toMatch(/already in sync/);
   });
 
   it("push lands on top of a teammate's newer commits", async () => {
     write(alice, "a.md", "a");
-    await alice.pushAll("edits");
+    await alice.syncAll("edits");
     // Bob has not synced; his push must rebase onto Alice's commit first.
     write(bob, "b.md", "b");
-    const r = await bob.pushAll("edits");
+    const r = await bob.syncAll("edits");
     expect(r.pushed).toBe(1);
     expect(git(remote, "log", "--format=%an", "main").trim().split("\n").slice(0, 2)).toEqual(["Bob", "Alice"]);
+  });
+});
+
+describe("state", () => {
+  it("reports unpushed and incoming files", async () => {
+    write(alice, "a.md", "alice");
+    await alice.syncAll("edits");
+    // Bob commits locally without pushing, then fetches Alice's change.
+    write(bob, "b.md", "bob");
+    git(bob.cwd, "add", "-A");
+    git(bob.cwd, "-c", "user.name=Bob", "-c", "user.email=b@e", "commit", "-qm", "local");
+    git(bob.cwd, "fetch", "-q");
+    const s = await bob.state();
+    expect(s.unpushed).toEqual(["b.md"]);
+    expect(s.incoming).toEqual(["a.md"]);
+    expect(s.ahead).toBe(1);
+    expect(s.behind).toBe(1);
+  });
+});
+
+describe("discard", () => {
+  it("restores a modified file and deletes a new one", async () => {
+    write(bob, "note.md", "scribbles");
+    write(bob, "new/draft.md", "draft");
+    const changes = await bob.changes();
+    for (const c of changes) await bob.discard(c);
+    expect(read(bob, "note.md")).toBe("line 1\nline 2\nline 3\n");
+    expect(fs.existsSync(path.join(bob.cwd, "new/draft.md"))).toBe(false);
+    expect(await bob.changes()).toEqual([]);
+  });
+
+  it("brings back a deleted file", async () => {
+    fs.rmSync(path.join(bob.cwd, "note.md"));
+    const [c] = await bob.changes();
+    expect(c?.kind).toBe("deleted");
+    await bob.discard(c!);
+    expect(read(bob, "note.md")).toBe("line 1\nline 2\nline 3\n");
   });
 });
 
 describe("repair", () => {
   it("aborts a rebase left over from outside the plugin", async () => {
     write(alice, "note.md", "line 1\nline 2 (alice)\nline 3\n");
-    await alice.pushAll("edits");
+    await alice.syncAll("edits");
     write(bob, "note.md", "line 1\nline 2 (bob)\nline 3\n");
     git(bob.cwd, "-c", "user.name=Bob", "-c", "user.email=b@e", "commit", "-qam", "bob");
     git(bob.cwd, "fetch", "-q");
@@ -202,7 +239,7 @@ describe("repair", () => {
       // expected conflict
     }
     expect(await bob.isInterrupted()).toBe(true);
-    await expect(bob.sync()).rejects.toThrow(/unfinished/);
+    await expect(bob.pull()).rejects.toThrow(/unfinished/);
     expect(await bob.repair()).toBe(true);
     expect(await bob.isInterrupted()).toBe(false);
     expect(read(bob, "note.md")).toBe("line 1\nline 2 (bob)\nline 3\n");

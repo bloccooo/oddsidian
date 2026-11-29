@@ -1,20 +1,22 @@
 import { ItemView, type WorkspaceLeaf, setIcon } from "obsidian";
 import type { GitSyncError } from "./git/errors";
 import type { RepoState } from "./git/repo";
-import type { ChangeKind } from "./git/status";
+import type { ChangeKind, FileChange } from "./git/status";
+import { isSettingsPath, settingsLabel } from "./file-state";
 import type GitSyncPlugin from "./main";
 
 export const VIEW_TYPE = "odd-git-sync-view";
 
 const KIND_LABEL: Record<ChangeKind, [string, string]> = {
-  added: ["A", "New"],
-  untracked: ["A", "New"],
+  added: ["A", "New file"],
+  untracked: ["A", "New file"],
   modified: ["M", "Modified"],
   deleted: ["D", "Deleted"],
   renamed: ["R", "Renamed"],
   conflicted: ["!", "Conflict"]
 };
 
+/** Right-sidebar panel: the detailed controls (per-file push/discard, pull only). */
 export class GitSyncView extends ItemView {
   private state: RepoState | null = null;
   private error: GitSyncError | null = null;
@@ -34,7 +36,7 @@ export class GitSyncView extends ItemView {
     return "Git sync";
   }
   override getIcon() {
-    return "git-branch";
+    return "refresh-cw";
   }
 
   override async onOpen() {
@@ -53,28 +55,50 @@ export class GitSyncView extends ItemView {
     root.empty();
     root.addClass("odd-git-sync-view");
 
+    // ---- actions
     const actions = root.createDiv({ cls: "odd-git-sync-actions" });
-    const button = (icon: string, label: string, onClick: () => void, cta = false) => {
-      const b = actions.createEl("button", { cls: cta ? "mod-cta" : "" });
+    const button = (icon: string, label: string, tooltip: string, onClick: () => void, cta = false) => {
+      const b = actions.createEl("button", { cls: cta ? "mod-cta" : "", attr: { "aria-label": tooltip } });
       setIcon(b.createSpan(), icon);
       b.createSpan({ text: label });
       b.disabled = this.busy !== null;
       b.onclick = onClick;
     };
-    button("refresh-cw", "Sync", () => void this.plugin.sync());
-    button("upload-cloud", "Push all", () => void this.plugin.pushAll(), true);
+    button(
+      "refresh-cw",
+      "Sync",
+      "Save my changes, get teammates' changes, push",
+      () => void this.plugin.syncAll(),
+      true
+    );
+    button(
+      "download",
+      "Get changes",
+      "Only get teammates' changes (keeps yours unsynced)",
+      () => void this.plugin.pull()
+    );
 
-    const status = root.createDiv({ cls: "odd-git-sync-status" });
+    // ---- summary
+    const summary = root.createDiv({ cls: "odd-git-sync-summary" });
     if (this.busy) {
-      status.createSpan({ text: `${this.busy}…`, cls: "odd-git-sync-busy" });
+      summary.createSpan({ text: `${this.busy}…`, cls: "odd-git-sync-busy" });
     } else if (this.state) {
-      const { ahead, behind, changes } = this.state;
-      const parts = [`${changes.length} uncommitted`];
-      if (ahead) parts.push(`${ahead} to push`);
-      if (behind) parts.push(`${behind} to pull`);
-      status.setText(parts.join(" · "));
+      const { changes, unpushed, incoming } = this.state;
+      if (!changes.length && !unpushed.length && !incoming.length) {
+        summary.addClass("is-synced");
+        summary.setText("✓ Everything is synced");
+      } else {
+        const parts: string[] = [];
+        if (changes.length) parts.push(`${changes.length} not synced`);
+        if (unpushed.length) parts.push(`${unpushed.length} not pushed`);
+        if (incoming.length) parts.push(`${incoming.length} to get from teammates`);
+        summary.setText(parts.join(" · "));
+      }
+    } else {
+      summary.setText("Loading…");
     }
 
+    // ---- error
     if (this.error) {
       const box = root.createDiv({ cls: "odd-git-sync-error" });
       box.createDiv({ text: this.error.message });
@@ -87,30 +111,90 @@ export class GitSyncView extends ItemView {
       dismiss.onclick = () => this.plugin.clearError();
     }
 
-    const changes = this.state?.changes ?? [];
-    if (changes.length === 0) {
-      root.createDiv({ cls: "odd-git-sync-empty", text: this.state ? "No uncommitted changes." : "Loading…" });
-      return;
+    if (!this.state) return;
+    const { changes, unpushed, incoming } = this.state;
+
+    // ---- uncommitted changes: notes/files first, hidden vault settings separately
+    const content = changes.filter((c) => !isSettingsPath(c.path));
+    const settings = changes.filter((c) => isSettingsPath(c.path));
+    if (content.length) {
+      const list = this.section(root, "Your changes");
+      for (const c of content) this.changeRow(list, c);
     }
-    const list = root.createDiv({ cls: "odd-git-sync-list" });
-    for (const c of changes) {
-      const [letter, title] = KIND_LABEL[c.kind];
-      const row = list.createDiv({ cls: `odd-git-sync-row is-${c.kind}` });
-      row.createSpan({ cls: "odd-git-sync-kind", text: letter, attr: { "aria-label": title } });
-      const name = row.createSpan({ cls: "odd-git-sync-path", text: c.path });
-      if (c.from) name.setAttr("aria-label", `from ${c.from}`);
-      row.onclick = () => {
-        if (c.kind !== "deleted") void this.app.workspace.openLinkText(c.path, "", false);
-      };
-      const push = row.createSpan({
-        cls: "odd-git-sync-row-push clickable-icon",
-        attr: { "aria-label": "Push this file" }
-      });
-      setIcon(push, "upload");
-      push.onclick = (e) => {
+    if (settings.length) {
+      const list = this.section(
+        root,
+        "Vault settings",
+        "Hidden files shared with the whole team. Discard if you changed something by accident."
+      );
+      for (const c of settings) this.changeRow(list, c);
+    }
+
+    // ---- committed, not pushed
+    if (unpushed.length) {
+      const list = this.section(root, "Saved, not pushed yet", "Sync will push these.");
+      for (const p of unpushed) this.simpleRow(list, p, "↑", "is-unpushed");
+    }
+
+    // ---- teammates' changes
+    if (incoming.length) {
+      const list = this.section(root, "From teammates", "Sync or Get changes will bring these in.");
+      for (const p of incoming) this.simpleRow(list, p, "↓", "is-incoming");
+    }
+  }
+
+  private section(root: HTMLElement, title: string, hint?: string) {
+    const s = root.createDiv({ cls: "odd-git-sync-section" });
+    s.createDiv({ cls: "odd-git-sync-section-title", text: title });
+    if (hint) s.createDiv({ cls: "odd-git-sync-section-hint", text: hint });
+    return s.createDiv({ cls: "odd-git-sync-list" });
+  }
+
+  private open(path: string) {
+    // Teammates' new files don't exist locally yet: opening them would create an empty note.
+    const file = this.app.vault.getFileByPath(path);
+    if (file) void this.app.workspace.getLeaf(false).openFile(file);
+  }
+
+  private changeRow(list: HTMLElement, c: FileChange) {
+    const [letter, title] = KIND_LABEL[c.kind];
+    const row = list.createDiv({ cls: `odd-git-sync-row is-${c.kind}` });
+    row.createSpan({ cls: "odd-git-sync-kind", text: letter, attr: { "aria-label": title } });
+    const name = this.pathLabel(row, c.path);
+    if (c.from) name.setAttr("aria-label", `Renamed from ${c.from}`);
+    if (c.kind !== "deleted" && !isSettingsPath(c.path)) row.onclick = () => this.open(c.path);
+    if (c.kind === "conflicted") return;
+
+    const icon = (iconName: string, label: string, onClick: () => void) => {
+      const el = row.createSpan({ cls: "odd-git-sync-row-action clickable-icon", attr: { "aria-label": label } });
+      setIcon(el, iconName);
+      el.onclick = (e) => {
         e.stopPropagation();
-        void this.plugin.pushFile(c.path);
+        if (!this.busy) onClick();
       };
-    }
+    };
+    icon(
+      "undo-2",
+      c.kind === "deleted" ? "Restore this file" : "Discard my changes",
+      () => void this.plugin.discard(c)
+    );
+    icon("upload", "Push only this file", () => void this.plugin.pushFile(c.path));
+  }
+
+  private simpleRow(list: HTMLElement, path: string, mark: string, cls: string) {
+    const row = list.createDiv({ cls: `odd-git-sync-row ${cls}` });
+    row.createSpan({ cls: "odd-git-sync-kind", text: mark });
+    this.pathLabel(row, path);
+    if (!isSettingsPath(path)) row.onclick = () => this.open(path);
+  }
+
+  /** File name, or a readable name + the real path in small text for hidden settings files. */
+  private pathLabel(row: HTMLElement, path: string): HTMLElement {
+    const label = settingsLabel(path);
+    if (!label) return row.createSpan({ cls: "odd-git-sync-path", text: path });
+    const wrap = row.createSpan({ cls: "odd-git-sync-path is-settings" });
+    wrap.createSpan({ text: label });
+    wrap.createSpan({ cls: "odd-git-sync-subpath", text: path });
+    return wrap;
   }
 }

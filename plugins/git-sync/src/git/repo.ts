@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { GitSyncError, explainGitFailure } from "./errors";
 import { type GitResult, runGit } from "./exec";
@@ -29,6 +29,10 @@ export interface RepoState {
   ahead: number;
   /** Remote commits not yet pulled (as of the last fetch). */
   behind: number;
+  /** Files in local commits that aren't pushed yet. */
+  unpushed: string[];
+  /** Files teammates changed that we haven't pulled yet (as of the last fetch). */
+  incoming: string[];
 }
 
 export interface OpResult {
@@ -177,6 +181,33 @@ export class GitRepo {
     return did;
   }
 
+  /**
+   * Throw away local edits to one file: back to the last commit, or deleted if it's new.
+   * Local only; nothing is sent anywhere.
+   */
+  async discard(change: FileChange): Promise<void> {
+    if (change.kind === "conflicted") {
+      throw new GitSyncError("This file has a conflict; it can't be discarded from here.");
+    }
+    if (await this.isInterrupted()) {
+      throw new GitSyncError("A previous git operation is unfinished. Run “Git sync: repair unfinished sync” first.");
+    }
+    const hasHead = await this.hasRef("HEAD");
+    for (const p of [change.path, ...(change.from ? [change.from] : [])]) {
+      const inHead = hasHead && (await this.run(["cat-file", "-e", `HEAD:${p}`])).code === 0;
+      if (inHead) {
+        await this.must("discard your changes", ["restore", "--source=HEAD", "--staged", "--worktree", "--", p]);
+      } else {
+        await this.must("discard the new file", ["rm", "-q", "--cached", "--ignore-unmatch", "--", p]);
+        const abs = resolve(this.cwd, p);
+        if (!abs.startsWith(resolve(this.cwd) + "/") && !abs.startsWith(resolve(this.cwd) + "\\")) {
+          throw new GitSyncError(`Refusing to delete a file outside the vault: ${p}`);
+        }
+        rmSync(abs, { force: true });
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- state
 
   async changes(): Promise<FileChange[]> {
@@ -202,8 +233,23 @@ export class GitRepo {
   }
 
   async state(): Promise<RepoState> {
-    const [changes, ab] = await Promise.all([this.changes(), this.aheadBehind()]);
-    return { changes, ...ab };
+    const [changes, ab, unpushed, incoming] = await Promise.all([
+      this.changes(),
+      this.aheadBehind(),
+      this.unpushedFiles(),
+      this.incomingFiles()
+    ]);
+    return { changes, ...ab, unpushed: [...unpushed].sort(), incoming: [...incoming].sort() };
+  }
+
+  /** Files in commits that exist locally but not on origin/main. */
+  private async unpushedFiles(): Promise<Set<string>> {
+    if (!(await this.hasRef("HEAD"))) return new Set();
+    const args = (await this.hasRef(UPSTREAM))
+      ? ["diff", "--name-only", "--no-renames", "-z", `${UPSTREAM}...HEAD`]
+      : ["ls-tree", "-r", "--name-only", "-z", "HEAD"];
+    const out = await this.must("list unpushed files", args);
+    return new Set(out.split("\0").filter(Boolean));
   }
 
   async fetch(): Promise<void> {
@@ -324,8 +370,8 @@ export class GitRepo {
 
   // ---------------------------------------------------------------- user actions
 
-  /** Global "sync": fetch + rebase onto origin/main, keeping uncommitted edits. */
-  async sync(): Promise<OpResult> {
+  /** Get teammates' changes only: fetch + rebase onto origin/main, keeping uncommitted edits. */
+  async pull(): Promise<OpResult> {
     await this.preflight();
     await this.checkAuthor(); // rebase and autostash create commits
     await this.fetch();
@@ -333,7 +379,7 @@ export class GitRepo {
     if (overlap.length > 0) {
       throw new GitSyncError(
         `Teammates changed files you are also editing: ${overlap.join(", ")}. ` +
-          "Push your changes first; git will then combine both versions.",
+          "Use Sync instead: it saves your changes first, then git combines both versions.",
         "",
         overlap
       );
@@ -346,23 +392,15 @@ export class GitRepo {
     };
   }
 
-  /** Global push: commit everything, integrate, push. */
-  async pushAll(message: string): Promise<OpResult> {
+  /** The one big button: commit everything (if anything changed), pull, push. */
+  async syncAll(message: string): Promise<OpResult> {
     await this.preflight();
+    await this.checkAuthor();
     await this.fetch();
-    const committed = await this.commit(message);
-    const { ahead } = await this.aheadBehind();
-    if (!committed && ahead === 0) {
-      const pulled = await this.integrate();
-      return {
-        pulled,
-        pushed: 0,
-        summary: pulled ? `Nothing to push. Got ${plural(pulled, "new change")}.` : "Nothing to push."
-      };
-    }
+    await this.commit(message);
     const pulled = await this.integrate();
     const pushed = await this.pushWithRetry();
-    return { pulled, pushed, summary: `Pushed ${plural(pushed, "change")}.` };
+    return { pulled, pushed, summary: syncSummary(pulled, pushed) };
   }
 
   /** Per-page push: commit only `filePath` (vault-relative), integrate, push. */
@@ -374,7 +412,7 @@ export class GitRepo {
     if (overlap.length > 0) {
       throw new GitSyncError(
         `Teammates changed other files you are also editing: ${overlap.join(", ")}. ` +
-          "Use “Push all” instead so git can combine both versions.",
+          "Use Sync instead so git can combine both versions.",
         "",
         overlap
       );
@@ -388,6 +426,13 @@ export class GitRepo {
     const pushed = await this.pushWithRetry();
     return { pulled, pushed, summary: `Pushed ${filePath.split("/").pop()}.` };
   }
+}
+
+function syncSummary(pulled: number, pushed: number): string {
+  const parts: string[] = [];
+  if (pushed) parts.push(`pushed ${plural(pushed, "change")}`);
+  if (pulled) parts.push(`got ${plural(pulled, "change")} from teammates`);
+  return parts.length ? `Synced: ${parts.join(", ")}.` : "Everything is already in sync.";
 }
 
 function plural(n: number, word: string): string {

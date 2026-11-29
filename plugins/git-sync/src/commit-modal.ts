@@ -36,3 +36,28 @@ export function askCommitMessage(app: App, title: string, initial = "edits"): Pr
     modal.open();
   });
 }
+
+/** Yes/no confirmation. Resolves true only when the (warning-styled) button is clicked. */
+export function confirmModal(app: App, title: string, body: string, cta: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    let confirmed = false;
+    const modal = new (class extends Modal {
+      override onOpen() {
+        this.titleEl.setText(title);
+        this.contentEl.createEl("p", { text: body });
+        const buttons = this.contentEl.createDiv({ cls: "modal-button-container" });
+        const ok = buttons.createEl("button", { text: cta, cls: "mod-warning" });
+        ok.onclick = () => {
+          confirmed = true;
+          this.close();
+        };
+        buttons.createEl("button", { text: "Cancel" }).onclick = () => this.close();
+      }
+      override onClose() {
+        this.contentEl.empty();
+        resolve(confirmed);
+      }
+    })(app);
+    modal.open();
+  });
+}

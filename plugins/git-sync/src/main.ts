@@ -1,7 +1,10 @@
-import { FileSystemAdapter, FileView, Notice, Plugin, TFile, type WorkspaceLeaf, debounce } from "obsidian";
-import { askCommitMessage } from "./commit-modal";
+import { FileSystemAdapter, FileView, Notice, Plugin, TFile, debounce } from "obsidian";
+import { askCommitMessage, confirmModal } from "./commit-modal";
+import { ExplorerHighlighter } from "./explorer";
+import { FILE_STATE_LABEL, type FileSyncState, fileSyncState, localUnsynced } from "./file-state";
 import { GitSyncError } from "./git/errors";
 import { GitRepo, type OpResult, type RepoState } from "./git/repo";
+import type { FileChange } from "./git/status";
 import { DEFAULT_SETTINGS, type GitSyncSettings, GitSyncSettingTab, loadSettings, saveSettings } from "./settings";
 import { GitSyncView, VIEW_TYPE } from "./view";
 
@@ -11,9 +14,13 @@ export default class GitSyncPlugin extends Plugin {
   private state: RepoState | null = null;
   private lastError: GitSyncError | null = null;
   private busy: string | null = null;
+  private ribbon!: HTMLElement;
+  private badge!: HTMLElement;
   private statusBar!: HTMLElement;
+  private explorer!: ExplorerHighlighter;
   private fetchTimer: number | null = null;
-  private decoratedViews = new WeakSet<FileView>();
+  /** "Push page changes" header buttons, one per open file view. */
+  private pageActions = new Map<FileView, HTMLElement>();
 
   override async onload() {
     const adapter = this.app.vault.adapter;
@@ -31,18 +38,31 @@ export default class GitSyncPlugin extends Plugin {
     this.registerView(VIEW_TYPE, (leaf) => new GitSyncView(leaf, this));
     this.addSettingTab(new GitSyncSettingTab(this.app, this));
 
-    this.addRibbonIcon("refresh-cw", "Git sync: get teammates' changes", () => void this.sync());
-    this.addRibbonIcon("upload-cloud", "Git sync: push all my changes", () => void this.pushAll());
+    // The one main button. Detailed controls live in the side panel.
+    this.ribbon = this.addRibbonIcon("refresh-cw", "Sync", () => void this.syncAll());
+    this.ribbon.addClass("odd-git-sync-ribbon");
+    this.badge = this.ribbon.createSpan({ cls: "odd-git-sync-badge" });
 
+    // Status bar: the *current file's* sync state (the bar is about the open file).
     this.statusBar = this.addStatusBarItem();
     this.statusBar.addClass("mod-clickable", "odd-git-sync-statusbar");
     this.statusBar.onclick = () => void this.openView();
 
-    this.addCommand({ id: "sync", name: "Sync (get teammates' changes)", callback: () => void this.sync() });
-    this.addCommand({ id: "push-all", name: "Push all my changes", callback: () => void this.pushAll() });
+    this.explorer = new ExplorerHighlighter();
+
+    this.addCommand({
+      id: "sync",
+      name: "Sync (save my changes, get teammates' changes, push)",
+      callback: () => void this.syncAll()
+    });
+    this.addCommand({
+      id: "pull",
+      name: "Get teammates' changes only",
+      callback: () => void this.pull()
+    });
     this.addCommand({
       id: "push-file",
-      name: "Push this page",
+      name: "Push only this file",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
         if (!file) return false;
@@ -50,23 +70,37 @@ export default class GitSyncPlugin extends Plugin {
         return true;
       }
     });
-    this.addCommand({ id: "open-view", name: "Show changed files", callback: () => void this.openView() });
+    this.addCommand({ id: "open-view", name: "Show sync panel", callback: () => void this.openView() });
     this.addCommand({ id: "repair", name: "Repair unfinished sync", callback: () => void this.repair() });
 
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu, file) => {
         if (!(file instanceof TFile)) return;
+        const change = this.state?.changes.find((c) => c.path === file.path);
+        if (!change || change.kind === "conflicted") return;
         menu.addItem((item) =>
           item
-            .setTitle("Push this file")
+            .setTitle("Push only this file")
             .setIcon("upload")
             .onClick(() => void this.pushFile(file.path))
+        );
+        menu.addItem((item) =>
+          item
+            .setTitle("Discard my changes")
+            .setIcon("undo-2")
+            .onClick(() => void this.discard(change))
         );
       })
     );
 
-    // Per-page push button in each file view's header.
-    this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => this.decorate(leaf)));
+    this.registerEvent(
+      this.app.workspace.on("file-open", () => {
+        this.renderStatusBar();
+        this.renderPageActions();
+      })
+    );
+    this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.renderStatusBar()));
+    this.registerEvent(this.app.workspace.on("layout-change", () => this.renderPageActions()));
 
     const refreshSoon = debounce(() => void this.refresh(), 1000, true);
     this.registerEvent(this.app.vault.on("modify", refreshSoon));
@@ -76,14 +110,17 @@ export default class GitSyncPlugin extends Plugin {
     this.registerDomEvent(window, "focus", refreshSoon);
 
     this.app.workspace.onLayoutReady(() => {
-      this.decorate(this.app.workspace.getMostRecentLeaf());
       void this.refresh();
+      void this.backgroundFetch();
       this.restartFetchTimer();
     });
   }
 
   override onunload() {
     if (this.fetchTimer !== null) window.clearInterval(this.fetchTimer);
+    this.explorer?.destroy();
+    for (const el of this.pageActions.values()) el.remove();
+    this.pageActions.clear();
   }
 
   async persistSettings() {
@@ -102,15 +139,21 @@ export default class GitSyncPlugin extends Plugin {
 
   // ------------------------------------------------------------------ actions
 
-  async sync() {
-    await this.exclusive("Syncing", () => this.repo.sync());
+  /** The main button: save everything, get teammates' changes, push. */
+  async syncAll() {
+    if (this.busy) return this.notBusy();
+    await this.refresh();
+    let message = "";
+    if (this.state?.changes.length) {
+      const msg = await askCommitMessage(this.app, "Sync: describe your changes");
+      if (msg === null) return;
+      message = msg;
+    }
+    await this.exclusive("Syncing", () => this.repo.syncAll(message));
   }
 
-  async pushAll() {
-    if (this.busy) return this.notBusy();
-    const msg = await askCommitMessage(this.app, "Push all changes");
-    if (msg === null) return;
-    await this.exclusive("Pushing", () => this.repo.pushAll(msg));
+  async pull() {
+    await this.exclusive("Getting changes", () => this.repo.pull());
   }
 
   async pushFile(path: string) {
@@ -118,6 +161,28 @@ export default class GitSyncPlugin extends Plugin {
     const msg = await askCommitMessage(this.app, `Push “${path.split("/").pop()}”`);
     if (msg === null) return;
     await this.exclusive("Pushing", () => this.repo.pushFile(path, msg));
+  }
+
+  async discard(change: FileChange) {
+    if (this.busy) return this.notBusy();
+    const name = change.path.split("/").pop();
+    const restoring = change.kind === "deleted";
+    const isNew = change.kind === "untracked" || change.kind === "added";
+    const ok = await confirmModal(
+      this.app,
+      restoring ? `Restore “${name}”?` : `Discard your changes to “${name}”?`,
+      restoring
+        ? "The file comes back as it was at the last sync."
+        : isNew
+          ? "This new file will be deleted. This can't be undone."
+          : "The file goes back to how it was at the last sync. Your edits can't be recovered.",
+      restoring ? "Restore" : "Discard"
+    );
+    if (!ok) return;
+    await this.exclusive("Discarding", async (): Promise<OpResult> => {
+      await this.repo.discard(change);
+      return { pulled: 0, pushed: 0, summary: restoring ? `Restored ${name}.` : `Discarded changes to ${name}.` };
+    });
   }
 
   async repair() {
@@ -183,29 +248,69 @@ export default class GitSyncPlugin extends Plugin {
   }
 
   private render() {
-    const s = this.state;
-    if (this.busy) this.statusBar.setText(`⇅ ${this.busy.toLowerCase()}…`);
-    else if (!s) this.statusBar.setText("⇅ git?");
-    else {
-      const bits = [`${s.changes.length} change${s.changes.length === 1 ? "" : "s"}`];
-      if (s.ahead) bits.push(`↑${s.ahead}`);
-      if (s.behind) bits.push(`↓${s.behind}`);
-      this.statusBar.setText(`⇅ ${bits.join(" ")}`);
-    }
-    this.statusBar.toggleClass("has-error", this.lastError !== null);
+    this.renderRibbon();
+    this.renderStatusBar();
+    this.renderPageActions();
+    this.explorer.update(this.state);
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       if (leaf.view instanceof GitSyncView) leaf.view.update(this.state, this.lastError, this.busy);
     }
   }
 
-  private decorate(leaf: WorkspaceLeaf | null) {
-    const view = leaf?.view;
-    if (!(view instanceof FileView) || this.decoratedViews.has(view)) return;
-    if (view.getViewType() === VIEW_TYPE) return;
-    this.decoratedViews.add(view);
-    view.addAction("upload", "Push this page", () => {
-      if (view.file) void this.pushFile(view.file.path);
+  private renderRibbon() {
+    const s = this.state;
+    const toSync = s ? localUnsynced(s).size + s.changes.filter((c) => c.kind === "deleted").length : 0;
+    const incoming = s?.incoming.length ?? 0;
+    this.badge.setText(toSync ? String(toSync > 99 ? "99+" : toSync) : "");
+    this.ribbon.toggleClass("is-busy", this.busy !== null);
+    this.ribbon.toggleClass("has-changes", toSync > 0);
+    this.ribbon.toggleClass("has-incoming", incoming > 0);
+    this.ribbon.toggleClass("has-error", this.lastError !== null);
+
+    let tip: string;
+    if (this.busy) tip = `${this.busy}…`;
+    else if (this.lastError) tip = "Sync: last sync failed (open the sync panel for details)";
+    else if (!s) tip = "Sync";
+    else {
+      const parts: string[] = [];
+      if (toSync) parts.push(`${toSync} file${toSync === 1 ? "" : "s"} to push`);
+      if (incoming) parts.push(`${incoming} change${incoming === 1 ? "" : "s"} to get`);
+      tip = parts.length ? `Sync: ${parts.join(", ")}` : "Sync: everything is synced";
+    }
+    this.ribbon.setAttr("aria-label", tip);
+  }
+
+  private renderStatusBar() {
+    const file = this.app.workspace.getActiveFile();
+    const st = file ? fileSyncState(this.state, file.path) : null;
+    for (const k of Object.keys(FILE_STATE_LABEL) as FileSyncState[]) this.statusBar.removeClass(`is-${k}`);
+    this.statusBar.empty();
+    if (!st) return;
+    this.statusBar.addClass(`is-${st}`);
+    this.statusBar.setText(FILE_STATE_LABEL[st]);
+    this.statusBar.setAttr("aria-label", "This file's sync state. Click for the sync panel.");
+  }
+
+  /** Header button on each open page, visible only while that page has unsynced changes. */
+  private renderPageActions() {
+    const alive = new Set<FileView>();
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const view = leaf.view;
+      if (!(view instanceof FileView) || view.getViewType() === VIEW_TYPE) return;
+      alive.add(view);
+      let el = this.pageActions.get(view);
+      if (!el) {
+        el = view.addAction("upload", "Push page changes", () => {
+          if (view.file) void this.pushFile(view.file.path);
+        });
+        el.addClass("odd-git-sync-page-action");
+        this.pageActions.set(view, el);
+      }
+      const st = view.file ? fileSyncState(this.state, view.file.path) : null;
+      el.toggle(st === "changed" || st === "new");
     });
+    // Forget views that were closed.
+    for (const view of [...this.pageActions.keys()]) if (!alive.has(view)) this.pageActions.delete(view);
   }
 
   async openView() {
