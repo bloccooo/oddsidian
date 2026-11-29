@@ -1,7 +1,7 @@
 {
   "id": "odd-git-sync",
   "name": "Odd Git Sync",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "minAppVersion": "1.8.0",
   "description": "Simple team sync with git: sync, push all, push one page. Always on main.",
   "author": "blocco",

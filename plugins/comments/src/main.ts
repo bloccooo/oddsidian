@@ -24,6 +24,7 @@ import {
   selectedNode,
   setNodeText
 } from "./canvas";
+import { singleLeaf } from "@oddsidian/shared/obsidian";
 import { askName, compose } from "./compose";
 import { commentMarkers, type MarkerHost, refreshEditorView } from "./editor";
 import { refreshRenderedBadges, renderMarkers } from "./reading";
@@ -370,10 +371,8 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
   // ------------------------------------------------------------ navigation
 
   async openPanel(opts: { thread?: string; all?: boolean }) {
-    const existing = this.app.workspace.getLeavesOfType(COMMENTS_VIEW_TYPE)[0];
-    const leaf = existing ?? this.app.workspace.getRightLeaf(false);
+    const leaf = await singleLeaf(this.app, COMMENTS_VIEW_TYPE);
     if (!leaf) return;
-    if (!existing) await leaf.setViewState({ type: COMMENTS_VIEW_TYPE, active: true });
     await this.app.workspace.revealLeaf(leaf);
     const view = leaf.view;
     if (!(view instanceof CommentsView)) return;

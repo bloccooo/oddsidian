@@ -1,15 +1,9 @@
 import { FileSystemAdapter, Keymap, type PaneType, Platform, TFile } from "obsidian";
 import { openWithDefaultApp } from "@oddsidian/shared/obsidian";
 import type ExplorerPlugin from "../main";
+import { hasViewType, viewTypeForExtension } from "./registry";
 import { TEXT_SNIFF_MAX_SIZE, doubleClickOpensDefaultApp, looksLikeText } from "./rules";
 import { OTHER_FILE_VIEW_TYPE, OtherFileView } from "./view";
-
-/** Obsidian's private view registry (guarded). */
-interface ViewRegistry {
-  getTypeByExtension?: (ext: string) => string | undefined;
-  typeByExtension?: Record<string, string>;
-  viewByType?: Record<string, unknown>;
-}
 
 const CODE_VIEW_TYPE = "odd-code";
 
@@ -60,22 +54,14 @@ export class ClickToOpen {
     return file instanceof TFile ? file : null;
   }
 
-  private registry(): ViewRegistry | null {
-    return (this.plugin.app as unknown as { viewRegistry?: ViewRegistry }).viewRegistry ?? null;
-  }
-
   /** Obsidian's view for this file type, or null if it would open it in another app. */
   viewTypeFor(file: TFile): string | null {
-    const reg = this.registry();
-    if (!reg) return "unknown"; // can't tell: leave Obsidian's behaviour alone
-    const ext = file.extension.toLowerCase();
-    const type = reg.getTypeByExtension?.(ext) ?? reg.typeByExtension?.[ext];
-    return type ?? null;
+    return viewTypeForExtension(this.plugin.app, file.extension);
   }
 
   private async openInside(file: TFile, newTab: boolean | PaneType) {
     const { app } = this.plugin;
-    const hasCode = !!this.registry()?.viewByType?.[CODE_VIEW_TYPE];
+    const hasCode = hasViewType(app, CODE_VIEW_TYPE);
     const type = hasCode && (await this.isText(file)) ? CODE_VIEW_TYPE : OTHER_FILE_VIEW_TYPE;
     const leaf = app.workspace.getLeaf(newTab);
     await leaf.setViewState({ type, active: true, state: { file: file.path } });

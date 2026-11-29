@@ -1,6 +1,6 @@
 // Small Obsidian helpers shared by the plugins. Import from "@oddsidian/shared/obsidian"
 // (kept out of the main entry so the relay never pulls in Obsidian types).
-import { type App, Notice, Platform } from "obsidian";
+import { type App, Notice, Platform, type WorkspaceLeaf } from "obsidian";
 
 interface AppWithPrivates {
   openWithDefaultApp?: (path: string) => void;
@@ -25,4 +25,22 @@ export function showInFolder(app: App, path: string): void {
 export function loadLocal<T>(app: App, key: string, fallback: T): T {
   const v = app.loadLocalStorage(key) as unknown;
   return v === null || v === undefined ? fallback : (v as T);
+}
+
+/**
+ * The single sidebar tab of a view type, made once. Looks at the saved view type of every tab
+ * (not just loaded ones: tabs not shown yet, or of a plugin that's reloading, still count) and
+ * closes duplicates left over from older versions or updates.
+ */
+export async function singleLeaf(app: App, type: string, create = true): Promise<WorkspaceLeaf | null> {
+  const found: WorkspaceLeaf[] = [];
+  app.workspace.iterateAllLeaves((leaf) => {
+    if (leaf.getViewState().type === type) found.push(leaf);
+  });
+  const [keep, ...extra] = found;
+  for (const leaf of extra) leaf.detach();
+  if (keep || !create) return keep ?? null;
+  const leaf = app.workspace.getRightLeaf(false);
+  await leaf?.setViewState({ type, active: false });
+  return leaf;
 }

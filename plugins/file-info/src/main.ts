@@ -1,4 +1,5 @@
 import { type App, Plugin, PluginSettingTab, Setting, type TFile, type WorkspaceLeaf } from "obsidian";
+import { singleLeaf } from "@oddsidian/shared/obsidian";
 import { isDocument } from "./format";
 import { FileInfoView, INFO_VIEW_TYPE } from "./view";
 
@@ -41,13 +42,9 @@ export default class FileInfoPlugin extends Plugin {
     return this.app.workspace.getLeavesOfType(INFO_VIEW_TYPE)[0] ?? null;
   }
 
-  /** Makes sure the tab exists in the right sidebar, without switching to it. */
-  private async ensureLeaf(): Promise<WorkspaceLeaf | null> {
-    const existing = this.leaf();
-    if (existing) return existing;
-    const leaf = this.app.workspace.getRightLeaf(false);
-    await leaf?.setViewState({ type: INFO_VIEW_TYPE, active: false });
-    return leaf;
+  /** Makes sure the tab exists (once) in the right sidebar, without switching to it. */
+  private ensureLeaf(): Promise<WorkspaceLeaf | null> {
+    return singleLeaf(this.app, INFO_VIEW_TYPE);
   }
 
   private async reveal(force: boolean) {

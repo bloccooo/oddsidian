@@ -24,6 +24,7 @@ reach your files or the rest of Obsidian. Images next to the HTML file load norm
 ## Figma links
 
 Right-click a folder → **New Figma link**, paste the Figma URL. You get a `.figma` file in the
-file list that shows Figma's live preview, with **Open in Figma** and **Copy link** buttons.
+file list with **Open in Figma** and **Copy link** buttons. Click **Load preview** to see Figma's
+live preview (it isn't loaded on its own, since it's heavy).
 Private files: log in to Figma once inside the preview (or share the file with "anyone with the
 link"). The file is a tiny JSON `{ "name": …, "url": … }`, so it syncs fine with git.

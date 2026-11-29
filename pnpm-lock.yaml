@@ -144,6 +144,10 @@ importers:
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15))
 
   plugins/git-sync:
+    dependencies:
+      '@oddsidian/shared':
+        specifier: workspace:*
+        version: link:../../shared
     devDependencies:
       '@codemirror/state':
         specifier: 6.7.6

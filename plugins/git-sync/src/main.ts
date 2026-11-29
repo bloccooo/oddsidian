@@ -1,3 +1,4 @@
+import { singleLeaf } from "@oddsidian/shared/obsidian";
 import { FileSystemAdapter, FileView, Notice, Plugin, TFile, debounce } from "obsidian";
 import { suggestCommitMessage } from "./commit-message";
 import { askCommitMessage, confirmModal } from "./commit-modal";
@@ -322,10 +323,8 @@ export default class GitSyncPlugin extends Plugin {
   }
 
   async openView() {
-    const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE)[0];
-    const leaf = existing ?? this.app.workspace.getRightLeaf(false);
+    const leaf = await singleLeaf(this.app, VIEW_TYPE);
     if (!leaf) return;
-    if (!existing) await leaf.setViewState({ type: VIEW_TYPE, active: true });
     await this.app.workspace.revealLeaf(leaf);
     this.render();
   }

@@ -6,6 +6,8 @@ export const FIGMA_VIEW_TYPE = "odd-figma";
 /** Shows a `.figma` link file: its name, buttons, and Figma's live embed of the design. */
 export class FigmaView extends TextFileView {
   private link: FigmaLink = { name: "", url: "" };
+  /** The embed loaded on request in this tab (previews aren't loaded until asked: they're heavy). */
+  private loadedEmbed: string | null = null;
 
   constructor(leaf: ConstructorParameters<typeof TextFileView>[0]) {
     super(leaf);
@@ -34,6 +36,7 @@ export class FigmaView extends TextFileView {
 
   override clear() {
     this.link = { name: "", url: "" };
+    this.loadedEmbed = null;
     this.contentEl.empty();
   }
 
@@ -67,16 +70,30 @@ export class FigmaView extends TextFileView {
     });
 
     const embed = figmaEmbedUrl(this.link.url);
-    if (embed) {
-      el.createEl("iframe", {
-        cls: "odd-figma-embed",
-        attr: { src: embed, allowfullscreen: "", title: this.link.name || "Figma" }
-      });
-      el.createDiv({
-        cls: "odd-figma-hint",
-        text: "Blank or asking to log in? Log in to Figma inside the preview once, or share the file with “anyone with the link”."
-      });
+    if (embed) this.renderPreview(el, embed);
+  }
+
+  private renderPreview(el: HTMLElement, embed: string) {
+    if (this.loadedEmbed !== embed) {
+      const placeholder = el.createDiv({ cls: "odd-figma-embed odd-figma-placeholder" });
+      new ButtonComponent(placeholder)
+        .setButtonText("Load preview")
+        .setIcon("eye")
+        .onClick(() => {
+          this.loadedEmbed = embed;
+          placeholder.remove();
+          this.renderPreview(el, embed);
+        });
+      return;
     }
+    el.createEl("iframe", {
+      cls: "odd-figma-embed",
+      attr: { src: embed, allowfullscreen: "", title: this.link.name || "Figma" }
+    });
+    el.createDiv({
+      cls: "odd-figma-hint",
+      text: "Blank or asking to log in? Log in to Figma inside the preview once, or share the file with “anyone with the link”."
+    });
   }
 }
 

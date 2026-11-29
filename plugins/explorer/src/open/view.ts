@@ -1,5 +1,6 @@
 import { ButtonComponent, FileView, type TFile, type WorkspaceLeaf, setIcon } from "obsidian";
 import { openWithDefaultApp, showInFolder } from "@oddsidian/shared/obsidian";
+import { viewTypeForExtension } from "./registry";
 
 export const OTHER_FILE_VIEW_TYPE = "odd-other-file";
 
@@ -21,8 +22,12 @@ export class OtherFileView extends FileView {
     return this.file?.name ?? "File";
   }
 
-  override canAcceptExtension() {
-    return true;
+  /**
+   * Only files nothing else can show. Obsidian keeps a tab's view when it accepts the next file,
+   * so accepting everything would trap videos, code, csv… in this placeholder.
+   */
+  override canAcceptExtension(extension: string) {
+    return viewTypeForExtension(this.app, extension) === null;
   }
 
   override async onLoadFile(file: TFile) {
