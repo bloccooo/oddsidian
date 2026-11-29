@@ -4,6 +4,12 @@
 .obsidian/graph.json
 .obsidian/cache
 
+# --- Personal taste: theme, fonts, hotkeys (everything else in .obsidian is shared) ---
+.obsidian/appearance.json
+.obsidian/hotkeys.json
+.obsidian/themes/
+.obsidian/bookmarks.json
+
 # --- Plugins ---
 # Plugin code is downloaded by odd-manager from .obsidian/team-plugins.json,
 # so only settings (data.json) are committed. The manager itself is committed.

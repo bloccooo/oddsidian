@@ -53,7 +53,8 @@ export class GitRepo {
   // ---------------------------------------------------------------- low level
 
   run(args: string[], timeoutMs?: number): Promise<GitResult> {
-    return runGit(this.gitBinary().trim() || "git", this.cwd, args, { timeoutMs });
+    // Identity on every call: rebases rewrite commits and need a committer too.
+    return runGit(this.gitBinary().trim() || "git", this.cwd, [...this.authorArgs(), ...args], { timeoutMs });
   }
 
   /** Run and throw a friendly error on failure. */
@@ -142,7 +143,7 @@ export class GitRepo {
     const name = a.name?.trim() || (await this.run(["config", "user.name"])).stdout.trim();
     const email = a.email?.trim() || (await this.run(["config", "user.email"])).stdout.trim();
     if (!name || !email) {
-      throw new GitSyncError("Please fill in your name and email in Settings → Git sync before pushing.");
+      throw new GitSyncError("Please fill in your name and email in Settings → Git sync first.");
     }
   }
 
@@ -311,12 +312,12 @@ export class GitRepo {
       await this.must("prepare the file", ["add", "-A", "--", ...paths]);
       const staged = await this.run(["diff", "--cached", "--quiet", "--", ...paths]);
       if (staged.code === 0) return false;
-      await this.must("save your changes", [...this.authorArgs(), "commit", "-m", msg, "--only", "--", ...paths]);
+      await this.must("save your changes", ["commit", "-m", msg, "--only", "--", ...paths]);
     } else {
       await this.must("prepare your changes", ["add", "-A"]);
       const staged = await this.run(["diff", "--cached", "--quiet"]);
       if (staged.code === 0) return false;
-      await this.must("save your changes", [...this.authorArgs(), "commit", "-m", msg]);
+      await this.must("save your changes", ["commit", "-m", msg]);
     }
     return true;
   }
@@ -326,6 +327,7 @@ export class GitRepo {
   /** Global "sync": fetch + rebase onto origin/main, keeping uncommitted edits. */
   async sync(): Promise<OpResult> {
     await this.preflight();
+    await this.checkAuthor(); // rebase and autostash create commits
     await this.fetch();
     const overlap = await this.overlapping();
     if (overlap.length > 0) {

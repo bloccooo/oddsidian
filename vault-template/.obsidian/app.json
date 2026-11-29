@@ -1,6 +1,7 @@
 {
   "alwaysUpdateLinks": true,
   "showUnsupportedFiles": true,
+  "attachmentFolderPath": "Media",
   "newLinkFormat": "shortest",
   "useMarkdownLinks": false,
   "promptDelete": true

@@ -13,7 +13,8 @@ const tmpRoot = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), "odd
 beforeAll(() => {
   // Isolate from the developer's global git config (signing, hooks, aliases…).
   const emptyConfig = path.join(tmpRoot, "gitconfig");
-  fs.writeFileSync(emptyConfig, "");
+  // useConfigOnly: never guess an identity from the hostname (macOS does, CI Linux does not).
+  fs.writeFileSync(emptyConfig, "[user]\n\tuseConfigOnly = true\n");
   process.env.GIT_CONFIG_GLOBAL = emptyConfig;
   process.env.GIT_CONFIG_NOSYSTEM = "1";
 });
@@ -87,6 +88,10 @@ describe("preflight", () => {
     const anon = new GitRepo({ cwd: alice.cwd });
     write(anon, "x.md", "x");
     await expect(anon.pushAll("edits")).rejects.toThrow(/name and email/);
+  });
+
+  it("refuses to sync without an author identity", async () => {
+    await expect(new GitRepo({ cwd: alice.cwd }).sync()).rejects.toThrow(/name and email/);
   });
 });
 
