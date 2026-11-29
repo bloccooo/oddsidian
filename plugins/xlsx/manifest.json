@@ -1,0 +1,9 @@
+{
+  "id": "odd-xlsx",
+  "name": "Odd Spreadsheet Preview",
+  "version": "0.1.0",
+  "minAppVersion": "1.8.0",
+  "description": "Read-only preview of Excel and OpenDocument spreadsheets, with copyable text.",
+  "author": "blocco",
+  "isDesktopOnly": false
+}

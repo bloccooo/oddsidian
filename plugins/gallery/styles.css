@@ -1,0 +1,148 @@
+/* ---- Gallery view ---- */
+.odd-gallery-view {
+  padding: var(--size-4-4) !important;
+}
+.odd-gallery-header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--size-4-3);
+  margin-bottom: var(--size-4-4);
+}
+.odd-gallery-title {
+  font-size: var(--h2-size);
+  font-weight: var(--h2-weight);
+}
+.odd-gallery-count {
+  color: var(--text-muted);
+}
+.odd-gallery-controls {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-4);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.odd-gallery-slider {
+  width: 140px;
+}
+.odd-gallery-empty,
+.odd-gallery-missing {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  padding: var(--size-4-2) 0;
+}
+.odd-gallery-missing {
+  color: var(--text-warning);
+}
+
+/* ---- Thumbnails (view and code block) ---- */
+.odd-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--odd-gallery-size, 180px), 1fr));
+  gap: var(--size-4-2);
+}
+.odd-gallery-tile {
+  aspect-ratio: 1;
+  border-radius: var(--radius-s);
+  overflow: hidden;
+  background: var(--background-secondary);
+  cursor: zoom-in;
+}
+.odd-gallery-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 120ms ease;
+}
+.odd-gallery-tile:hover img {
+  transform: scale(1.03);
+}
+.odd-gallery-block {
+  margin: var(--size-4-2) 0;
+}
+
+/* ---- Lightbox ---- */
+.odd-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-modal);
+  background: rgba(0, 0, 0, 0.88);
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+.odd-lightbox-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: var(--size-4-4) 56px;
+}
+.odd-lightbox-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+.odd-lightbox-stage.is-zoomed {
+  overflow: auto;
+  display: block;
+}
+.odd-lightbox-stage.is-zoomed .odd-lightbox-img {
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+}
+.odd-lightbox-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-4);
+  padding: var(--size-4-2) var(--size-4-4);
+  color: #ddd;
+  font-size: var(--font-ui-small);
+}
+.odd-lightbox-caption {
+  display: flex;
+  gap: var(--size-4-4);
+  flex: 1;
+  min-width: 0;
+}
+.odd-lightbox-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+.odd-lightbox-count,
+.odd-lightbox-size {
+  color: #999;
+  white-space: nowrap;
+}
+.odd-lightbox-actions {
+  display: flex;
+  gap: var(--size-4-1);
+}
+.odd-lightbox button.clickable-icon {
+  color: #ddd;
+}
+.odd-lightbox-prev,
+.odd-lightbox-next {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  --icon-size: 28px;
+}
+.odd-lightbox-prev {
+  left: 8px;
+}
+.odd-lightbox-next {
+  right: 8px;
+}
+.odd-lightbox .is-hidden {
+  display: none;
+}

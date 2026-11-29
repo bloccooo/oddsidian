@@ -1,0 +1,9 @@
+{
+  "id": "odd-file-views",
+  "name": "Odd File Views",
+  "version": "0.1.0",
+  "minAppVersion": "1.8.0",
+  "description": "Opens more file types inside Obsidian: code and text files, HTML sketches, Figma links.",
+  "author": "blocco",
+  "isDesktopOnly": false
+}

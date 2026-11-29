@@ -48,11 +48,22 @@ if (plugins.length === 0) {
   process.exit(1);
 }
 
+// Only what Obsidian itself provides at runtime. Other CodeMirror/Lezer packages
+// (e.g. @codemirror/legacy-modes) get bundled into the plugin.
 const external = [
   "obsidian",
   "electron",
-  "@codemirror/*",
-  "@lezer/*",
+  "@codemirror/autocomplete",
+  "@codemirror/collab",
+  "@codemirror/commands",
+  "@codemirror/language",
+  "@codemirror/lint",
+  "@codemirror/search",
+  "@codemirror/state",
+  "@codemirror/view",
+  "@lezer/common",
+  "@lezer/highlight",
+  "@lezer/lr",
   ...builtins,
   ...builtins.map((m) => `node:${m}`)
 ];

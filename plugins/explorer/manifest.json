@@ -1,0 +1,9 @@
+{
+  "id": "odd-explorer",
+  "name": "Odd Explorer",
+  "version": "0.1.0",
+  "minAppVersion": "1.8.0",
+  "description": "File list extras: show hidden dot-files, paste files copied from your computer, and emoji icons for pages.",
+  "author": "blocco",
+  "isDesktopOnly": false
+}

@@ -1,0 +1,99 @@
+/* ---- Hidden files toggle ---- */
+.odd-hidden-toggle.is-active {
+  color: var(--interactive-accent);
+}
+
+/* ---- Page icons: in the file list ---- */
+.nav-file-title-content::before {
+  margin-right: 0.35em;
+}
+
+/* ---- Page icons: above the title ---- */
+.odd-page-icon {
+  display: flex;
+  margin-bottom: var(--size-4-1);
+  cursor: pointer;
+  user-select: none;
+  width: fit-content;
+}
+.odd-page-icon-emoji {
+  font-size: calc(var(--inline-title-size, 2em) * 1.6);
+  line-height: 1.1;
+  border-radius: var(--radius-m);
+  padding: 0 4px;
+}
+.odd-page-icon-emoji:hover {
+  background: var(--background-modifier-hover);
+}
+.odd-page-icon-add {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  color: var(--text-faint);
+  font-size: var(--font-ui-small);
+  padding: 2px 6px;
+  border-radius: var(--radius-s);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.odd-page-icon-add svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+/* "Add icon" only appears when hovering the top of the page */
+.odd-page-icon.is-empty:hover .odd-page-icon-add,
+.odd-page-icon.is-empty:has(+ .inline-title:hover) .odd-page-icon-add {
+  opacity: 1;
+}
+.odd-page-icon-add:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+
+/* ---- Emoji picker ---- */
+.odd-emoji-modal {
+  width: min(560px, 92vw);
+}
+.odd-emoji-top {
+  display: flex;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-2);
+}
+.odd-emoji-search {
+  flex: 1;
+}
+.odd-emoji-scroll {
+  height: min(420px, 60vh);
+  overflow-y: auto;
+}
+.odd-emoji-group {
+  position: sticky;
+  top: 0;
+  background: var(--modal-background, var(--background-primary));
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  padding: var(--size-4-1) 0;
+  z-index: 1;
+}
+.odd-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  gap: 2px;
+  margin-bottom: var(--size-4-2);
+}
+button.odd-emoji {
+  font-size: 22px;
+  height: 38px;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: var(--radius-s);
+}
+button.odd-emoji:hover,
+button.odd-emoji.is-current {
+  background: var(--background-modifier-hover);
+}
+.odd-emoji-none {
+  color: var(--text-muted);
+  padding: var(--size-4-4);
+}

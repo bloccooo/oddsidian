@@ -1,0 +1,106 @@
+// Turns a SheetJS worksheet into a simple grid for display. No Obsidian imports (tested).
+import type { CellObject, WorkSheet } from "xlsx";
+import { utils } from "xlsx";
+
+export interface GridCell {
+  text: string;
+  numeric: boolean;
+  rowSpan: number;
+  colSpan: number;
+}
+
+export interface Grid {
+  /** null = covered by a merged cell (render nothing). */
+  rows: (GridCell | null)[][];
+  /** Index of the first row/column shown (sheets don't always start at A1). */
+  firstRow: number;
+  firstCol: number;
+  /** Column widths in pixels when the file specifies them. */
+  colWidths: (number | null)[];
+  /** True when rows were cut to keep the preview fast. */
+  truncated: boolean;
+  totalRows: number;
+}
+
+export const MAX_ROWS = 5000;
+export const MAX_COLS = 200;
+
+export function cellText(cell: CellObject | undefined): string {
+  if (!cell || cell.v === undefined || cell.v === null) return cell?.w ?? "";
+  if (cell.w !== undefined) return cell.w;
+  if (cell.v instanceof Date) return cell.v.toLocaleDateString();
+  if (typeof cell.v === "boolean") return cell.v ? "TRUE" : "FALSE";
+  return String(cell.v);
+}
+
+export function sheetToGrid(ws: WorkSheet, maxRows = MAX_ROWS, maxCols = MAX_COLS): Grid {
+  const ref = ws["!ref"];
+  if (!ref) return { rows: [], firstRow: 0, firstCol: 0, colWidths: [], truncated: false, totalRows: 0 };
+  const range = utils.decode_range(ref);
+  // Sheets often start at A1 even when the data doesn't; keep A1 so references match Excel.
+  const firstRow = 0;
+  const firstCol = 0;
+  const totalRows = range.e.r - firstRow + 1;
+  const lastRow = Math.min(range.e.r, firstRow + maxRows - 1);
+  const lastCol = Math.min(range.e.c, firstCol + maxCols - 1);
+
+  const covered = new Set<string>();
+  const spans = new Map<string, { rs: number; cs: number }>();
+  for (const m of ws["!merges"] ?? []) {
+    spans.set(`${m.s.r}:${m.s.c}`, { rs: m.e.r - m.s.r + 1, cs: m.e.c - m.s.c + 1 });
+    for (let r = m.s.r; r <= m.e.r; r++)
+      for (let c = m.s.c; c <= m.e.c; c++) if (r !== m.s.r || c !== m.s.c) covered.add(`${r}:${c}`);
+  }
+
+  const dense = (ws as { "!data"?: (CellObject | undefined)[][] })["!data"];
+  const get = (r: number, c: number): CellObject | undefined =>
+    dense ? dense[r]?.[c] : (ws[utils.encode_cell({ r, c })] as CellObject | undefined);
+
+  const rows: (GridCell | null)[][] = [];
+  for (let r = firstRow; r <= lastRow; r++) {
+    const row: (GridCell | null)[] = [];
+    for (let c = firstCol; c <= lastCol; c++) {
+      if (covered.has(`${r}:${c}`)) {
+        row.push(null);
+        continue;
+      }
+      const cell = get(r, c);
+      const span = spans.get(`${r}:${c}`);
+      row.push({
+        text: cellText(cell),
+        numeric: cell?.t === "n",
+        rowSpan: span ? Math.min(span.rs, lastRow - r + 1) : 1,
+        colSpan: span ? Math.min(span.cs, lastCol - c + 1) : 1
+      });
+    }
+    rows.push(row);
+  }
+
+  const colWidths: (number | null)[] = [];
+  const cols = ws["!cols"] ?? [];
+  for (let c = firstCol; c <= lastCol; c++) {
+    const info = cols[c];
+    const px = info?.wpx ?? (info?.wch !== undefined ? Math.round(info.wch * 7 + 5) : undefined);
+    colWidths.push(px !== undefined && !info?.hidden ? px : null);
+  }
+
+  return { rows, firstRow, firstCol, colWidths, truncated: lastRow < range.e.r, totalRows };
+}
+
+/** Tab-separated text of the whole sheet, for pasting into another spreadsheet or a note. */
+export function gridToTsv(grid: Grid): string {
+  return grid.rows
+    .map((row) =>
+      row
+        .map((cell) => (cell?.text ?? "").replace(/[\t\r\n]+/g, " "))
+        .join("\t")
+        .replace(/\t+$/, "")
+    )
+    .join("\n")
+    .replace(/\n+$/, "");
+}
+
+/** "A", "B", … "Z", "AA" … */
+export function columnName(index: number): string {
+  return utils.encode_col(index);
+}

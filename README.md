@@ -41,18 +41,41 @@ If the vault is shared with git, you can push the changes so teammates get this 
 - If git says your changes clash with a teammate's, nothing is lost: the sync is
   cancelled cleanly and the message tells you which files. Ask a teammate for help.
 
+## The other team plugins
+
+- **File views**: code and text files (`.ts`, `.py`, `.gd`, `.cs`, `.shader`, `.json`, `.gitignore`…)
+  open in an editor with colours, line numbers and several cursors (⌘/Ctrl-click, ⌘D). HTML
+  sketches open as a live page (the code button edits them). **New Figma link** (right-click a
+  folder) makes a `.figma` file that opens the design; add your Figma token in its settings to see
+  a preview picture.
+- **Spreadsheet preview**: `.xlsx`, `.xls`, `.ods` show as a read-only table you can select and copy.
+  The buttons at the top copy the whole sheet or open it in Excel.
+- **Gallery**: clicking a folder that's mostly images shows it as a gallery (or right-click →
+  _Open as gallery_). Click a picture to see it big; ← → to browse. Inside a note:
+  ` ```gallery ` then a folder path on the next line, then ` ``` `.
+- **File info**: when you open a picture, video or other non-note file, the right sidebar shows its
+  size, dates, resolution or length.
+- **Explorer extras**: the eye button at the top of the file list shows hidden dot-files
+  (`.gitignore`, `.comments`…). Copy files in Finder / Explorer, click a folder, press ⌘V / Ctrl+V
+  to paste them in. _Add icon_ above a page title picks an emoji, also shown in the file list.
+
 ## What's in this repo
 
-```
+````
 plugins/manager/    odd-manager: the only plugin committed into the vault; installs the rest
 plugins/git-sync/   odd-git-sync: one Sync button, per-file push/discard, always on main
+plugins/file-views/ odd-file-views: code/text editor, HTML runner, .figma link files
+plugins/xlsx/       odd-xlsx: read-only spreadsheet preview (SheetJS)
+plugins/gallery/    odd-gallery: gallery view, lightbox, ```gallery code block
+plugins/file-info/  odd-file-info: File info sidebar tab
+plugins/explorer/   odd-explorer: show hidden dot-files, paste files from the OS, emoji page icons
 relay/              Node service (Hono): plugin registry now; share site + presence next
 shared/             TS types/helpers shared by plugins and relay (lock file, registry)
 vault-template/     .gitignore, .gitattributes (LFS), shared .obsidian settings for the vault
 install.sh          the one-liner installer (Odd Manager + vault-template/), served from GitHub
 scripts/            build-plugins.mjs (one esbuild build for every plugin), check-installer.mjs
 dev/                docker compose for running the relay locally
-```
+````
 
 Infra (k8s manifests) lives in [blocco-infra](https://github.com/bloccooo/blocco-infra)
 under `kubernetes/oddsidian/` + `oddsidian-application.yaml`.
@@ -93,7 +116,13 @@ Conventions:
 - Plugin ids are namespaced `odd-*` (the manager only ever touches `odd-*` plugins).
 - Each plugin: `manifest.json` (version = source of truth), `src/main.ts`, optional `styles.css`.
 - Desktop-only plugins set `"isDesktopOnly": true`; the manager tells mobile users.
-- Shared code goes in `shared/` (`@oddsidian/shared`), bundled into each plugin.
+- Shared code goes in `shared/` (`@oddsidian/shared`), bundled into each plugin. Obsidian helpers
+  (open in default app, local settings) live in `@oddsidian/shared/obsidian`.
+- Only the packages Obsidian provides at runtime are external (`obsidian`, `electron`, the core
+  `@codemirror/*` and `@lezer/*` packages, see `scripts/build-plugins.mjs`); anything else
+  (e.g. `@codemirror/legacy-modes`, SheetJS) is bundled.
+- Keep plugin logic Obsidian-free where possible (`src/**/*.ts` without `obsidian` imports) so
+  vitest can test it; `obsidian` has no runtime code outside the app.
 - Personal data (names, tokens) goes in `app.saveLocalStorage`, never `data.json`
   (data.json is committed to the vault).
 

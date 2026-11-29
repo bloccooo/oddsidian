@@ -49,6 +49,32 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
   `app.json` (link updating, all extensions, attachments → `Media/`), `core-plugins.json`,
   `community-plugins.json`, lock file, manager `data.json` (relay URL).
 
+- **Quick wins (2026-11-29, written, NOT yet tried in Obsidian, all 0.1.0, unreleased).**
+  Unit tests cover the pure logic only; the in-app behaviour is untested.
+  - `odd-file-views`: CodeMirror 6 code/text view (legacy-modes colouring with Obsidian's
+    `--code-*` colours, line numbers, multi-cursor, search, fold; extension list in settings,
+    shared). HTML runner (sandboxed `srcdoc` iframe without `allow-same-origin`, `<base>` →
+    folder resource URL for relative assets, reloads on save, code ↔ page buttons). `.figma`
+    files (`{name,url}` JSON), New Figma link (command + folder menu), optional thumbnail via
+    personal Figma token (localStorage).
+  - `odd-xlsx`: SheetJS 0.20.3 (from cdn.sheetjs.com, the npm `xlsx` is stale), sheet tabs,
+    merged cells, column widths, sticky headers, selectable text, copy sheet as TSV, open in
+    default app. Max 5000 rows × 200 columns. No colours/fonts (community SheetJS has none).
+  - `odd-gallery`: gallery view (folder, include subfolders, size slider), lightbox, folder
+    click opens it when ≥3 images and ≥60% of files are images (setting), ```` ```gallery ````
+    block (paths, wiki-links, `size:`, `subfolders:`).
+  - `odd-file-info`: right-sidebar tab; non-note files switch to it only if the sidebar is
+    open, and opening a note again restores the previous tab (private `selectTab`/`currentTab`).
+  - `odd-explorer`: hidden files toggle (eye button in the explorer header, personal) that
+    feeds dot-files into the vault via the **private `vault.onChange`** (rescans on focus,
+    vault events, every 15 s; `.git` and the config dir never shown; patterns in settings).
+    Paste files: ⌘V in the explorer / folder menu, reads Electron clipboard (macOS
+    NSFilenamesPboardType + public.file-url, Windows CF_HDROP/FileNameW, Linux uri-list),
+    copied picture → PNG. Page icons: `icon:` frontmatter, emoji picker (unicode-emoji-json),
+    button before `inlineTitleEl` (private), explorer icons via generated `<style>` on
+    `data-path`.
+  - Build: externals narrowed to what Obsidian ships, so extra CodeMirror packages get bundled.
+
 ### Team vault
 - **"cembro"**, local `~/oddsidian/cembro`, remote on our **Gitea**:
   `https://git.blocco.studio/bloccooo/cembro.git` (NOT GitHub; LFS works there).
@@ -83,7 +109,8 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
    canvas semantic merge by node/edge id, per-file current/incoming for others.
 3. Manager: third-party plugins in the lock file (see "No plugin drift").
 4. Relay: Gitea webhook → pull vault → share site; presence WebSocket; per-user auth.
-5. Backlog §5 quick wins, then block editing, comments, tables.
+5. Try the quick-win plugins in Obsidian, fix, release (bump not needed for the first 0.1.0),
+   pin them in the manager. Then block editing, comments, tables.
 
 ---
 

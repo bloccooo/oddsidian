@@ -1,0 +1,54 @@
+.odd-file-info {
+  padding: var(--size-4-3) !important;
+  font-size: var(--font-ui-small);
+}
+.odd-file-info-empty {
+  color: var(--text-muted);
+}
+.odd-file-info-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-3);
+}
+.odd-file-info-icon {
+  color: var(--text-muted);
+  display: flex;
+}
+.odd-file-info-name {
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-medium);
+  word-break: break-word;
+  user-select: text;
+}
+.odd-file-info-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--size-4-1) var(--size-4-3);
+}
+.odd-file-info-row {
+  display: contents;
+}
+.odd-file-info-label {
+  color: var(--text-muted);
+}
+.odd-file-info-value {
+  word-break: break-word;
+  user-select: text;
+}
+.odd-file-info-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  margin-top: var(--size-4-4);
+}
+.odd-file-info-button {
+  display: flex;
+  justify-content: flex-start;
+  gap: var(--size-4-2);
+  font-size: var(--font-ui-small);
+}
+.odd-file-info-button svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}

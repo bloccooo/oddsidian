@@ -1,0 +1,182 @@
+import { FileSystemAdapter, Notice, TFile, TFolder, debounce, setIcon } from "obsidian";
+import type ExplorerPlugin from "../main";
+import { type DiskEntry, type VaultSide, excluder, planHide, planReveal } from "./plan";
+import { MAX_ENTRIES, scanHidden } from "./scan";
+
+/**
+ * Obsidian's private hook that turns disk events into vault files. Obsidian filters out
+ * dot-paths *before* calling it, so calling it ourselves makes dot-files appear in the
+ * file list like any other file. Not public API: if it disappears, the toggle says so.
+ */
+type VaultOnChange = (
+  type: "file-created" | "folder-created" | "modified" | "file-removed" | "folder-removed",
+  path: string,
+  oldPath?: string,
+  stat?: { type: "file" | "folder"; ctime: number; mtime: number; size: number }
+) => void;
+
+const SHOWN_KEY = "odd-explorer:showHidden";
+
+export class HiddenFiles {
+  private revealed = new Set<string>();
+  private running = false;
+  private again = false;
+  private buttons = new Set<HTMLElement>();
+  readonly rescanSoon = debounce(() => void this.sync(), 800, true);
+
+  constructor(private readonly plugin: ExplorerPlugin) {}
+
+  get shown(): boolean {
+    return this.plugin.app.loadLocalStorage(SHOWN_KEY) === true;
+  }
+
+  private get onChange(): VaultOnChange | null {
+    const vault = this.plugin.app.vault as unknown as { onChange?: VaultOnChange };
+    return typeof vault.onChange === "function" ? vault.onChange.bind(vault) : null;
+  }
+
+  supported(): boolean {
+    return this.plugin.app.vault.adapter instanceof FileSystemAdapter && this.onChange !== null;
+  }
+
+  load() {
+    const { app } = this.plugin;
+    this.plugin.addCommand({
+      id: "toggle-hidden",
+      name: "Show or hide hidden files (.gitignore, .comments…)",
+      callback: () => void this.toggle()
+    });
+    this.plugin.registerDomEvent(window, "focus", () => this.shown && this.rescanSoon());
+    for (const ev of ["create", "delete", "rename"] as const) {
+      this.plugin.registerEvent(app.vault.on(ev as "create", () => this.shown && this.rescanSoon()));
+    }
+    this.plugin.registerInterval(window.setInterval(() => this.shown && this.rescanSoon(), 15_000));
+    this.plugin.registerEvent(app.workspace.on("layout-change", () => this.addButtons()));
+    app.workspace.onLayoutReady(() => {
+      this.addButtons();
+      if (this.shown) void this.sync();
+    });
+  }
+
+  /** Removes everything we added (plugin disabled): the vault goes back to normal. */
+  unload() {
+    this.hideAll();
+    for (const b of this.buttons) b.remove();
+    this.buttons.clear();
+  }
+
+  async toggle() {
+    if (!this.supported()) {
+      new Notice("Showing hidden files isn't available here (desktop only, or this Obsidian version changed).");
+      return;
+    }
+    const next = !this.shown;
+    this.plugin.app.saveLocalStorage(SHOWN_KEY, next);
+    this.renderButtons();
+    if (next) {
+      await this.sync();
+      new Notice("Hidden files are now shown in the file list.");
+    } else {
+      this.hideAll();
+      new Notice("Hidden files are hidden again.");
+    }
+  }
+
+  private vaultSide(): VaultSide {
+    const vault = this.plugin.app.vault;
+    return {
+      get(path) {
+        const f = vault.getAbstractFileByPath(path);
+        if (f instanceof TFile) return { type: "file", mtime: f.stat.mtime, size: f.stat.size };
+        if (f instanceof TFolder) return { type: "folder", mtime: 0, size: 0 };
+        return null;
+      }
+    };
+  }
+
+  /** Brings the file list in line with the disk. Safe to call often. */
+  async sync() {
+    if (!this.shown || !this.supported()) return;
+    if (this.running) {
+      this.again = true;
+      return;
+    }
+    this.running = true;
+    try {
+      const { app } = this.plugin;
+      const adapter = app.vault.adapter as FileSystemAdapter;
+      const fs = require("node:fs") as typeof import("node:fs");
+      const path = require("node:path") as typeof import("node:path");
+      const isExcluded = excluder(this.plugin.settings.hiddenPatterns, app.vault.configDir);
+      // Look for dot-children in every visible folder (and the root).
+      const folders = app.vault
+        .getAllLoadedFiles()
+        .filter((f): f is TFolder => f instanceof TFolder)
+        .map((f) => (f.isRoot() ? "" : f.path))
+        .filter((p) => !this.revealed.has(p));
+      const { entries, truncated } = await scanHidden(fs, path, adapter.getBasePath(), folders, isExcluded);
+      if (!this.shown) return; // toggled off while scanning
+      this.apply(entries);
+      if (truncated) new Notice(`Only the first ${MAX_ENTRIES} hidden files are shown.`);
+    } catch (e) {
+      console.error("[odd-explorer] scanning hidden files failed", e);
+    } finally {
+      this.running = false;
+      if (this.again) {
+        this.again = false;
+        this.rescanSoon();
+      }
+    }
+  }
+
+  private apply(entries: DiskEntry[]) {
+    const onChange = this.onChange;
+    if (!onChange) return;
+    const plan = planReveal(entries, this.revealed, this.vaultSide());
+    for (const r of plan.remove) onChange(r.type === "file" ? "file-removed" : "folder-removed", r.path);
+    for (const e of plan.add) {
+      const stat = { type: e.type, ctime: e.ctime, mtime: e.mtime, size: e.size };
+      onChange(e.type === "file" ? "file-created" : "folder-created", e.path, undefined, stat);
+    }
+    for (const e of plan.modify) {
+      onChange("modified", e.path, undefined, { type: "file", ctime: e.ctime, mtime: e.mtime, size: e.size });
+    }
+    this.revealed = plan.revealed;
+  }
+
+  private hideAll() {
+    const onChange = this.onChange;
+    if (onChange) {
+      for (const r of planHide(this.revealed, this.vaultSide())) {
+        onChange(r.type === "file" ? "file-removed" : "folder-removed", r.path);
+      }
+    }
+    this.revealed.clear();
+  }
+
+  // ---- the eye button in the file list header (private DOM; fails silently)
+
+  private addButtons() {
+    if (!this.supported()) return;
+    for (const leaf of this.plugin.app.workspace.getLeavesOfType("file-explorer")) {
+      const bar = leaf.view.containerEl.querySelector(".nav-buttons-container");
+      if (!bar || bar.querySelector(".odd-hidden-toggle")) continue;
+      const b = bar.createDiv({ cls: "clickable-icon nav-action-button odd-hidden-toggle" });
+      b.onclick = () => void this.toggle();
+      this.buttons.add(b);
+    }
+    this.renderButtons();
+  }
+
+  private renderButtons() {
+    for (const b of this.buttons) {
+      if (!b.isConnected) {
+        this.buttons.delete(b);
+        continue;
+      }
+      setIcon(b, this.shown ? "eye" : "eye-off");
+      b.setAttribute("aria-label", this.shown ? "Hide hidden files" : "Show hidden files (.gitignore…)");
+      b.toggleClass("is-active", this.shown);
+    }
+  }
+}

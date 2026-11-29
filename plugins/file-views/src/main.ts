@@ -1,0 +1,94 @@
+import { Notice, Plugin, TFolder, normalizePath, type TAbstractFile } from "obsidian";
+import { loadLocal } from "@oddsidian/shared/obsidian";
+import { CODE_VIEW_TYPE, CodeView } from "./code/view";
+import { RESERVED_EXTENSIONS } from "./code/languages";
+import { nameFromFigmaUrl, safeFileName, serializeFigmaFile } from "./figma/file";
+import { FIGMA_VIEW_TYPE, FigmaLinkModal, FigmaView } from "./figma/view";
+import { HTML_VIEW_TYPE, HtmlView } from "./html/view";
+import { DEFAULT_SETTINGS, FIGMA_TOKEN_KEY, type FileViewsSettings, FileViewsSettingTab } from "./settings";
+
+export default class FileViewsPlugin extends Plugin {
+  override settings: FileViewsSettings = DEFAULT_SETTINGS;
+
+  override async onload() {
+    this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<FileViewsSettings> | null) };
+    this.addSettingTab(new FileViewsSettingTab(this.app, this));
+
+    this.registerView(CODE_VIEW_TYPE, (leaf) => new CodeView(leaf, this));
+    this.registerView(HTML_VIEW_TYPE, (leaf) => new HtmlView(leaf));
+    this.registerView(FIGMA_VIEW_TYPE, (leaf) => new FigmaView(leaf, this));
+
+    this.claim(["html", "htm"], HTML_VIEW_TYPE);
+    this.claim(["figma"], FIGMA_VIEW_TYPE);
+    this.claim(
+      this.settings.codeExtensions.filter((e) => !RESERVED_EXTENSIONS.has(e)),
+      CODE_VIEW_TYPE
+    );
+
+    this.addCommand({
+      id: "new-figma-link",
+      name: "New Figma link",
+      callback: () => this.newFigmaLink(this.app.workspace.getActiveFile()?.parent ?? null)
+    });
+    this.registerEvent(
+      this.app.workspace.on("file-menu", (menu, file: TAbstractFile) => {
+        if (!(file instanceof TFolder)) return;
+        menu.addItem((item) =>
+          item
+            .setTitle("New Figma link")
+            .setIcon("figma")
+            .setSection("action")
+            .onClick(() => this.newFigmaLink(file))
+        );
+      })
+    );
+  }
+
+  /** Registers extensions one by one: another plugin owning one mustn't break the rest. */
+  private claim(extensions: string[], viewType: string) {
+    for (const ext of extensions) {
+      try {
+        this.registerExtensions([ext], viewType);
+      } catch {
+        console.warn(`[odd-file-views] .${ext} is already handled by another plugin; skipping.`);
+      }
+    }
+  }
+
+  async persistSettings() {
+    await this.saveData(this.settings);
+  }
+
+  figmaToken(): string {
+    return loadLocal(this.app, FIGMA_TOKEN_KEY, "");
+  }
+
+  refreshCodeViews() {
+    for (const leaf of this.app.workspace.getLeavesOfType(CODE_VIEW_TYPE)) {
+      if (leaf.view instanceof CodeView) leaf.view.refreshSettings();
+    }
+  }
+
+  private newFigmaLink(folder: TFolder | null) {
+    const parent = folder ?? this.app.vault.getRoot();
+    new FigmaLinkModal(
+      this.app,
+      "New Figma link",
+      { name: "", url: "" },
+      async (link) => {
+        const name = safeFileName(link.name || nameFromFigmaUrl(link.url));
+        let path = normalizePath(`${parent.path}/${name}.figma`);
+        for (let i = 2; this.app.vault.getAbstractFileByPath(path); i++) {
+          path = normalizePath(`${parent.path}/${name} ${i}.figma`);
+        }
+        try {
+          const file = await this.app.vault.create(path, serializeFigmaFile({ ...link, name: link.name || name }));
+          await this.app.workspace.getLeaf(false).openFile(file);
+        } catch (e) {
+          new Notice(`Couldn't create the link: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      },
+      nameFromFigmaUrl
+    ).open();
+  }
+}
