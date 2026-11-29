@@ -1,4 +1,5 @@
 import { type App, Plugin, PluginSettingTab, Setting } from "obsidian";
+import { calloutEditorExtension, calloutPostProcessor } from "./callout-ui";
 import { colorEditorExtension, colorPostProcessor } from "./color-render";
 import { MentionSuggest, SlashSuggest } from "./suggest";
 import { toolbarExtension } from "./toolbar";
@@ -24,8 +25,9 @@ export default class EditsPlugin extends Plugin {
     this.addSettingTab(new EditsSettingTab(this.app, this));
     this.registerEditorSuggest(new SlashSuggest(this));
     this.registerEditorSuggest(new MentionSuggest(this));
-    this.registerEditorExtension([colorEditorExtension, toolbarExtension(this)]);
+    this.registerEditorExtension([colorEditorExtension, toolbarExtension(this), calloutEditorExtension(this.app)]);
     this.registerMarkdownPostProcessor(colorPostProcessor);
+    this.registerMarkdownPostProcessor(calloutPostProcessor(this.app));
   }
 
   async persistSettings() {

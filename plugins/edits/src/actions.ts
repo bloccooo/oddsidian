@@ -3,7 +3,8 @@ import { syntaxTree } from "@codemirror/language";
 import type { EditorView } from "@codemirror/view";
 import { type App, type Editor, FuzzySuggestModal, Notice, TFile, TFolder } from "obsidian";
 import type { BlockItem } from "./blocks";
-import { addFootnote, insertBlock, makeCallout, setLinePrefix, type TextEdit } from "./format";
+import { convertBlock } from "./convert";
+import { addFootnote, insertBlock, type TextEdit } from "./format";
 
 /** Applies a TextEdit as one undo step and sets the selection it asks for. */
 export function applyEdit(editor: Editor, edit: TextEdit) {
@@ -102,12 +103,10 @@ export function runBlock(app: App, editor: Editor, sourcePath: string, item: Blo
   const doc = editor.getValue();
   const a = item.action;
   switch (a.type) {
-    case "prefix":
-      return applyEdit(editor, setLinePrefix(doc, at, at, a.prefix));
+    case "convert":
+      return applyEdit(editor, convertBlock(doc, at, at, a.to));
     case "block":
       return applyEdit(editor, insertBlock(doc, at, a.text, a.cursor));
-    case "callout":
-      return applyEdit(editor, makeCallout(doc, at, at, a.callout));
     case "footnote":
       return applyEdit(editor, addFootnote(doc, at));
     case "link":
@@ -116,6 +115,8 @@ export function runBlock(app: App, editor: Editor, sourcePath: string, item: Blo
       return insertFigma(app, editor, sourcePath, at);
     case "gallery":
       return insertGallery(app, editor, at);
+    case "image":
+      return insertImage(app, editor, sourcePath, at);
   }
 }
 
@@ -141,6 +142,18 @@ export function insertFigma(app: App, editor: Editor, sourcePath: string, at: nu
     return;
   }
   new FilePickerModal(app, files, "Which Figma link?", (file) => {
+    const embed = "!" + linkTo(app, file, sourcePath);
+    applyEdit(editor, insertBlock(editor.getValue(), at, embed + "\n"));
+  }).open();
+}
+
+export function insertImage(app: App, editor: Editor, sourcePath: string, at: number) {
+  const files = app.vault.getFiles().filter((f) => IMAGE_EXT.has(f.extension.toLowerCase()) && !f.path.startsWith("."));
+  if (files.length === 0) {
+    new Notice("No pictures in the vault yet. Paste or drop one into the note instead.");
+    return;
+  }
+  new FilePickerModal(app, files, "Which picture?", (file) => {
     const embed = "!" + linkTo(app, file, sourcePath);
     applyEdit(editor, insertBlock(editor.getValue(), at, embed + "\n"));
   }).open();

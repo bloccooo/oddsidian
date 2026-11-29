@@ -126,7 +126,15 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
   footnote, callout, Insert menu). Colour syntax chosen by the user: `==red:words==` (highlight)
   and `==red-text:words==` (text colour), 9 colours, rendered in the editor and reading view.
   "Figma block" = `![[x.figma]]`, which File Views 0.2.3 now renders in notes as a card + Load
-  preview via the private `app.embedRegistry` (guarded). Next: user tries it in Obsidian.
+  preview via the private `app.embedRegistry` (guarded). User tried 0.1.0: mostly working.
+  0.1.1 after feedback: text colour no longer shows a highlight (Obsidian's highlight CSS was
+  more specific); one **Colour** button opens a swatch popup (Text row + Highlight row);
+  **Image** in the `/` menu; a single **Callout** (`> [!note]`, title written by hand) whose
+  colour and icon are picked from a palette button on the rendered callout, stored as callout
+  metadata `> [!note|red rocket]`; the Insert button is gone and the first button is
+  **Turn into** (text, H1–3, lists, checkbox, quote, callout, code block; rule in the README:
+  whole quote/callout/code block if inside one, strip old markers, headings/lists per line,
+  containers around all lines).
 
 - **Pinned Obsidian version: 1.15.1** (`TESTED_OBSIDIAN_VERSION` in `shared/`). Odd Manager's
   settings show it at the top and warn when the running Obsidian differs. Bump it only after

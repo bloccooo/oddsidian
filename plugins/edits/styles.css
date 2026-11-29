@@ -11,7 +11,20 @@
   box-shadow: var(--shadow-s);
 }
 .odd-edits-button {
+  display: flex;
+  align-items: center;
   padding: var(--size-2-2) var(--size-2-3);
+}
+.odd-edits-button-icon {
+  display: flex;
+}
+.odd-edits-button-more {
+  display: flex;
+  color: var(--text-faint);
+}
+.odd-edits-button-more svg {
+  width: 10px;
+  height: 10px;
 }
 
 /* ---- / menu ---- */
@@ -25,24 +38,12 @@
   color: var(--text-muted);
 }
 
-/* ---- Colour menus ---- */
-.odd-edits-swatch {
-  display: inline-block;
-  width: 1.4em;
-  margin-right: var(--size-4-2);
-  border-radius: var(--radius-s);
-  text-align: center;
-  font-weight: var(--font-semibold);
-}
-.odd-edits-swatch-plain {
-  background-color: var(--text-highlight-bg);
-}
-
 /* ---- ==red:words== and ==red-text:words== ----
-   Editor: Obsidian's .cm-highlight span wraps ours, so it's made transparent and ours paints. */
-.cm-highlight:has(.odd-color),
-.odd-color .cm-highlight {
-  background-color: transparent;
+   Editor: Obsidian's own highlight span wraps ours (or sits inside it): it's made transparent
+   and ours paints. !important because Obsidian's selector is more specific. */
+.markdown-source-view .cm-highlight:has(.odd-color),
+.markdown-source-view .odd-color .cm-highlight {
+  background-color: transparent !important;
 }
 .odd-color-prefix {
   color: var(--text-faint);
@@ -104,12 +105,151 @@
 
 .odd-color[class*="odd-hl-"],
 .markdown-rendered mark.odd-color[class*="odd-hl-"] {
-  background-color: var(--odd-hl);
+  background-color: var(--odd-hl) !important;
   color: inherit;
 }
 .odd-color[class*="odd-tc-"],
 .odd-color[class*="odd-tc-"] *,
 .markdown-rendered mark.odd-color[class*="odd-tc-"] {
-  background-color: transparent;
-  color: var(--odd-tc);
+  background-color: transparent !important;
+  color: var(--odd-tc) !important;
+}
+
+/* ---- Popups: colour picker, callout style ---- */
+.odd-edits-popover {
+  position: fixed;
+  z-index: var(--layer-menu);
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  max-width: 340px;
+  padding: var(--size-4-2);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+}
+.odd-edits-popover-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-2);
+}
+.odd-edits-popover-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.odd-edits-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+}
+button.odd-edits-swatch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background-color: var(--background-primary);
+  box-shadow: none;
+  font-weight: var(--font-semibold);
+  cursor: var(--cursor);
+}
+button.odd-edits-swatch:hover {
+  border-color: var(--text-muted);
+}
+button.odd-edits-swatch.is-active {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+button.odd-edits-swatch svg {
+  width: 15px;
+  height: 15px;
+}
+button.odd-edits-swatch.odd-color[class*="odd-tc-"] {
+  background-color: var(--background-primary) !important;
+}
+button.odd-edits-swatch.odd-edits-swatch-plain {
+  background-color: var(--text-highlight-bg);
+}
+.odd-edits-swatch-none {
+  color: var(--text-muted);
+}
+
+/* ---- Callouts: colour and icon from the metadata (> [!note|red rocket]) ---- */
+.callout[data-callout-metadata~="red"] {
+  --callout-color: var(--color-red-rgb);
+}
+.callout[data-callout-metadata~="orange"] {
+  --callout-color: var(--color-orange-rgb);
+}
+.callout[data-callout-metadata~="yellow"] {
+  --callout-color: var(--color-yellow-rgb);
+}
+.callout[data-callout-metadata~="green"] {
+  --callout-color: var(--color-green-rgb);
+}
+.callout[data-callout-metadata~="cyan"] {
+  --callout-color: var(--color-cyan-rgb);
+}
+.callout[data-callout-metadata~="blue"] {
+  --callout-color: var(--color-blue-rgb);
+}
+.callout[data-callout-metadata~="purple"] {
+  --callout-color: var(--color-purple-rgb);
+}
+.callout[data-callout-metadata~="pink"] {
+  --callout-color: var(--color-pink-rgb);
+}
+.callout[data-callout-metadata~="grey"] {
+  --callout-color: var(--mono-rgb-100);
+}
+.odd-callout-swatch-red {
+  background-color: rgb(var(--color-red-rgb)) !important;
+}
+.odd-callout-swatch-orange {
+  background-color: rgb(var(--color-orange-rgb)) !important;
+}
+.odd-callout-swatch-yellow {
+  background-color: rgb(var(--color-yellow-rgb)) !important;
+}
+.odd-callout-swatch-green {
+  background-color: rgb(var(--color-green-rgb)) !important;
+}
+.odd-callout-swatch-cyan {
+  background-color: rgb(var(--color-cyan-rgb)) !important;
+}
+.odd-callout-swatch-blue {
+  background-color: rgb(var(--color-blue-rgb)) !important;
+}
+.odd-callout-swatch-purple {
+  background-color: rgb(var(--color-purple-rgb)) !important;
+}
+.odd-callout-swatch-pink {
+  background-color: rgb(var(--color-pink-rgb)) !important;
+}
+.odd-callout-swatch-grey {
+  background-color: rgb(var(--mono-rgb-100)) !important;
+}
+button.odd-callout-swatch {
+  color: transparent;
+}
+
+/* The palette button on a callout's title line, shown on hover. */
+.odd-callout-style {
+  margin-left: auto;
+  opacity: 0;
+  color: rgb(var(--callout-color));
+  transition: opacity 0.1s;
+}
+.callout-title:hover > .odd-callout-style,
+.odd-callout-style:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .odd-callout-style {
+    opacity: 0.6;
+  }
 }

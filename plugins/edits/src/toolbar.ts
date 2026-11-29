@@ -1,28 +1,22 @@
-// A small toolbar above selected text in a note: bold, italic, headings, colours, callouts,
-// footnotes, links and blocks. Shown after the mouse is released (not while dragging) or when
-// selecting with the keyboard.
+// A small toolbar above selected text in a note: turn into (headings, lists, callout, code…),
+// bold, italic, colours, links and footnotes. Shown after the mouse is released (not while
+// dragging) or when selecting with the keyboard.
 import type { Extension } from "@codemirror/state";
 import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { type Editor, Menu, editorInfoField, setIcon } from "obsidian";
-import { insertFigma, insertGallery, pickAndLink, runEdit } from "./actions";
-import { CALLOUTS } from "./blocks";
-import { COLORS, COLOR_LABELS, type ColorKind } from "./colors";
+import { pickAndLink, runEdit } from "./actions";
 import { colorClass } from "./color-render";
-import {
-  addFootnote,
-  type ColorStyle,
-  insertBlock,
-  makeCallout,
-  setColor,
-  setHeading,
-  setLinePrefix,
-  toggleInline
-} from "./format";
+import { parsePrefix } from "./colors";
+import { BLOCK_TYPES, convertBlock } from "./convert";
+import { addFootnote, type ColorStyle, setColor, toggleInline } from "./format";
 import type EditsPlugin from "./main";
+import { closePopover, colorItems, openPopover, swatchRow } from "./popover";
 
 interface Button {
   icon: string;
   label: string;
+  /** Shows a small ▾ next to the icon. */
+  more?: boolean;
   run: (ctx: Ctx, button: HTMLElement) => void;
 }
 
@@ -34,78 +28,68 @@ interface Ctx {
 
 const wrap = (marker: string) => (c: Ctx) => runEdit(c.editor, (d, a, b) => toggleInline(d, a, b, marker));
 
-function menuBelow(button: HTMLElement, fill: (menu: Menu) => void) {
-  const menu = new Menu();
-  fill(menu);
-  const r = button.getBoundingClientRect();
-  menu.showAtPosition({ x: r.left, y: r.bottom + 4 }, button.ownerDocument);
+/** The colour of the ==…== span the selection starts in, if any (to mark it in the picker). */
+function currentColor(editor: Editor) {
+  const pos = editor.getCursor("from");
+  const line = editor.getLine(pos.line);
+  const re = /==(?!=)(.+?)==/g;
+  for (let m = re.exec(line); m; m = re.exec(line)) {
+    if (pos.ch >= m.index && pos.ch <= m.index + m[0].length) return { prefix: parsePrefix(m[1]!), inSpan: true };
+  }
+  return { prefix: null, inSpan: false };
 }
 
-function swatchTitle(doc: Document, label: string, cls: string): DocumentFragment {
-  const frag = doc.createDocumentFragment();
-  const swatch = frag.createSpan({ cls: `odd-edits-swatch ${cls}`, text: "A" });
-  swatch.setAttr("aria-hidden", "true");
-  frag.createSpan({ text: label });
-  return frag;
-}
-
-function colorMenu(kind: ColorKind) {
-  return (c: Ctx, button: HTMLElement) =>
-    menuBelow(button, (menu) => {
-      const apply = (style: ColorStyle) => runEdit(c.editor, (d, a, b) => setColor(d, a, b, style));
-      if (kind === "highlight") {
-        menu.addItem((i) =>
-          i
-            .setTitle(swatchTitle(button.ownerDocument, "Highlight", "odd-edits-swatch-plain"))
-            .onClick(() => apply("plain"))
-        );
-      }
-      for (const color of COLORS) {
-        menu.addItem((i) =>
-          i
-            .setTitle(swatchTitle(button.ownerDocument, COLOR_LABELS[color], colorClass(color, kind)))
-            .onClick(() => apply({ color, kind }))
-        );
-      }
-      menu.addSeparator();
-      menu.addItem((i) =>
-        i
-          .setTitle(kind === "highlight" ? "Remove highlight" : "Remove colour")
-          .setIcon("eraser")
-          .onClick(() => apply("none"))
-      );
-    });
+function colorPicker(c: Ctx, button: HTMLElement) {
+  const { prefix, inSpan } = currentColor(c.editor);
+  openPopover(button, (el, close) => {
+    const apply = (style: ColorStyle) => {
+      close();
+      runEdit(c.editor, (d, a, b) => setColor(d, a, b, style));
+    };
+    swatchRow(el, "Text", [
+      ...colorItems(
+        (col) => colorClass(col, "text"),
+        (color) => apply({ color, kind: "text" }),
+        prefix?.kind === "text" ? prefix.color : null
+      ),
+      { cls: "odd-edits-swatch-none", label: "No colour", icon: "eraser", onClick: () => apply("none") }
+    ]);
+    swatchRow(el, "Highlight", [
+      { cls: "odd-edits-swatch-plain", label: "Highlight", active: inSpan && !prefix, onClick: () => apply("plain") },
+      ...colorItems(
+        (col) => colorClass(col, "highlight"),
+        (color) => apply({ color, kind: "highlight" }),
+        prefix?.kind === "highlight" ? prefix.color : null
+      ),
+      { cls: "odd-edits-swatch-none", label: "No highlight", icon: "eraser", onClick: () => apply("none") }
+    ]);
+  });
 }
 
 const BUTTONS: Button[] = [
   {
-    icon: "heading",
-    label: "Heading",
-    run: (c, button) =>
-      menuBelow(button, (menu) => {
-        const levels: [number, string, string][] = [
-          [0, "Normal text", "pilcrow"],
-          [1, "Heading 1", "heading-1"],
-          [2, "Heading 2", "heading-2"],
-          [3, "Heading 3", "heading-3"],
-          [4, "Heading 4", "heading-4"]
-        ];
-        for (const [level, title, icon] of levels) {
-          menu.addItem((i) =>
-            i
-              .setTitle(title)
-              .setIcon(icon)
-              .onClick(() => runEdit(c.editor, (d, a, b) => setHeading(d, a, b, level)))
-          );
-        }
-      })
+    icon: "pilcrow",
+    label: "Turn into",
+    more: true,
+    run: (c, button) => {
+      const menu = new Menu();
+      for (const t of BLOCK_TYPES) {
+        menu.addItem((i) =>
+          i
+            .setTitle(t.title)
+            .setIcon(t.icon)
+            .onClick(() => runEdit(c.editor, (d, a, b) => convertBlock(d, a, b, t.type)))
+        );
+      }
+      const r = button.getBoundingClientRect();
+      menu.showAtPosition({ x: r.left, y: r.bottom + 4 }, button.ownerDocument);
+    }
   },
   { icon: "bold", label: "Bold", run: wrap("**") },
   { icon: "italic", label: "Italic", run: wrap("*") },
   { icon: "strikethrough", label: "Strikethrough", run: wrap("~~") },
   { icon: "code", label: "Code", run: wrap("`") },
-  { icon: "highlighter", label: "Highlight", run: colorMenu("highlight") },
-  { icon: "baseline", label: "Text colour", run: colorMenu("text") },
+  { icon: "palette", label: "Colour", more: true, run: colorPicker },
   {
     icon: "link",
     label: "Link to a file",
@@ -119,52 +103,6 @@ const BUTTONS: Button[] = [
     icon: "superscript",
     label: "Add footnote",
     run: (c) => runEdit(c.editor, (d, _a, b) => addFootnote(d, b))
-  },
-  {
-    icon: "message-square-quote",
-    label: "Callout",
-    run: (c, button) =>
-      menuBelow(button, (menu) => {
-        for (const co of CALLOUTS) {
-          menu.addItem((i) =>
-            i
-              .setTitle(co.title)
-              .setIcon(co.icon)
-              .onClick(() => runEdit(c.editor, (d, a, b) => makeCallout(d, a, b, co.id)))
-          );
-        }
-      })
-  },
-  {
-    icon: "plus",
-    label: "Insert",
-    run: (c, button) =>
-      menuBelow(button, (menu) => {
-        const end = () => c.editor.posToOffset(c.editor.getCursor("to"));
-        const add = (title: string, icon: string, fn: () => void) =>
-          menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(fn));
-        add("Bulleted list", "list", () => runEdit(c.editor, (d, a, b) => setLinePrefix(d, a, b, "- ")));
-        add("Numbered list", "list-ordered", () => runEdit(c.editor, (d, a, b) => setLinePrefix(d, a, b, "1. ")));
-        add("Checkbox", "check-square", () => runEdit(c.editor, (d, a, b) => setLinePrefix(d, a, b, "- [ ] ")));
-        add("Quote", "quote", () => runEdit(c.editor, (d, a, b) => setLinePrefix(d, a, b, "> ")));
-        menu.addSeparator();
-        add("Code block", "code", () =>
-          runEdit(c.editor, (d, a, b) => {
-            const text = d.slice(a, b);
-            return {
-              changes: [{ from: a, to: b, insert: "```\n" + text + "\n```" }],
-              selFrom: a + 4,
-              selTo: a + 4 + text.length
-            };
-          })
-        );
-        add("Table", "table", () =>
-          runEdit(c.editor, (d, _a, b) => insertBlock(d, b, "| Column 1 | Column 2 |\n| --- | --- |\n|  |  |", 2))
-        );
-        add("Divider", "minus", () => runEdit(c.editor, (d, _a, b) => insertBlock(d, b, "---\n")));
-        add("Figma preview", "figma", () => insertFigma(c.plugin.app, c.editor, c.sourcePath, end()));
-        add("Gallery", "images", () => insertGallery(c.plugin.app, c.editor, end()));
-      })
   }
 ];
 
@@ -241,7 +179,8 @@ export function toolbarExtension(plugin: EditsPlugin): Extension {
             cls: "clickable-icon odd-edits-button",
             attr: { "aria-label": b.label, "data-tooltip-position": "top" }
           });
-          setIcon(btn, b.icon);
+          setIcon(btn.createSpan({ cls: "odd-edits-button-icon" }), b.icon);
+          if (b.more) setIcon(btn.createSpan({ cls: "odd-edits-button-more" }), "chevron-down");
           btn.addEventListener("click", (e) => {
             e.preventDefault();
             const info = this.view.state.field(editorInfoField, false);
@@ -255,6 +194,7 @@ export function toolbarExtension(plugin: EditsPlugin): Extension {
       }
 
       private hide() {
+        if (this.el) closePopover();
         this.el?.remove();
         this.el = null;
       }

@@ -1,0 +1,165 @@
+// A small palette button on rendered callouts (live preview and reading view): pick the callout's
+// colour and icon. Written into the callout's first line: "> [!note|red rocket] Title".
+import type { Extension } from "@codemirror/state";
+import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import { type App, type MarkdownPostProcessorContext, Notice, TFile, setIcon } from "obsidian";
+import { CALLOUT_ICONS, isCalloutHeader, parseCalloutMeta, setCalloutStyle } from "./callouts";
+import type { Color } from "./colors";
+import { colorItems, openPopover, swatchRow } from "./popover";
+
+type StyleChange = { color?: Color | null; icon?: string | null };
+
+/** Reading-view sections we rendered, to find the source lines of a callout. */
+const sections = new WeakMap<HTMLElement, MarkdownPostProcessorContext>();
+
+function calloutsIn(root: HTMLElement): HTMLElement[] {
+  const list = Array.from(root.querySelectorAll<HTMLElement>(".callout"));
+  return root.matches(".callout") ? [root, ...list] : list;
+}
+
+/** Applies the metadata icon and adds the style button to every callout under `root`. */
+export function decorateCallouts(app: App, root: HTMLElement) {
+  for (const callout of calloutsIn(root)) {
+    const title = callout.querySelector<HTMLElement>(":scope > .callout-title");
+    if (!title) continue;
+    const { icon } = parseCalloutMeta(callout.dataset.calloutMetadata);
+    const iconEl = title.querySelector<HTMLElement>(":scope > .callout-icon");
+    if (icon && iconEl && iconEl.dataset.oddIcon !== icon) {
+      setIcon(iconEl, icon);
+      iconEl.dataset.oddIcon = icon;
+    }
+    if (title.querySelector(":scope > .odd-callout-style")) continue;
+    const button = title.createDiv({
+      cls: "clickable-icon odd-callout-style",
+      attr: { "aria-label": "Callout colour and icon", "data-tooltip-position": "top" }
+    });
+    setIcon(button, "palette");
+    const stop = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    button.addEventListener("mousedown", stop);
+    button.addEventListener("pointerdown", (e) => e.stopPropagation());
+    button.addEventListener("click", (e) => {
+      stop(e);
+      openPicker(app, callout, button);
+    });
+  }
+}
+
+function openPicker(app: App, callout: HTMLElement, button: HTMLElement) {
+  const current = parseCalloutMeta(callout.dataset.calloutMetadata);
+  openPopover(button, (el, close) => {
+    const pick = (change: StyleChange) => {
+      close();
+      void writeStyle(app, callout, change);
+    };
+    swatchRow(el, "Colour", [
+      {
+        cls: "odd-callout-swatch-default",
+        label: "Default",
+        icon: "rotate-ccw",
+        active: !current.color,
+        onClick: () => pick({ color: null })
+      },
+      ...colorItems(
+        (c) => `odd-callout-swatch odd-callout-swatch-${c}`,
+        (color) => pick({ color }),
+        current.color
+      )
+    ]);
+    swatchRow(el, "Icon", [
+      {
+        cls: "odd-callout-icon-default",
+        label: "Default",
+        icon: "rotate-ccw",
+        active: !current.icon,
+        onClick: () => pick({ icon: null })
+      },
+      ...CALLOUT_ICONS.map((icon) => ({
+        cls: "odd-callout-icon-choice",
+        label: icon.replace(/-/g, " "),
+        icon,
+        active: current.icon === icon,
+        onClick: () => pick({ icon })
+      }))
+    ]);
+  });
+}
+
+/** Index of the callout's header among the headers of the block starting at `lines[0]`. */
+function headerIndex(root: HTMLElement, callout: HTMLElement): number {
+  return calloutsIn(root).indexOf(callout);
+}
+
+/** The line indexes (into `lines`, from `start`) of callout headers in the quote block there. */
+function headerLines(lines: string[], start: number, end = lines.length - 1): number[] {
+  const out: number[] = [];
+  let i = start;
+  while (i <= end && i < lines.length && !lines[i]!.trimStart().startsWith(">")) i++;
+  for (; i <= end && i < lines.length && lines[i]!.trimStart().startsWith(">"); i++) {
+    if (isCalloutHeader(lines[i]!)) out.push(i);
+  }
+  return out;
+}
+
+async function writeStyle(app: App, callout: HTMLElement, change: StyleChange) {
+  // Live preview: the callout is a widget inside the editor.
+  const view = EditorView.findFromDOM(callout);
+  if (view) {
+    const root = callout.closest<HTMLElement>(".cm-embed-block") ?? callout;
+    const start = view.state.doc.lineAt(view.posAtDOM(root));
+    const lines: string[] = [];
+    for (let n = start.number; n <= view.state.doc.lines; n++) lines.push(view.state.doc.line(n).text);
+    const target = headerLines(lines, 0)[headerIndex(root, callout)];
+    if (target === undefined) return new Notice("Couldn't find this callout in the note.");
+    const line = view.state.doc.line(start.number + target);
+    view.dispatch({ changes: { from: line.from, to: line.to, insert: setCalloutStyle(line.text, change) } });
+    return;
+  }
+  // Reading view: the section's lines in the file.
+  let section: HTMLElement | null = callout;
+  while (section && !sections.has(section)) section = section.parentElement;
+  const ctx = section ? sections.get(section) : undefined;
+  const info = section && ctx?.getSectionInfo(section);
+  const file = ctx ? app.vault.getAbstractFileByPath(ctx.sourcePath) : null;
+  if (!section || !info || !(file instanceof TFile)) return new Notice("Open the note to change this callout.");
+  const n = headerIndex(section, callout);
+  await app.vault.process(file, (text) => {
+    const lines = text.split("\n");
+    const target = headerLines(lines, info.lineStart, info.lineEnd)[n];
+    if (target === undefined) return text;
+    lines[target] = setCalloutStyle(lines[target]!, change);
+    return lines.join("\n");
+  });
+}
+
+export function calloutPostProcessor(app: App) {
+  return (el: HTMLElement, ctx: MarkdownPostProcessorContext) => {
+    if (!el.querySelector(".callout")) return;
+    sections.set(el, ctx);
+    decorateCallouts(app, el);
+  };
+}
+
+/** Live preview renders callouts as widgets; decorate them after each render. */
+export function calloutEditorExtension(app: App): Extension {
+  return ViewPlugin.fromClass(
+    class {
+      private frame = 0;
+      constructor(private readonly view: EditorView) {
+        this.schedule();
+      }
+      update(u: ViewUpdate) {
+        if (u.docChanged || u.viewportChanged || u.geometryChanged) this.schedule();
+      }
+      private schedule() {
+        cancelAnimationFrame(this.frame);
+        this.frame = requestAnimationFrame(() => decorateCallouts(app, this.view.contentDOM));
+      }
+      destroy() {
+        cancelAnimationFrame(this.frame);
+      }
+    }
+  );
+}

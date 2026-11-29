@@ -5,11 +5,9 @@ import {
   addFootnote,
   applyEdit,
   insertBlock,
-  makeCallout,
   nextFootnote,
   setColor,
   setHeading,
-  setLinePrefix,
   type TextEdit,
   toggleInline
 } from "../src/format";
@@ -111,18 +109,6 @@ describe("line edits", () => {
     expect(run("Ti|tle", (d, a, b) => setHeading(d, a, b, 3))).toBe("### Ti|tle");
     expect(run("# Ti|tle", (d, a, b) => setHeading(d, a, b, 0))).toBe("Ti|tle");
   });
-
-  it("replaces block markers and numbers lists", () => {
-    expect(run("- [ ] ta|sk", (d, a, b) => setLinePrefix(d, a, b, "# "))).toBe("# ta|sk");
-    expect(run("[a\nb]", (d, a, b) => setLinePrefix(d, a, b, "1. "))).toBe("1. [a\n2. b]");
-    expect(run("  - it|em", (d, a, b) => setLinePrefix(d, a, b, "- [ ] "))).toBe("  - [ ] it|em");
-  });
-
-  it("makes callouts and changes their type", () => {
-    expect(run("[one\ntwo]", (d, a, b) => makeCallout(d, a, b, "tip"))).toBe("> [!tip]\n[> one\n> two]");
-    expect(run("|", (d, a, b) => makeCallout(d, a, b, "note"))).toBe("> [!note]\n> |");
-    expect(run("> [!note] Hi\n> bo|dy", (d, a, b) => makeCallout(d, a, b, "warning"))).toBe("> [!warning] Hi\n> bo|dy");
-  });
 });
 
 describe("footnotes", () => {
@@ -180,7 +166,9 @@ describe("searchBlocks", () => {
   it("ranks title starts first and matches keywords", () => {
     expect(searchBlocks("h")[0]!.id).toBe("h1");
     expect(searchBlocks("todo")[0]!.id).toBe("todo");
-    expect(searchBlocks("warn")[0]!.id).toBe("callout-warning");
+    expect(searchBlocks("warn")[0]!.id).toBe("callout");
+    expect(searchBlocks("img")[0]!.id).toBe("image");
+    expect(searchBlocks("pic")[0]!.id).toBe("image");
     expect(searchBlocks("zzz")).toEqual([]);
   });
 });

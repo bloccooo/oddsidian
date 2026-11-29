@@ -159,54 +159,6 @@ export function setHeading(doc: string, from: number, to: number, level: number)
   return { changes, ...selectionAround(changes, from, to) };
 }
 
-/** Sets the block marker of the touched lines ("- ", "1. ", "- [ ] ", "> ", "# "…), replacing the old one. */
-export function setLinePrefix(doc: string, from: number, to: number, prefix: string): TextEdit {
-  const changes: Change[] = [];
-  let n = 1;
-  for (const line of lineRanges(doc, from, to)) {
-    const text = doc.slice(line.from, line.to);
-    const indent = /^\s*/.exec(text)![0];
-    const old = BLOCK_PREFIX.exec(text)![0];
-    const next = indent + (prefix === "1. " ? `${n++}. ` : prefix);
-    if (old !== next) changes.push({ from: line.from, to: line.from + old.length, insert: next });
-  }
-  return { changes, ...selectionAround(changes, from, to) };
-}
-
-/** Wraps the touched lines in a callout (> [!type]), or changes the type of the callout they're in. */
-export function makeCallout(doc: string, from: number, to: number, type: string): TextEdit {
-  const lines = lineRanges(doc, from, to);
-  const first = lines[0]!;
-  // Inside a callout already (on any of its lines)? Find its first line.
-  let top = first;
-  while (doc.slice(top.from, top.to).startsWith(">") && top.from > 0) {
-    const prevFrom = doc.lastIndexOf("\n", top.from - 2) + 1;
-    if (!doc.slice(prevFrom, top.from - 1).startsWith(">")) break;
-    top = { from: prevFrom, to: top.from - 1 };
-  }
-  const head = /^>\s*\[!([^\]]*)\]/.exec(doc.slice(top.from, top.to));
-  if (head) {
-    const typeFrom = top.from + head[0].indexOf("[!") + 2;
-    const changes = [{ from: typeFrom, to: typeFrom + head[1]!.length, insert: type }];
-    return { changes, ...selectionAround(changes, from, to) };
-  }
-  const emptyBody = lines.length === 1 && doc.slice(first.from, first.to).trim() === "";
-  const body = lines.map((l) => {
-    const t = doc.slice(l.from, l.to);
-    return t.trim() === "" ? (emptyBody ? "> " : ">") : `> ${t}`;
-  });
-  const header = `> [!${type}]\n`;
-  const insert = header + body.join("\n");
-  const blockFrom = first.from;
-  const blockTo = lines[lines.length - 1]!.to;
-  const end = blockFrom + insert.length;
-  return {
-    changes: [{ from: blockFrom, to: blockTo, insert }],
-    selFrom: emptyBody ? end : blockFrom + header.length,
-    selTo: end
-  };
-}
-
 /** The next free footnote number ([^1], [^2]…). */
 export function nextFootnote(doc: string): number {
   let max = 0;

@@ -1,7 +1,7 @@
 {
   "id": "odd-edits",
   "name": "Odd Edits",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minAppVersion": "1.8.0",
   "description": "Easier note editing: a / menu to insert blocks, @ to link a file, a toolbar on selected text, and coloured highlights and text.",
   "author": "blocco",
