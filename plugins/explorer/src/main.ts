@@ -2,15 +2,18 @@ import { type App, Platform, Plugin, PluginSettingTab, Setting } from "obsidian"
 import { HiddenFiles } from "./hidden/controller";
 import { DEFAULT_HIDDEN_PATTERNS, parsePatterns } from "./hidden/plan";
 import { PageIcons } from "./icons/controller";
+import { ClickToOpen } from "./open/controller";
 import { PasteFiles } from "./paste/controller";
 
 /** Shared with the team (data.json is committed). Whether hidden files are shown is personal. */
 interface ExplorerSettings {
   /** Never shown even when hidden files are on (names or paths, `*` allowed). */
   hiddenPatterns: string[];
+  /** Smaller, quieter properties block at the top of pages. */
+  minimalProperties: boolean;
 }
 
-const DEFAULT_SETTINGS: ExplorerSettings = { hiddenPatterns: DEFAULT_HIDDEN_PATTERNS };
+const DEFAULT_SETTINGS: ExplorerSettings = { hiddenPatterns: DEFAULT_HIDDEN_PATTERNS, minimalProperties: true };
 
 export default class ExplorerPlugin extends Plugin {
   override settings: ExplorerSettings = DEFAULT_SETTINGS;
@@ -23,21 +26,29 @@ export default class ExplorerPlugin extends Plugin {
 
     this.icons = new PageIcons(this);
     this.icons.load();
+    this.applyBodyClasses();
     if (Platform.isDesktopApp) {
       this.hidden = new HiddenFiles(this);
       this.hidden.load();
       new PasteFiles(this).load();
+      new ClickToOpen(this).load();
     }
   }
 
   override onunload() {
     this.hidden?.unload();
     this.icons?.unload();
+    document.body.removeClass("odd-minimal-properties");
   }
 
   async persistSettings() {
     await this.saveData(this.settings);
+    this.applyBodyClasses();
     this.hidden?.rescanSoon();
+  }
+
+  private applyBodyClasses() {
+    document.body.toggleClass("odd-minimal-properties", this.settings.minimalProperties);
   }
 }
 
@@ -53,17 +64,17 @@ class ExplorerSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     new Setting(containerEl).setName("Hidden files").setHeading();
-    containerEl.createDiv({
-      cls: "setting-item-description",
-      text:
+    new Setting(containerEl)
+      .setName("How it works")
+      .setDesc(
         "Files and folders starting with a dot (.gitignore, .comments…) are hidden by Obsidian. The eye button " +
-        "at the top of the file list shows them (just for you)."
-    });
+          "at the top of the file list shows them (just for you)."
+      );
     new Setting(containerEl)
       .setName("Never show")
       .setDesc(
         "One per line. A name hides it everywhere (.DS_Store, *.tmp); a path hides that folder (Art/.cache). " +
-          ".git and the .obsidian settings folder are never shown. Shared with the team."
+          "Shared with the team."
       )
       .addTextArea((t) => {
         t.setValue(this.plugin.settings.hiddenPatterns.join("\n")).onChange(async (v) => {
@@ -73,20 +84,42 @@ class ExplorerSettingTab extends PluginSettingTab {
         t.inputEl.rows = 6;
       });
 
+    new Setting(containerEl).setName("Opening files").setHeading();
+    new Setting(containerEl)
+      .setName("How it works")
+      .setDesc(
+        "In the file list, a single click always opens the file inside Obsidian. Double-click a picture, " +
+          "video, spreadsheet or other file to open it in its own app (Photoshop, Excel…)."
+      );
+
     new Setting(containerEl).setName("Pasting files").setHeading();
-    containerEl.createDiv({
-      cls: "setting-item-description",
-      text:
+    new Setting(containerEl)
+      .setName("How it works")
+      .setDesc(
         "Copy files or folders in Finder / Explorer, click a folder in the file list, then press ⌘V (Ctrl+V). " +
-        "Or right-click a folder → Paste files here. A copied picture is saved as a PNG."
-    });
+          "Or right-click a folder → Paste files here. A copied picture is saved as a PNG."
+      );
 
     new Setting(containerEl).setName("Page icons").setHeading();
-    containerEl.createDiv({
-      cls: "setting-item-description",
-      text:
+    new Setting(containerEl)
+      .setName("How it works")
+      .setDesc(
         "Click “Add icon” above a page title (or right-click a page → Add icon). The emoji is saved in the " +
-        "page's icon property and shown in the file list."
-    });
+          "page's icon property and shown in the file list."
+      );
+
+    new Setting(containerEl).setName("Properties").setHeading();
+    new Setting(containerEl)
+      .setName("Quiet properties")
+      .setDesc(
+        "Shows the properties at the top of a page small and faded until you hover them, and hides the " +
+          "block entirely when the page only has an icon. Shared with the team."
+      )
+      .addToggle((t) =>
+        t.setValue(this.plugin.settings.minimalProperties).onChange(async (v) => {
+          this.plugin.settings.minimalProperties = v;
+          await this.plugin.persistSettings();
+        })
+      );
   }
 }

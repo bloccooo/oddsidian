@@ -1,0 +1,45 @@
+# Odd Explorer (`odd-explorer`)
+
+Extras for the file list on the left.
+
+## Hidden files
+
+Obsidian hides everything starting with a dot. The **eye** button at the top of the file list
+shows them: `.git`, `.obsidian`, `.gitignore`, `.gitattributes`, `.comments`… (just for you;
+teammates keep their own choice). Text ones open in the code editor (Odd File Views).
+
+Some parts stay hidden because they're huge or change every few seconds (`.git/objects`,
+`.git/lfs`, `.obsidian/workspace.json`, `.DS_Store`…). The list is in
+_Settings → Odd Explorer_ (shared with the team).
+
+## Opening files
+
+- **Single click** always opens the file inside Obsidian. Files Obsidian can't show (`.psd`,
+  `.fbx`, `.zip`…) open a small page with an "Open in its app" button instead of jumping to
+  another app.
+- **Double-click** a picture, video, PDF, spreadsheet or unknown file to open it in its own app
+  (Photoshop, Excel…). Notes, canvases, code and CSV files stay in Obsidian.
+
+## Pasting files
+
+Copy files or folders in Finder / Explorer, click a folder in the file list, press **⌘V /
+Ctrl+V**. Or right-click a folder → **Paste files here**. A copied picture (screenshot) is
+saved as `Pasted image <date>.png`. Existing files are never overwritten (`name 2.png`).
+
+## Page icons
+
+Hover above a page title → **Add icon**, pick an emoji (or right-click a page → Add icon). It's
+saved in the page's `icon` property, shown big above the title and before the page name in the
+file list. The file name doesn't change, so links and git history stay clean.
+
+## Quiet properties
+
+The properties block at the top of pages is shown small and faded until you hover it, and
+pages whose only property is the icon show no block at all. Turn it off in the settings. (For no
+properties block at all: _Settings → Editor → Properties in document → Hidden_.)
+
+## Fragile bits
+
+Showing hidden files uses a private Obsidian function (`vault.onChange`); the click handling,
+icon placement and paste target read the file list's internal HTML. They're guarded and fail
+silently, but an Obsidian update can break them.

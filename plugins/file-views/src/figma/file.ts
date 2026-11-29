@@ -77,3 +77,12 @@ export function safeFileName(name: string): string {
       .trim() || "Figma"
   );
 }
+
+/**
+ * Figma's public embed page for a link. No token needed: it shows files shared with
+ * "anyone with the link", or asks you to log in to Figma once for private ones.
+ */
+export function figmaEmbedUrl(url: string): string | null {
+  if (!isFigmaUrl(url)) return null;
+  return `https://www.figma.com/embed?embed_host=oddsidian&url=${encodeURIComponent(url.trim())}`;
+}

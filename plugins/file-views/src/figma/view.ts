@@ -1,17 +1,13 @@
-import { ButtonComponent, Modal, Notice, Setting, TextFileView, type App, requestUrl } from "obsidian";
-import type FileViewsPlugin from "../main";
-import { type FigmaLink, figmaFileKey, figmaNodeId, isFigmaUrl, parseFigmaFile, serializeFigmaFile } from "./file";
+import { ButtonComponent, Modal, Notice, Setting, TextFileView, type App } from "obsidian";
+import { type FigmaLink, figmaEmbedUrl, isFigmaUrl, parseFigmaFile, serializeFigmaFile } from "./file";
 
 export const FIGMA_VIEW_TYPE = "odd-figma";
 
-/** Shows a `.figma` link file: its name, a button to open it, and a thumbnail if a token is set. */
+/** Shows a `.figma` link file: its name, buttons, and Figma's live embed of the design. */
 export class FigmaView extends TextFileView {
   private link: FigmaLink = { name: "", url: "" };
 
-  constructor(
-    leaf: ConstructorParameters<typeof TextFileView>[0],
-    private readonly plugin: FileViewsPlugin
-  ) {
+  constructor(leaf: ConstructorParameters<typeof TextFileView>[0]) {
     super(leaf);
   }
 
@@ -70,54 +66,18 @@ export class FigmaView extends TextFileView {
       }).open();
     });
 
-    if (valid) void this.renderThumbnail(card);
-  }
-
-  private async renderThumbnail(card: HTMLElement) {
-    const token = this.plugin.figmaToken();
-    const key = figmaFileKey(this.link.url);
-    if (!key) return;
-    const box = card.createDiv({ cls: "odd-figma-thumb" });
-    if (!token) {
-      box.createDiv({
-        cls: "odd-figma-hint",
-        text: "Add your Figma token in Settings → Odd File Views to see a preview here."
+    const embed = figmaEmbedUrl(this.link.url);
+    if (embed) {
+      el.createEl("iframe", {
+        cls: "odd-figma-embed",
+        attr: { src: embed, allowfullscreen: "", title: this.link.name || "Figma" }
       });
-      return;
-    }
-    box.setText("Loading preview…");
-    try {
-      const src = await fetchThumbnail(this.link.url, key, token);
-      box.empty();
-      if (src) box.createEl("img", { attr: { src, alt: this.link.name } });
-      else box.setText("No preview available.");
-    } catch (e) {
-      box.setText(`Couldn't load the preview (${e instanceof Error ? e.message : String(e)}).`);
+      el.createDiv({
+        cls: "odd-figma-hint",
+        text: "Blank or asking to log in? Log in to Figma inside the preview once, or share the file with “anyone with the link”."
+      });
     }
   }
-}
-
-const thumbCache = new Map<string, string | null>();
-
-async function fetchThumbnail(url: string, key: string, token: string): Promise<string | null> {
-  const cached = thumbCache.get(url);
-  if (cached !== undefined) return cached;
-  const node = figmaNodeId(url);
-  const headers = { "X-Figma-Token": token };
-  let src: string | null = null;
-  if (node) {
-    const res = await requestUrl({
-      url: `https://api.figma.com/v1/images/${key}?ids=${encodeURIComponent(node)}&format=png&scale=1`,
-      headers
-    });
-    const images = (res.json as { images?: Record<string, string | null> }).images ?? {};
-    src = images[node] ?? null;
-  } else {
-    const res = await requestUrl({ url: `https://api.figma.com/v1/files/${key}?depth=1`, headers });
-    src = (res.json as { thumbnailUrl?: string }).thumbnailUrl ?? null;
-  }
-  thumbCache.set(url, src);
-  return src;
 }
 
 /** Asks for a Figma URL and a name. Used for creating and editing links. */

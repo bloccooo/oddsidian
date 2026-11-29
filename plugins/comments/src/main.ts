@@ -1,0 +1,561 @@
+import {
+  type App,
+  type Editor,
+  type EventRef,
+  FileView,
+  MarkdownView,
+  type Menu,
+  Notice,
+  Plugin,
+  PluginSettingTab,
+  Setting,
+  TFile,
+  type View,
+  type WorkspaceLeaf,
+  debounce
+} from "obsidian";
+import {
+  type CanvasNode,
+  canvasLeaves,
+  canvasOf,
+  decorateCanvas,
+  focusNode,
+  nodeText,
+  selectedNode,
+  setNodeText
+} from "./canvas";
+import { askName, compose } from "./compose";
+import { commentMarkers, type MarkerHost, refreshEditorView } from "./editor";
+import { refreshRenderedBadges, renderMarkers } from "./reading";
+import { type Adapter, ThreadStore } from "./store";
+import {
+  COMMENTS_DIR,
+  appendMarker,
+  canvasNodeWithMarker,
+  editCanvasNodeText,
+  findMarkers,
+  makeQuote,
+  markerInsertion,
+  markerRemovalRange,
+  markerText,
+  removeMarker,
+  renamedPath,
+  type Thread
+} from "./thread";
+import { COMMENTS_VIEW_TYPE, CommentsView } from "./view";
+
+const AUTHOR_KEY = "odd-comments:author";
+/** git-sync already asks for a name: reuse it until the person sets one here. */
+const GIT_SYNC_AUTHOR_KEY = "odd-git-sync:authorName";
+const RESCAN_MS = 10_000;
+
+interface EditorWithCm {
+  cm?: unknown;
+}
+
+export default class CommentsPlugin extends Plugin implements MarkerHost {
+  store!: ThreadStore;
+  private headerActions = new Map<FileView, HTMLElement>();
+  private ribbon!: HTMLElement;
+  private readonly refreshSoon = debounce(() => this.refreshUi(), 100, true);
+  private readonly repairSoon = debounce(() => void this.repairOrphans(), 2000, true);
+
+  override async onload() {
+    this.store = new ThreadStore(this.app.vault.adapter as unknown as Adapter);
+    this.registerView(COMMENTS_VIEW_TYPE, (leaf) => new CommentsView(leaf, this));
+    this.addSettingTab(new CommentsSettingTab(this.app, this));
+
+    this.registerEditorExtension(commentMarkers(this));
+    this.registerMarkdownPostProcessor((el) => renderMarkers(el, this));
+
+    this.ribbon = this.addRibbonIcon("message-square", "Comments", () => void this.openPanel({ all: true }));
+    this.addCommands();
+    this.addMenus();
+
+    this.register(this.store.onChange(() => this.refreshSoon()));
+    this.registerEvent(this.app.vault.on("rename", (f, old) => void this.onRename(f.path, old)));
+    this.registerEvent(this.app.vault.on("create", () => this.repairSoon()));
+    this.registerEvent(this.app.workspace.on("layout-change", () => this.refreshSoon()));
+    this.registerEvent(this.app.workspace.on("file-open", () => this.refreshSoon()));
+
+    // Teammates' threads arrive with a git pull, outside Obsidian's index (dot-folder).
+    // "raw" is a private vault event fired for every file change, dot-folders included.
+    const onRaw = (path: unknown) => {
+      if (typeof path === "string" && path.startsWith(`${COMMENTS_DIR}/`)) void this.store.scan();
+    };
+    const vaultEvents = this.app.vault as unknown as { on(name: string, cb: (p: unknown) => void): EventRef };
+    this.registerEvent(vaultEvents.on("raw", onRaw));
+    this.registerDomEvent(window, "focus", () => void this.store.scan());
+    this.registerInterval(
+      window.setInterval(() => {
+        void this.store.scan();
+        this.decorateCanvases();
+      }, RESCAN_MS)
+    );
+
+    this.app.workspace.onLayoutReady(() => {
+      void (async () => {
+        await this.store.scan();
+        const removed = await this.store.cleanup();
+        if (removed) console.log(`odd-comments: deleted ${removed} resolved comment(s) older than a month`);
+        await this.repairOrphans();
+        this.refreshUi();
+      })();
+    });
+  }
+
+  override onunload() {
+    for (const el of this.headerActions.values()) el.remove();
+    this.headerActions.clear();
+    for (const el of Array.from(document.querySelectorAll(".odd-comment-node-badge"))) el.remove();
+  }
+
+  // ------------------------------------------------------------ MarkerHost
+
+  thread(id: string): Thread | undefined {
+    return this.store.get(id);
+  }
+
+  openThread(id: string) {
+    void this.openPanel({ thread: id });
+  }
+
+  // ------------------------------------------------------------ identity
+
+  get author(): string {
+    const own = this.app.loadLocalStorage(AUTHOR_KEY) as unknown;
+    if (typeof own === "string" && own.trim()) return own.trim();
+    const git = this.app.loadLocalStorage(GIT_SYNC_AUTHOR_KEY) as unknown;
+    return typeof git === "string" ? git.trim() : "";
+  }
+
+  set author(name: string) {
+    this.app.saveLocalStorage(AUTHOR_KEY, name.trim());
+  }
+
+  private async ensureAuthor(): Promise<string | null> {
+    if (this.author) return this.author;
+    const name = await askName(this.app);
+    if (name) this.author = name;
+    return name;
+  }
+
+  // ------------------------------------------------------------ commands & menus
+
+  private addCommands() {
+    this.addCommand({
+      id: "add",
+      name: "Add comment on the selection",
+      icon: "message-square-plus",
+      editorCheckCallback: (checking, editor, info) => {
+        if (!info.file) return false;
+        if (!checking) void this.commentOnSelection(editor, info.file);
+        return true;
+      }
+    });
+    this.addCommand({
+      id: "add-file",
+      name: "Comment on this file",
+      icon: "message-square-plus",
+      checkCallback: (checking) => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file) return false;
+        if (!checking) void this.commentOnFile(file);
+        return true;
+      }
+    });
+    this.addCommand({
+      id: "add-card",
+      name: "Comment on the selected canvas card",
+      icon: "message-square-plus",
+      checkCallback: (checking) => {
+        const view = this.app.workspace.getActiveViewOfType(FileView);
+        const node = selectedNode(view);
+        if (!view?.file || !node) return false;
+        if (!checking) void this.commentOnCard(view, view.file, node);
+        return true;
+      }
+    });
+    this.addCommand({ id: "show", name: "Show this page's comments", callback: () => void this.openPanel({}) });
+    this.addCommand({
+      id: "show-all",
+      name: "Show all open comments",
+      callback: () => void this.openPanel({ all: true })
+    });
+  }
+
+  private addMenus() {
+    this.registerEvent(
+      this.app.workspace.on("editor-menu", (menu, editor, info) => {
+        const file = info.file;
+        if (!file) return;
+        menu.addItem((item) =>
+          item
+            .setTitle("Add comment")
+            .setIcon("message-square-plus")
+            .setSection("selection")
+            .onClick(() => void this.commentOnSelection(editor, file))
+        );
+      })
+    );
+    this.registerEvent(
+      this.app.workspace.on("file-menu", (menu, file) => {
+        if (!(file instanceof TFile)) return;
+        menu.addItem((item) =>
+          item
+            .setTitle("Add comment")
+            .setIcon("message-square-plus")
+            .setSection("action")
+            .onClick(() => void this.commentOnFile(file))
+        );
+      })
+    );
+    // Private canvas event: right-click on a card.
+    const ws = this.app.workspace as unknown as {
+      on(name: "canvas:node-menu", cb: (menu: Menu, node: CanvasNode) => void): EventRef;
+    };
+    this.registerEvent(
+      ws.on("canvas:node-menu", (menu, node) => {
+        const view = this.app.workspace.getActiveViewOfType(FileView);
+        if (!view?.file || !canvasOf(view) || typeof node?.id !== "string") return;
+        const file = view.file;
+        menu.addItem((item) =>
+          item
+            .setTitle("Add comment")
+            .setIcon("message-square-plus")
+            .onClick(() => void this.commentOnCard(view, file, node))
+        );
+      })
+    );
+  }
+
+  // ------------------------------------------------------------ creating threads
+
+  private async startThread(
+    title: string,
+    quote: string | undefined
+  ): Promise<{ text: string; author: string } | null> {
+    const known = this.author;
+    const r = await compose(this.app, { title, quote, askName: !known });
+    if (!r) return null;
+    if (r.name) this.author = r.name;
+    return { text: r.text, author: r.name || known };
+  }
+
+  private newThread(path: string, first: { text: string; author: string }, extra: Partial<Thread>): Thread {
+    const now = new Date().toISOString();
+    return {
+      id: this.store.newId(),
+      path,
+      anchor: "file",
+      created: now,
+      messages: [{ author: first.author, at: now, text: first.text }],
+      ...extra
+    };
+  }
+
+  /** A marker after the selection (or at the end of the cursor's line), in a note or a canvas text card. */
+  async commentOnSelection(editor: Editor, file: TFile) {
+    const from = editor.posToOffset(editor.getCursor("from"));
+    const to = editor.posToOffset(editor.getCursor("to"));
+    const quote = makeQuote(from === to ? editor.getLine(editor.getCursor("to").line) : editor.getSelection());
+    // In a canvas, remember which card is being edited, to jump back to it.
+    const node = file.extension === "canvas" ? selectedNode(this.app.workspace.getActiveViewOfType(FileView)) : null;
+
+    const first = await this.startThread("Add comment", quote);
+    if (!first) return;
+    const thread = this.newThread(file.path, first, {
+      anchor: "marker",
+      ...(quote ? { quote } : {}),
+      ...(node ? { node: node.id } : {})
+    });
+    await this.store.save(thread);
+    // The text may have changed while the box was open: place the marker on the current text.
+    const current = editor.getValue();
+    const ins = markerInsertion(current, Math.min(from, current.length), Math.min(to, current.length), thread.id);
+    editor.replaceRange(ins.insert, editor.offsetToPos(ins.at));
+    await this.openPanel({ thread: thread.id });
+  }
+
+  async commentOnFile(file: TFile) {
+    const first = await this.startThread(
+      file.extension === "md" ? "Comment on this page" : "Comment on this file",
+      file.name
+    );
+    if (!first) return;
+    const thread = this.newThread(file.path, first, { anchor: "file" });
+    await this.store.save(thread);
+    await this.openPanel({ thread: thread.id });
+  }
+
+  /** Text cards get a marker at the end of their text; other cards are remembered by id. */
+  async commentOnCard(view: View, file: TFile, node: CanvasNode) {
+    const text = nodeText(node);
+    const data = (node.getData?.() ?? {}) as { file?: string; url?: string; label?: string };
+    const quote =
+      text !== null ? makeQuote(text) : makeQuote(data.label ?? data.file?.split("/").pop() ?? data.url ?? "");
+    const first = await this.startThread("Comment on this card", quote);
+    if (!first) return;
+    const thread = this.newThread(file.path, first, { anchor: "node", node: node.id, ...(quote ? { quote } : {}) });
+    if (text !== null && setNodeText(view, node, appendMarker(nodeText(node) ?? text, thread.id))) {
+      thread.anchor = "marker";
+    }
+    await this.store.save(thread);
+    await this.openPanel({ thread: thread.id });
+  }
+
+  // ------------------------------------------------------------ replying, resolving
+
+  async reply(id: string, text: string): Promise<boolean> {
+    const t = this.store.get(id);
+    if (!t) return false;
+    const author = await this.ensureAuthor();
+    if (!author) return false;
+    const next: Thread = { ...t, messages: [...t.messages, { author, at: new Date().toISOString(), text }] };
+    await this.store.save(next);
+    return true;
+  }
+
+  async resolve(id: string) {
+    const t = this.store.get(id);
+    if (!t || t.resolved) return;
+    const by = this.author;
+    try {
+      await this.removeMarkerFromFile(t);
+    } catch (e) {
+      new Notice(`Couldn't remove the comment mark from ${t.path}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    // The mark is gone, so a reopened thread is about the whole file (or its canvas card).
+    const anchor = t.anchor === "marker" ? (t.node ? "node" : "file") : t.anchor;
+    await this.store.save({ ...t, anchor, resolved: { by, at: new Date().toISOString() } });
+  }
+
+  async reopen(id: string) {
+    const t = this.store.get(id);
+    if (!t?.resolved) return;
+    const next = { ...t };
+    delete next.resolved;
+    await this.store.save(next);
+  }
+
+  private async removeMarkerFromFile(t: Thread) {
+    if (t.anchor !== "marker") return;
+    const file = this.app.vault.getFileByPath(t.path);
+    if (!file) return;
+    if (file.extension === "md") {
+      // Through the open editor when there is one (keeps undo and the cursor).
+      for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+        const view = leaf.view;
+        if (!(view instanceof MarkdownView) || view.file !== file) continue;
+        const r = markerRemovalRange(view.editor.getValue(), t.id);
+        if (r) view.editor.replaceRange("", view.editor.offsetToPos(r.from), view.editor.offsetToPos(r.to));
+        return;
+      }
+      await this.app.vault.process(file, (s) => removeMarker(s, t.id));
+    } else if (file.extension === "canvas") {
+      for (const leaf of canvasLeaves(this.app.workspace.getLeavesOfType("canvas"), file.path)) {
+        const canvas = canvasOf(leaf.view);
+        for (const node of canvas?.nodes?.values() ?? []) {
+          const text = nodeText(node);
+          if (text?.includes(markerText(t.id)) && setNodeText(leaf.view, node, removeMarker(text, t.id))) return;
+        }
+      }
+      await this.app.vault.process(file, (json) => {
+        const nodeId = canvasNodeWithMarker(json, t.id);
+        return (nodeId && editCanvasNodeText(json, nodeId, (s) => removeMarker(s, t.id))) || json;
+      });
+    }
+  }
+
+  // ------------------------------------------------------------ navigation
+
+  async openPanel(opts: { thread?: string; all?: boolean }) {
+    const existing = this.app.workspace.getLeavesOfType(COMMENTS_VIEW_TYPE)[0];
+    const leaf = existing ?? this.app.workspace.getRightLeaf(false);
+    if (!leaf) return;
+    if (!existing) await leaf.setViewState({ type: COMMENTS_VIEW_TYPE, active: true });
+    await this.app.workspace.revealLeaf(leaf);
+    const view = leaf.view;
+    if (!(view instanceof CommentsView)) return;
+    if (opts.thread) await view.focusThread(opts.thread);
+    else if (opts.all) view.showAll();
+    else await view.setFile(this.app.workspace.getActiveFile()?.path ?? null);
+  }
+
+  private leafShowing(file: TFile): WorkspaceLeaf | null {
+    let found: WorkspaceLeaf | null = null;
+    this.app.workspace.iterateRootLeaves((leaf) => {
+      if (!found && leaf.view instanceof FileView && leaf.view.file === file) found = leaf;
+    });
+    return found;
+  }
+
+  /** Opens the thread's file and shows the commented spot. */
+  async jumpTo(t: Thread) {
+    const file = this.app.vault.getFileByPath(t.path);
+    if (!file) {
+      new Notice("This file isn't in the vault any more (or isn't synced yet).");
+      return;
+    }
+    let leaf = this.leafShowing(file);
+    if (!leaf) {
+      leaf = this.app.workspace.getLeaf(false);
+      await leaf.openFile(file);
+    }
+    this.app.workspace.setActiveLeaf(leaf, { focus: true });
+    await this.app.workspace.revealLeaf(leaf);
+    const view = leaf.view;
+
+    if (view instanceof MarkdownView) {
+      const text = view.editor.getValue();
+      const m = findMarkers(text).find((x) => x.id === t.id);
+      if (!m) return;
+      const from = view.editor.offsetToPos(m.from);
+      const to = view.editor.offsetToPos(m.to);
+      if (view.getMode() === "source") {
+        view.editor.setCursor(to);
+        view.editor.scrollIntoView({ from, to }, true);
+      } else {
+        view.setEphemeralState({ line: from.line });
+      }
+      return;
+    }
+    if (canvasOf(view)) {
+      const nodeId = t.node ?? canvasNodeWithMarker(await this.app.vault.cachedRead(file), t.id);
+      if (nodeId) window.setTimeout(() => focusNode(view, nodeId), 50);
+    }
+  }
+
+  // ------------------------------------------------------------ housekeeping
+
+  private async onRename(path: string, oldPath: string) {
+    for (const t of this.store.all()) {
+      const next = renamedPath(t.path, oldPath, path);
+      if (next) await this.store.save({ ...t, path: next });
+    }
+  }
+
+  /**
+   * Threads whose file is gone (renamed by a teammate: git shows that as delete + create, so no
+   * rename event) are found again by looking for their marker in notes and canvases.
+   */
+  private async repairOrphans() {
+    const { vault } = this.app;
+    const lost = this.store.open().filter((t) => t.anchor === "marker" && !vault.getFileByPath(t.path));
+    if (!lost.length) return;
+    const files = vault.getFiles().filter((f) => f.extension === "md" || f.extension === "canvas");
+    for (const file of files) {
+      if (!lost.length) break;
+      const text = await vault.cachedRead(file).catch(() => "");
+      if (!text.includes("[💬")) continue;
+      for (const t of [...lost]) {
+        if (!text.includes(markerText(t.id))) continue;
+        await this.store.save({ ...t, path: file.path });
+        lost.splice(lost.indexOf(t), 1);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ UI refresh
+
+  private refreshUi() {
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      if (leaf.view instanceof MarkdownView) refreshEditorView((leaf.view.editor as unknown as EditorWithCm).cm);
+    });
+    refreshRenderedBadges(this);
+    this.renderHeaderActions();
+    this.decorateCanvases();
+    const open = this.store.open().length;
+    this.ribbon.setAttr("aria-label", open ? `Comments (${open} open)` : "Comments");
+  }
+
+  private decorateCanvases() {
+    for (const leaf of this.app.workspace.getLeavesOfType("canvas")) {
+      const view = leaf.view;
+      const path = (view as FileView).file?.path;
+      if (!path) continue;
+      const threads = this.store.forFile(path).filter((t) => !t.resolved && t.anchor === "node" && t.node);
+      decorateCanvas(
+        view,
+        (nodeId) => threads.filter((t) => t.node === nodeId).length,
+        (nodeId) => {
+          const t = threads.find((x) => x.node === nodeId);
+          if (t) this.openThread(t.id);
+        }
+      );
+    }
+  }
+
+  /** A "💬 N" button in the header of every open file that has open comments. */
+  private renderHeaderActions() {
+    const alive = new Set<FileView>();
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const view = leaf.view;
+      if (!(view instanceof FileView) || view.getViewType() === COMMENTS_VIEW_TYPE) return;
+      alive.add(view);
+      const count = view.file ? this.store.forFile(view.file.path).filter((t) => !t.resolved).length : 0;
+      let el = this.headerActions.get(view);
+      if (!el) {
+        if (!count) return;
+        el = view.addAction("message-square", "Comments", () => {
+          if (view.file) void this.openPanel({});
+        });
+        el.addClass("odd-comments-header-action");
+        el.createSpan({ cls: "odd-comments-header-count" });
+        this.headerActions.set(view, el);
+      }
+      el.toggle(count > 0);
+      el.querySelector(".odd-comments-header-count")?.setText(String(count));
+      el.setAttr("aria-label", count === 1 ? "1 open comment" : `${count} open comments`);
+    });
+    for (const view of [...this.headerActions.keys()]) if (!alive.has(view)) this.headerActions.delete(view);
+  }
+}
+
+class CommentsSettingTab extends PluginSettingTab {
+  constructor(
+    app: App,
+    private readonly plugin: CommentsPlugin
+  ) {
+    super(app, plugin);
+  }
+
+  override display() {
+    const { containerEl } = this;
+    containerEl.empty();
+    new Setting(containerEl)
+      .setName("Your name")
+      .setDesc("Shown on your comments. Saved on this computer only (not shared with the vault).")
+      .addText((t) =>
+        t
+          .setPlaceholder("Alex")
+          .setValue(this.plugin.author)
+          .onChange((v) => {
+            this.plugin.author = v;
+          })
+      );
+
+    new Setting(containerEl).setName("How it works").setHeading();
+    new Setting(containerEl)
+      .setName("Comment on part of a page")
+      .setDesc(
+        "Select some text, right-click → Add comment. A small 💬 mark is added to the page; click it to open " +
+          "the conversation. In source mode the mark shows as [💬abc123]: leave it there."
+      );
+    new Setting(containerEl)
+      .setName("Comment on a whole file or a canvas card")
+      .setDesc("Right-click a file in the file list, or a card on a canvas → Add comment.");
+    new Setting(containerEl)
+      .setName("Reply and resolve")
+      .setDesc(
+        "The Comments panel (💬 in the left ribbon) shows the open page's comments and all open comments. " +
+          "Resolve a comment when it's dealt with: its mark disappears from the page, and it's deleted for " +
+          "good after a month."
+      );
+    new Setting(containerEl)
+      .setName("Where comments are kept")
+      .setDesc(
+        "One small file per conversation in the hidden .comments folder of the vault, synced like everything " + "else."
+      );
+  }
+}

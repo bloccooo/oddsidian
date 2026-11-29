@@ -26,7 +26,9 @@ export type LanguageId =
   | "scss"
   | "sql"
   | "diff"
-  | "dockerfile";
+  | "dockerfile"
+  | "csv"
+  | "tsv";
 
 const BY_EXTENSION: Record<string, LanguageId> = {
   js: "javascript",
@@ -94,7 +96,9 @@ const BY_EXTENSION: Record<string, LanguageId> = {
   sql: "sql",
   diff: "diff",
   patch: "diff",
-  dockerfile: "dockerfile"
+  dockerfile: "dockerfile",
+  csv: "csv",
+  tsv: "tsv"
 };
 
 /** Language for a file extension (case-insensitive), or null for plain text. */
@@ -102,12 +106,32 @@ export function languageForExtension(extension: string): LanguageId | null {
   return BY_EXTENSION[extension.toLowerCase()] ?? null;
 }
 
+const BY_NAME: Record<string, LanguageId> = {
+  dockerfile: "dockerfile",
+  makefile: "shell",
+  ".gitignore": "ini",
+  ".gitattributes": "ini",
+  ".gitmodules": "ini",
+  ".editorconfig": "ini",
+  ".env": "ini",
+  ".npmrc": "ini",
+  ".prettierrc": "json",
+  ".eslintrc": "json"
+};
+
+/** Language for a file: by extension, or by name for dot-files and files without one. */
+export function languageForFile(name: string, extension: string): LanguageId | null {
+  const byName = BY_NAME[name.toLowerCase()];
+  if (byName) return byName;
+  if (extension) return languageForExtension(extension);
+  if (name.startsWith(".")) return languageForExtension(name.slice(1).split(".").pop() ?? "");
+  return null;
+}
+
 /** Default extensions opened with the code view (editable in settings). */
 export const DEFAULT_CODE_EXTENSIONS = [
   "txt",
   "log",
-  "csv",
-  "tsv",
   "js",
   "jsx",
   "mjs",
@@ -193,7 +217,9 @@ export const RESERVED_EXTENSIONS = new Set([
   "xlsx",
   "xls",
   "xlsm",
-  "ods"
+  "ods",
+  "csv",
+  "tsv"
 ]);
 
 /** Parses the settings text ("ts, js py") into a clean, de-duplicated extension list. */

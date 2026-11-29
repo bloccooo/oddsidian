@@ -1,4 +1,4 @@
-import { StreamLanguage, type StreamParser } from "@codemirror/language";
+import type { StreamParser } from "@codemirror/streamparser";
 import { c, cpp, csharp, java, kotlin, shader } from "@codemirror/legacy-modes/mode/clike";
 import { css, sCSS } from "@codemirror/legacy-modes/mode/css";
 import { diff } from "@codemirror/legacy-modes/mode/diff";
@@ -16,6 +16,7 @@ import { standardSQL } from "@codemirror/legacy-modes/mode/sql";
 import { toml } from "@codemirror/legacy-modes/mode/toml";
 import { html, xml } from "@codemirror/legacy-modes/mode/xml";
 import { yaml } from "@codemirror/legacy-modes/mode/yaml";
+import { csv, tsv } from "./csv";
 import type { LanguageId } from "./languages";
 
 // Simple "legacy" CodeMirror modes: plain colouring, no parsing or language servers.
@@ -45,16 +46,11 @@ const PARSERS: Record<LanguageId, StreamParser<unknown>> = {
   scss: sCSS,
   sql: standardSQL,
   diff,
-  dockerfile: dockerFile
+  dockerfile: dockerFile,
+  csv,
+  tsv
 } as Record<LanguageId, StreamParser<unknown>>;
 
-const cache = new Map<LanguageId, StreamLanguage<unknown>>();
-
-export function streamLanguage(id: LanguageId): StreamLanguage<unknown> {
-  let lang = cache.get(id);
-  if (!lang) {
-    lang = StreamLanguage.define(PARSERS[id]);
-    cache.set(id, lang);
-  }
-  return lang;
+export function parserFor(id: LanguageId): StreamParser<unknown> {
+  return PARSERS[id];
 }

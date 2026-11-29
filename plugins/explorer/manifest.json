@@ -1,9 +1,9 @@
 {
   "id": "odd-explorer",
   "name": "Odd Explorer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minAppVersion": "1.8.0",
-  "description": "File list extras: show hidden dot-files, paste files copied from your computer, and emoji icons for pages.",
+  "description": "File list extras: show hidden files, single click stays in Obsidian, double-click opens in the default app, paste files, emoji page icons.",
   "author": "blocco",
   "isDesktopOnly": false
 }

@@ -79,17 +79,27 @@ export default class GalleryPlugin extends Plugin {
     this.app.saveLocalStorage(THUMB_KEY, n);
   }
 
-  /** Shows the folder in the gallery tab (reusing it), or a new tab. */
+  /**
+   * Shows the folder as a gallery in the current tab, like opening a file: it becomes the
+   * active page (so the file list stops highlighting the previous note, and clicking that
+   * note brings it back), and the back button returns to it.
+   */
   async openGallery(folder: TFolder, focus = true) {
-    const existing = this.app.workspace.getLeavesOfType(GALLERY_VIEW_TYPE)[0];
-    const leaf = existing ?? this.app.workspace.getLeaf("tab");
-    const prev = existing?.view.getState() as { recursive?: boolean } | undefined;
-    await leaf.setViewState({
-      type: GALLERY_VIEW_TYPE,
-      active: focus,
-      state: { folder: folder.path, recursive: prev?.recursive ?? false }
-    });
-    if (!focus) await this.app.workspace.revealLeaf(leaf);
+    const leaf = this.app.workspace.getLeaf(false);
+    const prev =
+      leaf.view.getViewType() === GALLERY_VIEW_TYPE
+        ? (leaf.view.getState() as { folder?: string; recursive?: boolean })
+        : {};
+    if (prev.folder === folder.path) {
+      this.app.workspace.setActiveLeaf(leaf, { focus });
+      return;
+    }
+    await leaf.setViewState(
+      { type: GALLERY_VIEW_TYPE, active: true, state: { folder: folder.path, recursive: prev.recursive ?? false } },
+      { history: true }
+    );
+    // Clicked in the file list: keep the keyboard there (arrow keys keep working).
+    this.app.workspace.setActiveLeaf(leaf, { focus });
   }
 }
 
@@ -184,8 +194,13 @@ class GallerySettingTab extends PluginSettingTab {
           await this.plugin.persistSettings();
         })
       );
-    const usage = this.containerEl.createDiv({ cls: "setting-item-description" });
-    usage.createEl("p", { text: "To show images inside a note, add a gallery block:" });
-    usage.createEl("pre", { text: "```gallery\nArt/Concepts\nsize: 160\nsubfolders: yes\n```" });
+    const usage = createFragment((f) => {
+      f.appendText("Add a gallery block. One folder or picture per line; size and subfolders are optional.");
+      f.createEl("pre", {
+        cls: "odd-gallery-usage",
+        text: "```gallery\nArt/Concepts\nsize: 160\nsubfolders: yes\n```"
+      });
+    });
+    new Setting(this.containerEl).setName("Pictures inside a note").setDesc(usage);
   }
 }

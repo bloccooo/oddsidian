@@ -39,6 +39,10 @@ describe("suggestCommitMessage", () => {
   it("handles hidden settings files", () => {
     expect(msg([m(".obsidian/app.json")])).toBe("Update vault settings");
     expect(msg([m("Lore.md"), m(".obsidian/app.json")])).toBe("Edit Lore; update vault settings");
+    expect(msg([m(".comments/abc123.json")])).toBe("Update comments");
+    expect(msg([m("Lore.md"), m(".comments/abc123.json"), m(".obsidian/app.json")])).toBe(
+      "Edit Lore; update comments, update vault settings"
+    );
   });
 
   it("keeps 'edits' when there is nothing to describe", () => {

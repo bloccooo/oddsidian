@@ -1,5 +1,4 @@
 import { FileView, type TFile, type WorkspaceLeaf, debounce } from "obsidian";
-import { openWithDefaultApp } from "@oddsidian/shared/obsidian";
 import { CODE_VIEW_TYPE } from "../code/view";
 import { IFRAME_SANDBOX, folderBaseUrl, withBaseHref } from "./srcdoc";
 
@@ -31,9 +30,6 @@ export class HtmlView extends FileView {
 
   override async onOpen() {
     this.contentEl.addClass("odd-html-view");
-    this.addAction("external-link", "Open in browser", () => {
-      if (this.file) openWithDefaultApp(this.app, this.file.path);
-    });
     this.addAction("code", "Edit the code", () => {
       if (this.file) void this.leaf.setViewState({ type: CODE_VIEW_TYPE, state: { file: this.file.path } });
     });

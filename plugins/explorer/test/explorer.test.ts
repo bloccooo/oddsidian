@@ -2,7 +2,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { type DiskEntry, excluder, isDotPath, parsePatterns, planHide, planReveal } from "../src/hidden/plan";
+import {
+  DEFAULT_HIDDEN_PATTERNS,
+  type DiskEntry,
+  excluder,
+  isDotPath,
+  parsePatterns,
+  planHide,
+  planReveal
+} from "../src/hidden/plan";
 import { scanHidden } from "../src/hidden/scan";
 import {
   fileUrlToPath,
@@ -12,6 +20,7 @@ import {
   parseUriList,
   readClipboardPaths
 } from "../src/paste/clipboard";
+import { doubleClickOpensDefaultApp, looksLikeText } from "../src/open/rules";
 import { isInside, pastedImageName, uniqueName } from "../src/paste/names";
 import { buildIconCss, matchesQuery, normalizeIcon, pushRecent } from "../src/icons/value";
 
@@ -30,17 +39,24 @@ describe("hidden files: rules", () => {
     expect(isDotPath("Art/x.png")).toBe(false);
   });
 
-  it("excludes by name, wildcard and path; .git and config dir always", () => {
-    const ex = excluder(["*.tmp", ".DS_Store", "Art/.cache"], ".obsidian");
-    expect(ex(".git")).toBe(true);
-    expect(ex(".git/HEAD")).toBe(true);
-    expect(ex(".obsidian/app.json")).toBe(true);
+  it("excludes by name, wildcard and path", () => {
+    const ex = excluder(["*.tmp", ".DS_Store", "Art/.cache", ".git/objects"]);
+    expect(ex(".git")).toBe(false);
+    expect(ex(".git/HEAD")).toBe(false);
+    expect(ex(".git/objects/ab/cdef")).toBe(true);
+    expect(ex(".obsidian/app.json")).toBe(false);
     expect(ex("Docs/.DS_Store")).toBe(true);
     expect(ex(".x.tmp")).toBe(true);
     expect(ex("Art/.cache/a")).toBe(true);
     expect(ex(".gitignore")).toBe(false);
-    expect(ex(".comments/c1.json")).toBe(false);
-    expect(ex(".gitattributes")).toBe(false);
+  });
+
+  it("default list shows .git and .obsidian but not their heavy parts", () => {
+    const ex = excluder(DEFAULT_HIDDEN_PATTERNS);
+    expect(ex(".git/config")).toBe(false);
+    expect(ex(".obsidian/app.json")).toBe(false);
+    expect(ex(".git/lfs/objects/x")).toBe(true);
+    expect(ex(".obsidian/workspace.json")).toBe(true);
   });
 
   it("parses patterns", () => {
@@ -90,7 +106,7 @@ describe("hidden files: scan", () => {
     fs.writeFileSync(path.join(dir, "Art/.DS_Store"), "");
     fs.writeFileSync(path.join(dir, "Art/.notes"), "n");
     fs.writeFileSync(path.join(dir, "Art/visible.png"), "");
-    const { entries, truncated } = await scanHidden(fs, path, dir, ["", "Art"], excluder([".DS_Store"], ".obsidian"));
+    const { entries, truncated } = await scanHidden(fs, path, dir, ["", "Art"], excluder([".DS_Store", ".git"]));
     expect(truncated).toBe(false);
     expect(entries.map((e) => `${e.type}:${e.path}`).sort()).toEqual([
       "file:.comments/archive/a.json",
@@ -198,5 +214,25 @@ describe("page icons", () => {
   it("keeps recent emoji unique and capped", () => {
     expect(pushRecent(["a", "b", "c"], "b", 3)).toEqual(["b", "a", "c"]);
     expect(pushRecent(["a", "b", "c"], "d", 3)).toEqual(["d", "a", "b"]);
+  });
+});
+
+describe("click to open", () => {
+  it("double-click opens media and unknown files, not notes or code", () => {
+    expect(doubleClickOpensDefaultApp("png", "image")).toBe(true);
+    expect(doubleClickOpensDefaultApp("mp4", "video")).toBe(true);
+    expect(doubleClickOpensDefaultApp("xlsx", "odd-xlsx")).toBe(true);
+    expect(doubleClickOpensDefaultApp("psd", null)).toBe(true);
+    expect(doubleClickOpensDefaultApp("md", "markdown")).toBe(false);
+    expect(doubleClickOpensDefaultApp("canvas", "canvas")).toBe(false);
+    expect(doubleClickOpensDefaultApp("ts", "odd-code")).toBe(false);
+    expect(doubleClickOpensDefaultApp("csv", "odd-xlsx")).toBe(false);
+    expect(doubleClickOpensDefaultApp("html", "odd-html")).toBe(false);
+  });
+
+  it("sniffs text", () => {
+    expect(looksLikeText(new TextEncoder().encode("*.png filter=lfs\n"))).toBe(true);
+    expect(looksLikeText(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 1]))).toBe(false);
+    expect(looksLikeText(new Uint8Array())).toBe(true);
   });
 });

@@ -25,15 +25,14 @@
 /* ---- Figma links ---- */
 .odd-figma-view {
   display: flex;
-  justify-content: center;
-  padding: var(--size-4-8) var(--size-4-4);
-}
-.odd-figma-card {
-  width: 100%;
-  max-width: 720px;
-  display: flex;
   flex-direction: column;
   gap: var(--size-4-3);
+  padding: var(--size-4-4) !important;
+}
+.odd-figma-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
 }
 .odd-figma-title {
   font-size: var(--h1-size);
@@ -54,17 +53,142 @@
   gap: var(--size-4-2);
   flex-wrap: wrap;
 }
-.odd-figma-thumb {
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
-}
-.odd-figma-thumb img {
-  display: block;
-  max-width: 100%;
-  border-radius: var(--radius-m);
+.odd-figma-embed {
+  flex: 1;
+  min-height: 360px;
+  width: 100%;
   border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+.odd-figma-hint {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
 }
 .odd-figma-url-input {
   width: 100%;
   min-width: 320px;
+}
+
+/* ---- Code colours (classes come from the legacy modes' token names) ---- */
+.odd-code-content {
+  --odd-c-keyword: var(--code-keyword, var(--color-pink));
+  --odd-c-string: var(--code-string, var(--color-green));
+  --odd-c-comment: var(--code-comment, var(--text-faint));
+  --odd-c-function: var(--code-function, var(--color-yellow));
+  --odd-c-value: var(--code-value, var(--color-purple));
+  --odd-c-property: var(--code-property, var(--color-cyan));
+  --odd-c-tag: var(--code-tag, var(--color-red));
+  --odd-c-operator: var(--code-operator, var(--color-red));
+  --odd-c-punctuation: var(--code-punctuation, var(--text-muted));
+  --odd-c-important: var(--code-important, var(--color-orange));
+}
+.odd-tok-keyword,
+.odd-tok-controlKeyword,
+.odd-tok-definitionKeyword,
+.odd-tok-modifier,
+.odd-tok-operatorKeyword {
+  color: var(--odd-c-keyword);
+}
+.odd-tok-string,
+.odd-tok-string-2,
+.odd-tok-regexp,
+.odd-tok-character {
+  color: var(--odd-c-string);
+}
+.odd-tok-comment,
+.odd-tok-lineComment,
+.odd-tok-blockComment,
+.odd-tok-docComment {
+  color: var(--odd-c-comment);
+  font-style: italic;
+}
+.odd-tok-def,
+.odd-tok-function,
+.odd-tok-builtin,
+.odd-tok-standard {
+  color: var(--odd-c-function);
+}
+.odd-tok-number,
+.odd-tok-atom,
+.odd-tok-bool,
+.odd-tok-null,
+.odd-tok-integer,
+.odd-tok-float,
+.odd-tok-literal {
+  color: var(--odd-c-value);
+}
+.odd-tok-property,
+.odd-tok-propertyName,
+.odd-tok-attribute,
+.odd-tok-attributeName,
+.odd-tok-variable-2,
+.odd-tok-labelName {
+  color: var(--odd-c-property);
+}
+.odd-tok-tag,
+.odd-tok-tagName,
+.odd-tok-type,
+.odd-tok-typeName,
+.odd-tok-variable-3,
+.odd-tok-className,
+.odd-tok-namespace,
+.odd-tok-qualifier {
+  color: var(--odd-c-tag);
+}
+.odd-tok-operator,
+.odd-tok-derefOperator {
+  color: var(--odd-c-operator);
+}
+.odd-tok-punctuation,
+.odd-tok-bracket,
+.odd-tok-separator,
+.odd-tok-paren,
+.odd-tok-brace,
+.odd-tok-squareBracket,
+.odd-tok-angleBracket {
+  color: var(--odd-c-punctuation);
+}
+.odd-tok-meta,
+.odd-tok-header,
+.odd-tok-heading,
+.odd-tok-annotation,
+.odd-tok-processingInstruction {
+  color: var(--odd-c-important);
+}
+.odd-tok-header,
+.odd-tok-heading,
+.odd-tok-strong {
+  font-weight: bold;
+}
+.odd-tok-inserted,
+.odd-tok-positive {
+  color: var(--color-green);
+}
+.odd-tok-deleted,
+.odd-tok-negative {
+  color: var(--color-red);
+}
+.odd-tok-error,
+.odd-tok-invalid {
+  color: var(--text-error);
+}
+/* CSV in text mode: one colour per column */
+.odd-tok-column0 {
+  color: var(--text-normal);
+}
+.odd-tok-column1 {
+  color: var(--color-blue);
+}
+.odd-tok-column2 {
+  color: var(--color-green);
+}
+.odd-tok-column3 {
+  color: var(--color-orange);
+}
+.odd-tok-column4 {
+  color: var(--color-purple);
+}
+.odd-tok-column5 {
+  color: var(--color-cyan);
 }

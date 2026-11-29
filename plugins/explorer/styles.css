@@ -97,3 +97,72 @@ button.odd-emoji.is-current {
   color: var(--text-muted);
   padding: var(--size-4-4);
 }
+
+/* ---- Properties ---- */
+/* The icon is shown above the title: its property row is noise. */
+.metadata-property[data-property-key="icon"] {
+  display: none;
+}
+/* Pages whose only property is the icon: no properties block at all. */
+.metadata-container:has(.metadata-property[data-property-key="icon"]):not(
+    :has(.metadata-property:not([data-property-key="icon"]))
+  ) {
+  display: none;
+}
+/* Quiet properties: small and faded until hovered. */
+body.odd-minimal-properties .metadata-container {
+  --metadata-label-font-size: var(--font-ui-smaller);
+  --metadata-input-font-size: var(--font-ui-smaller);
+  margin-block: 0 var(--size-4-3);
+  opacity: 0.45;
+  transition: opacity 120ms ease;
+}
+body.odd-minimal-properties .metadata-container:hover,
+body.odd-minimal-properties .metadata-container:focus-within {
+  opacity: 1;
+}
+body.odd-minimal-properties .metadata-properties-heading {
+  font-size: var(--font-ui-smaller);
+  padding-block: 0;
+  margin-block: 0;
+}
+body.odd-minimal-properties .metadata-container:not(:hover):not(:focus-within) .metadata-add-button {
+  display: none;
+}
+
+/* ---- Placeholder page for files Obsidian can't show ---- */
+.odd-other-file {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.odd-other-file-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--size-4-3);
+  max-width: 420px;
+  text-align: center;
+}
+.odd-other-file-icon {
+  color: var(--text-faint);
+  --icon-size: 48px;
+}
+.odd-other-file-icon svg {
+  width: 48px;
+  height: 48px;
+}
+.odd-other-file-name {
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+  word-break: break-word;
+  user-select: text;
+}
+.odd-other-file-hint {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.odd-other-file-buttons {
+  display: flex;
+  gap: var(--size-4-2);
+}

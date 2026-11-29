@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { detectIndent } from "../src/code/indent";
 import { languageForExtension, parseExtensionList } from "../src/code/languages";
 import {
+  figmaEmbedUrl,
   figmaFileKey,
   figmaNodeId,
   isFigmaUrl,
@@ -77,6 +78,11 @@ describe("figma links", () => {
     expect(parseFigmaFile(url)).toEqual({ name: "", url });
     expect(parseFigmaFile("{oops")).toEqual({ name: "", url: "" });
     expect(parseFigmaFile('{"name": 3}')).toEqual({ name: "", url: "" });
+  });
+
+  it("builds the embed URL", () => {
+    expect(figmaEmbedUrl(url)).toBe(`https://www.figma.com/embed?embed_host=oddsidian&url=${encodeURIComponent(url)}`);
+    expect(figmaEmbedUrl("https://evil.com")).toBeNull();
   });
 
   it("makes safe file names", () => {

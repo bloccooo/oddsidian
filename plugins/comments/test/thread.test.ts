@@ -1,0 +1,212 @@
+import { describe, expect, it } from "vitest";
+import { type Adapter, ThreadStore } from "../src/store";
+import {
+  appendMarker,
+  canvasNodeWithMarker,
+  editCanvasNodeText,
+  findMarkers,
+  isExpired,
+  makeQuote,
+  markerInsertion,
+  newId,
+  parseThread,
+  parseThreadPath,
+  removeMarker,
+  renamedPath,
+  serializeThread,
+  sortForFile,
+  stripMarkers,
+  type Thread
+} from "../src/thread";
+
+const thread = (over: Partial<Thread> = {}): Thread => ({
+  id: "abc123",
+  path: "Lore/Hero.md",
+  anchor: "marker",
+  created: "2026-11-01T10:00:00.000Z",
+  messages: [{ author: "Alex", at: "2026-11-01T10:00:00.000Z", text: "Is this right?" }],
+  ...over
+});
+
+describe("thread files", () => {
+  it("round-trips", () => {
+    const t = thread({ quote: "the hero", node: "n1", resolved: { by: "Sam", at: "2026-11-02T00:00:00.000Z" } });
+    expect(parseThread(serializeThread(t))).toEqual(t);
+  });
+
+  it("rejects broken files and fills gaps", () => {
+    expect(parseThread("{nope")).toBeNull();
+    expect(parseThread(JSON.stringify({ path: "a.md" }))).toBeNull();
+    const t = parseThread(JSON.stringify({ path: "a.md", messages: [{ text: "hi" }, 3] }), "zzzz");
+    expect(t).toEqual({
+      id: "zzzz",
+      path: "a.md",
+      anchor: "file",
+      created: "",
+      messages: [{ author: "", at: "", text: "hi" }]
+    });
+  });
+
+  it("parses thread paths", () => {
+    expect(parseThreadPath(".comments/abc123.json")).toEqual({ id: "abc123", resolved: false });
+    expect(parseThreadPath(".comments/archive/abc123.json")).toEqual({ id: "abc123", resolved: true });
+    expect(parseThreadPath(".comments/notes.txt")).toBeNull();
+    expect(parseThreadPath("other/abc123.json")).toBeNull();
+  });
+
+  it("makes ids that aren't taken", () => {
+    let i = 0;
+    const seq = [0, 0, 0, 0, 0, 0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
+    const id = newId(
+      (x) => x === "aaaaaa",
+      () => seq[i++ % seq.length]!
+    );
+    expect(id).toBe("ssssss");
+  });
+});
+
+describe("markers", () => {
+  it("finds markers with UTF-16 offsets", () => {
+    const text = "A hero [💬abc123] and [💬x9y8z7].";
+    const ms = findMarkers(text);
+    expect(ms.map((m) => m.id)).toEqual(["abc123", "x9y8z7"]);
+    expect(text.slice(ms[0]!.from, ms[0]!.to)).toBe("[💬abc123]");
+  });
+
+  it("puts the marker after the selection, or at the end of the line", () => {
+    const text = "The hero is tall.\nNext line";
+    expect(markerInsertion(text, 4, 8, "id01")).toEqual({ at: 8, insert: " [💬id01]" });
+    expect(markerInsertion(text, 2, 2, "id01")).toEqual({ at: 17, insert: " [💬id01]" });
+    expect(markerInsertion("hero \n", 0, 6, "id01")).toEqual({ at: 4, insert: " [💬id01]" });
+    expect(markerInsertion("", 0, 0, "id01")).toEqual({ at: 0, insert: "[💬id01]" });
+  });
+
+  it("removes a marker with its space", () => {
+    expect(removeMarker("tall [💬abc123]. ok", "abc123")).toBe("tall. ok");
+    expect(removeMarker("[💬abc123]x", "abc123")).toBe("x");
+    expect(removeMarker("nothing", "abc123")).toBe("nothing");
+  });
+
+  it("appends to card text", () => {
+    expect(appendMarker("Idea\n", "abcd")).toBe("Idea [💬abcd]");
+    expect(appendMarker("", "abcd")).toBe("[💬abcd]");
+  });
+
+  it("makes short quotes without markers", () => {
+    expect(stripMarkers("a [💬abcd] b")).toBe("a b");
+    expect(makeQuote("  multi\n line [💬abcd] ")).toBe("multi line");
+    expect(makeQuote("x".repeat(200), 10)).toBe(`${"x".repeat(9)}…`);
+    expect(makeQuote(" ")).toBeUndefined();
+  });
+});
+
+describe("canvas", () => {
+  const canvas = JSON.stringify({
+    nodes: [
+      { id: "n1", type: "text", text: "Hi [💬abcd]" },
+      { id: "n2", type: "file", file: "a.png" }
+    ],
+    edges: []
+  });
+
+  it("finds and edits the card holding a marker", () => {
+    expect(canvasNodeWithMarker(canvas, "abcd")).toBe("n1");
+    expect(canvasNodeWithMarker(canvas, "zzzz")).toBeNull();
+    const out = editCanvasNodeText(canvas, "n1", (t) => removeMarker(t, "abcd"));
+    expect(JSON.parse(out!).nodes[0].text).toBe("Hi");
+    expect(editCanvasNodeText(canvas, "n2", (t) => t + "!")).toBeNull();
+    expect(editCanvasNodeText("not json", "n1", (t) => t)).toBeNull();
+  });
+});
+
+describe("housekeeping", () => {
+  it("follows renames of files and folders", () => {
+    expect(renamedPath("Lore/Hero.md", "Lore/Hero.md", "Lore/Hero2.md")).toBe("Lore/Hero2.md");
+    expect(renamedPath("Lore/Hero.md", "Lore", "World")).toBe("World/Hero.md");
+    expect(renamedPath("Lore2/Hero.md", "Lore", "World")).toBeNull();
+  });
+
+  it("expires resolved threads after a month", () => {
+    const now = new Date("2026-12-15T00:00:00Z");
+    expect(isExpired(thread(), now)).toBe(false);
+    expect(isExpired(thread({ resolved: { by: "", at: "2026-11-01T00:00:00Z" } }), now)).toBe(true);
+    expect(isExpired(thread({ resolved: { by: "", at: "2026-12-01T00:00:00Z" } }), now)).toBe(false);
+  });
+
+  it("sorts by position in the page, then by date", () => {
+    const a = thread({ id: "aaaa", created: "2026-01-02" });
+    const b = thread({ id: "bbbb", created: "2026-01-01" });
+    const c = thread({ id: "cccc", created: "2026-01-01", anchor: "file" });
+    const text = "x [💬bbbb] y [💬aaaa]";
+    expect(sortForFile([a, c, b], text).map((t) => t.id)).toEqual(["bbbb", "aaaa", "cccc"]);
+  });
+});
+
+class FakeAdapter implements Adapter {
+  files = new Map<string, { data: string; mtime: number }>();
+  folders = new Set<string>();
+  private clock = 1;
+
+  async exists(p: string) {
+    return this.files.has(p) || this.folders.has(p);
+  }
+  async list(dir: string) {
+    const files = [...this.files.keys()].filter(
+      (p) => p.startsWith(`${dir}/`) && !p.slice(dir.length + 1).includes("/")
+    );
+    return { files, folders: [] };
+  }
+  async read(p: string) {
+    return this.files.get(p)!.data;
+  }
+  async write(p: string, data: string) {
+    this.files.set(p, { data, mtime: this.clock++ });
+  }
+  async remove(p: string) {
+    this.files.delete(p);
+  }
+  async mkdir(p: string) {
+    this.folders.add(p);
+  }
+  async stat(p: string) {
+    const f = this.files.get(p);
+    return f ? { mtime: f.mtime, size: f.data.length } : null;
+  }
+}
+
+describe("store", () => {
+  it("saves, moves to the archive on resolve, picks up teammates' files and cleans up", async () => {
+    const fs = new FakeAdapter();
+    const store = new ThreadStore(fs);
+    let changes = 0;
+    store.onChange(() => changes++);
+
+    await store.save(thread());
+    expect([...fs.files.keys()]).toEqual([".comments/abc123.json"]);
+
+    await store.save(thread({ resolved: { by: "Sam", at: "2026-10-01T00:00:00Z" } }));
+    expect([...fs.files.keys()]).toEqual([".comments/archive/abc123.json"]);
+
+    // A teammate's thread arrives with a pull.
+    await fs.write(".comments/zzzz99.json", serializeThread(thread({ id: "zzzz99", path: "b.md" })));
+    await store.scan();
+    expect(store.open().map((t) => t.id)).toEqual(["zzzz99"]);
+
+    // …and is removed by another pull.
+    await fs.remove(".comments/zzzz99.json");
+    await store.scan();
+    expect(store.get("zzzz99")).toBeUndefined();
+
+    expect(await store.cleanup(new Date("2026-12-15T00:00:00Z"))).toBe(1);
+    expect(fs.files.size).toBe(0);
+    expect(changes).toBeGreaterThan(3);
+  });
+
+  it("trusts the folder over the resolved field", async () => {
+    const fs = new FakeAdapter();
+    await fs.write(".comments/abc123.json", serializeThread(thread({ resolved: { by: "x", at: "2026-01-01" } })));
+    const store = new ThreadStore(fs);
+    await store.scan();
+    expect(store.get("abc123")?.resolved).toBeUndefined();
+  });
+});

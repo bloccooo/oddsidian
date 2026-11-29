@@ -24,6 +24,8 @@ export interface Grid {
 
 export const MAX_ROWS = 5000;
 export const MAX_COLS = 200;
+/** Text that looks like a number (CSV values are text): right-aligned like real numbers. */
+const NUMBER_TEXT = /^\s*[-+]?(\d[\d\s,.']*)?\d([.,]\d+)?\s*%?\s*$/;
 
 export function cellText(cell: CellObject | undefined): string {
   if (!cell || cell.v === undefined || cell.v === null) return cell?.w ?? "";
@@ -68,7 +70,7 @@ export function sheetToGrid(ws: WorkSheet, maxRows = MAX_ROWS, maxCols = MAX_COL
       const span = spans.get(`${r}:${c}`);
       row.push({
         text: cellText(cell),
-        numeric: cell?.t === "n",
+        numeric: cell?.t === "n" || (cell?.t === "s" && NUMBER_TEXT.test(String(cell.v))),
         rowSpan: span ? Math.min(span.rs, lastRow - r + 1) : 1,
         colSpan: span ? Math.min(span.cs, lastCol - c + 1) : 1
       });

@@ -13,9 +13,6 @@ export const DEFAULT_SETTINGS: FileViewsSettings = {
   wrapLines: false
 };
 
-/** Personal: stored on this device only. */
-export const FIGMA_TOKEN_KEY = "odd-file-views:figmaToken";
-
 export class FileViewsSettingTab extends PluginSettingTab {
   constructor(
     app: App,
@@ -61,19 +58,5 @@ export class FileViewsSettingTab extends PluginSettingTab {
           this.plugin.refreshCodeViews();
         })
       );
-
-    new Setting(containerEl).setName("Figma links").setHeading();
-    new Setting(containerEl)
-      .setName("Your Figma token (optional)")
-      .setDesc(
-        "Shows a preview picture of Figma links. Create one in Figma → Settings → Security → Personal access tokens " +
-          "(read-only “File content” is enough). Stored on this device only."
-      )
-      .addText((t) => {
-        t.inputEl.type = "password";
-        t.setPlaceholder("figd_…")
-          .setValue(this.plugin.figmaToken())
-          .onChange((v) => this.app.saveLocalStorage(FIGMA_TOKEN_KEY, v.trim() || null));
-      });
   }
 }

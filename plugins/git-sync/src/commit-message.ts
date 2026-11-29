@@ -1,4 +1,4 @@
-import { isSettingsPath } from "./file-state";
+import { isCommentPath, isSettingsPath } from "./file-state";
 import type { FileChange } from "./git/status";
 
 const MAX_LENGTH = 72;
@@ -58,9 +58,13 @@ function foldersPhrase(changes: FileChange[]): string {
  */
 export function suggestCommitMessage(changes: FileChange[]): string {
   const content = changes.filter((c) => !isSettingsPath(c.path));
-  const settingsOnly = content.length === 0 && changes.length > 0;
+  const hidden = changes.filter((c) => isSettingsPath(c.path));
+  const comments = hidden.some((c) => isCommentPath(c.path));
+  const settings = hidden.some((c) => !isCommentPath(c.path));
   if (changes.length === 0) return "edits";
-  if (settingsOnly) return "Update vault settings";
+  // "update comments", "update vault settings" or both.
+  const extra = [comments ? "update comments" : "", settings ? "update vault settings" : ""].filter(Boolean).join(", ");
+  if (content.length === 0) return capitalize(extra);
 
   const groups = new Map<Verb, FileChange[]>();
   for (const c of content) {
@@ -68,7 +72,7 @@ export function suggestCommitMessage(changes: FileChange[]): string {
     groups.set(v, [...(groups.get(v) ?? []), c]);
   }
   const ordered = ORDER.filter((v) => groups.has(v)).map((v) => [v, groups.get(v)!] as const);
-  const settingsSuffix = content.length < changes.length ? "; update vault settings" : "";
+  const settingsSuffix = extra ? `; ${extra}` : "";
 
   // Short form: name every file.
   if (content.length <= MAX_LISTED) {

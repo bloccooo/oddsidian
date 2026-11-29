@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { read, utils, write } from "xlsx";
 import { columnName, gridToTsv, sheetToGrid } from "../src/grid";
+import { readTextTable } from "../src/read";
 
 function roundTrip(aoa: unknown[][], merges: string[] = []) {
   const ws = utils.aoa_to_sheet(aoa);
@@ -45,5 +46,22 @@ describe("sheetToGrid", () => {
 
   it("names columns like Excel", () => {
     expect([0, 25, 26, 701].map(columnName)).toEqual(["A", "Z", "AA", "ZZ"]);
+  });
+});
+
+describe("CSV files", () => {
+  it("keeps values as written and right-aligns number-like text", () => {
+    const wb = readTextTable('﻿name,hp,id\n"Slime, big",10,007\n', "csv");
+    const grid = sheetToGrid(wb.Sheets[wb.SheetNames[0]!]!);
+    expect(grid.rows[1]!.map((c) => c?.text)).toEqual(["Slime, big", "10", "007"]);
+    expect(grid.rows[1]![1]!.numeric).toBe(true);
+    expect(grid.rows[1]![0]!.numeric).toBe(false);
+  });
+
+  it("reads semicolons and TSV", () => {
+    const semi = readTextTable("a;b\n1;2", "csv");
+    expect(sheetToGrid(semi.Sheets[semi.SheetNames[0]!]!).rows[1]!.map((c) => c?.text)).toEqual(["1", "2"]);
+    const tsv = readTextTable("a\tb,c\n1\t2", "tsv");
+    expect(sheetToGrid(tsv.Sheets[tsv.SheetNames[0]!]!).rows[0]!.map((c) => c?.text)).toEqual(["a", "b,c"]);
   });
 });

@@ -43,7 +43,7 @@ export class HiddenFiles {
     const { app } = this.plugin;
     this.plugin.addCommand({
       id: "toggle-hidden",
-      name: "Show or hide hidden files (.gitignore, .comments…)",
+      name: "Show or hide hidden files (.git, .obsidian, .gitignore…)",
       callback: () => void this.toggle()
     });
     this.plugin.registerDomEvent(window, "focus", () => this.shown && this.rescanSoon());
@@ -107,7 +107,7 @@ export class HiddenFiles {
       const adapter = app.vault.adapter as FileSystemAdapter;
       const fs = require("node:fs") as typeof import("node:fs");
       const path = require("node:path") as typeof import("node:path");
-      const isExcluded = excluder(this.plugin.settings.hiddenPatterns, app.vault.configDir);
+      const isExcluded = excluder(this.plugin.settings.hiddenPatterns);
       // Look for dot-children in every visible folder (and the root).
       const folders = app.vault
         .getAllLoadedFiles()
@@ -138,10 +138,29 @@ export class HiddenFiles {
       const stat = { type: e.type, ctime: e.ctime, mtime: e.mtime, size: e.size };
       onChange(e.type === "file" ? "file-created" : "folder-created", e.path, undefined, stat);
     }
+    const open = this.openPaths();
     for (const e of plan.modify) {
-      onChange("modified", e.path, undefined, { type: "file", ctime: e.ctime, mtime: e.mtime, size: e.size });
+      const stat = { ctime: e.ctime, mtime: e.mtime, size: e.size };
+      if (open.has(e.path)) {
+        // Open in a tab: tell Obsidian, so the view reloads the new content.
+        onChange("modified", e.path, undefined, { type: "file", ...stat });
+      } else {
+        // Not open: just refresh the size/date quietly. Firing "modified" for every change
+        // in .git would make other plugins (git-sync) react to their own git commands.
+        const f = this.plugin.app.vault.getAbstractFileByPath(e.path);
+        if (f instanceof TFile) Object.assign(f.stat, stat);
+      }
     }
     this.revealed = plan.revealed;
+  }
+
+  private openPaths(): Set<string> {
+    const out = new Set<string>();
+    this.plugin.app.workspace.iterateAllLeaves((leaf) => {
+      const file = (leaf.view as { file?: TFile | null }).file;
+      if (file) out.add(file.path);
+    });
+    return out;
   }
 
   private hideAll() {

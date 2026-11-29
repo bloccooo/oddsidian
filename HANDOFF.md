@@ -75,6 +75,34 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
     `data-path`.
   - Build: externals narrowed to what Obsidian ships, so extra CodeMirror packages get bundled.
 
+- **First round of testing feedback (2026-11-29), fixed, not yet re-tested in Obsidian:**
+  git-sync 0.2.3 (extension tag right-aligned, sync marks fixed width), file-views 0.2.0
+  (own line tokenizer + CSS classes instead of CodeMirror's HighlightStyle, because colours
+  didn't show in Obsidian; probably a version mismatch with the CodeMirror Obsidian ships;
+  `@codemirror/streamparser` is bundled; Figma uses Figma's public embed, no token; no "open
+  in default app" header buttons), xlsx 0.2.0 (CSV/TSV tables, "Edit as text"), explorer 0.2.0
+  (single click never leaves Obsidian: unknown files → code view if text, else a placeholder
+  page; double-click → default app except notes/canvas/code/CSV; `.git` and `.obsidian` shown,
+  only their heavy parts hidden; quiet properties + icon-only pages hide the block),
+  gallery 0.1.1 (opens in the current tab as the active, navigable page).
+
+- **odd-comments 0.1.0 (2026-11-29, written, NOT yet tried in Obsidian, unreleased).** Design from §5:
+  `[💬id]` marker after the selection (or end of line) → badge in live preview / reading view /
+  canvas text cards (raw text when the cursor touches it, coloured in source mode, tinted line);
+  one JSON per thread in `.comments/` (`anchor`: marker / node / file, `quote`, messages),
+  resolved → `.comments/archive/`, deleted after 30 days on startup. Panel: "This page" (page
+  order, reply box, jump, resolve; resolved list with reopen) and "All open" (by file, jump).
+  Header "💬 N" button, ribbon icon, editor / file / canvas-card menus, commands. Renames update
+  `path`; orphan threads (teammate renamed the file) are found again by marker. `.comments/` is
+  re-scanned on focus, vault `raw` events (private) and every 10 s. Name: localStorage, falls back
+  to git-sync's. Canvas via private API (guarded, falls back to whole-file). git-sync labels
+  `.comments/` files and says "update comments" in commit messages (in the unreleased 0.2.3).
+  Not done: editing/deleting messages, mentions, explorer badges, share-site hiding of markers.
+
+- **Pinned Obsidian version: 1.15.1** (`TESTED_OBSIDIAN_VERSION` in `shared/`). Odd Manager's
+  settings show it at the top and warn when the running Obsidian differs. Bump it only after
+  re-testing the plugins (several use private APIs) on the new version.
+
 ### Team vault
 - **"cembro"**, local `~/oddsidian/cembro`, remote on our **Gitea**:
   `https://git.blocco.studio/bloccooo/cembro.git` (NOT GitHub; LFS works there).
@@ -110,7 +138,10 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
 3. Manager: third-party plugins in the lock file (see "No plugin drift").
 4. Relay: Gitea webhook → pull vault → share site; presence WebSocket; per-user auth.
 5. Try the quick-win plugins in Obsidian, fix, release (bump not needed for the first 0.1.0),
-   pin them in the manager. Then block editing, comments, tables.
+   pin them in the manager.
+6. **Images plugin** (§5 "Images: resize + WebP"), after the quick-win round is done.
+   Then block editing, tables.
+7. **Try odd-comments in Obsidian** (canvas parts especially: private API), fix, release, pin.
 
 ---
 
@@ -363,6 +394,29 @@ since the title IS the filename (renaming → link rewrites and git churn), we a
   ````
 - **Start without a thumbnail cache**; add one later if large concept art is slow.
 
+**Images: resize + WebP** (medium; requested 2026-11-29, after the quick-win round).
+Probably its own plugin `odd-images` rather than part of the gallery (the gallery browses;
+this edits notes and image files, and the encoder is a heavy dependency).
+- **Drag a corner to resize** an image embedded in an md page (live preview and reading
+  view). On release, write the width into the link: `![[a.png|400]]`, `![alt|400](a.png)`.
+  Width only, so the aspect ratio stays. Live preview: edit through the editor (undo works);
+  reading view: `vault.process` on the note. Obsidian already understands this syntax.
+- **Auto-convert to WebP**: downscale to a max long side, a bit of compression, **keep
+  transparency and animation** (GIF / APNG / animated WebP). Files named `*.raw.jpg` are
+  left alone (probably any `*.raw.<ext>`: to confirm).
+  - Replace in place so links follow: write the WebP bytes into the original file, then
+    `fileManager.renameFile(file, "….webp")`; Obsidian rewrites every link to it.
+  - Settings (shared): max long side (e.g. 2560 px), quality (e.g. 80), on/off. Skip when the
+    result isn't smaller; never touch SVG.
+  - **Only convert images this person adds** (paste/drop in a note, our explorer paste, an
+    explicit "Convert images in this folder" command). NOT on every vault `create` event:
+    a git pull creates files too, and each teammate would re-encode the others' images.
+  - Encoder: canvas `toBlob("image/webp")` is free but drops animation. For animation, a
+    WASM encoder (e.g. wasm-vips, or ffmpeg.wasm; several MB) or a system binary. To decide:
+    canvas for still images first, WASM only for animated files?
+  - Open questions: keep the original somewhere (git history already has it)? Convert files
+    that are already WebP but too big (downscale only)?
+
 **File info panel** (easy). When a binary/non-md file is opened or selected, automatically
 select an Info tab in the right sidebar (if the sidebar is open): size, created, modified,
 image resolution, video duration, and so on.
@@ -384,5 +438,6 @@ file). Unsupported codecs (ProRes, some HEVC) fall back to the OS default app. N
 4. Relay skeleton (registry endpoint first, then webhook/share, then presence).
    ✅ registry, runs locally; not deployed yet.
 5. Quick wins: file info, html runner, code viewer, xlsx, gallery, figma, iconizer.
-6. Block editing / colour syntax.
-7. Comments, then tables.
+6. Images plugin: drag-to-resize embeds, auto WebP conversion.
+7. Block editing / colour syntax.
+8. Comments, then tables.

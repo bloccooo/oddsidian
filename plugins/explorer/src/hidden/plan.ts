@@ -8,10 +8,23 @@ export interface DiskEntry {
   size: number;
 }
 
-/** Never shown, whatever the settings: git internals and Obsidian's own config folder. */
-export const ALWAYS_HIDDEN = [".git"];
-
-export const DEFAULT_HIDDEN_PATTERNS = [".trash", ".DS_Store", "._*", ".Spotlight-V100", ".fseventsd", "node_modules"];
+/**
+ * Default "never show" list. `.git` and `.obsidian` themselves are shown, but not the
+ * parts that are huge (git's object database, LFS files) or rewritten every few seconds
+ * (the window layout), which would only add noise and slow Obsidian down.
+ */
+export const DEFAULT_HIDDEN_PATTERNS = [
+  ".git/objects",
+  ".git/lfs",
+  ".obsidian/workspace.json",
+  ".obsidian/workspace-mobile.json",
+  ".trash",
+  ".DS_Store",
+  "._*",
+  ".Spotlight-V100",
+  ".fseventsd",
+  "node_modules"
+];
 
 /** A path is hidden if it has a segment starting with "." (that's Obsidian's rule). */
 export function isDotPath(path: string): boolean {
@@ -32,10 +45,10 @@ function escapeRegex(s: string): string {
  * Builds the "never show" test. Patterns without "/" match any file or folder name
  * (`.DS_Store`, `*.tmp`); patterns with "/" match a vault path and everything under it.
  */
-export function excluder(patterns: string[], configDir: string): (path: string) => boolean {
+export function excluder(patterns: string[]): (path: string) => boolean {
   const names: ((seg: string) => boolean)[] = [];
-  const prefixes: string[] = [configDir];
-  for (const raw of [...ALWAYS_HIDDEN, ...patterns]) {
+  const prefixes: string[] = [];
+  for (const raw of patterns) {
     const p = raw.trim().replace(/^\/+|\/+$/g, "");
     if (!p) continue;
     if (p.includes("/")) prefixes.push(p);

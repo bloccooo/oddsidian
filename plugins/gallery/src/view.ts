@@ -13,6 +13,8 @@ interface GalleryState {
 /** All the images of one folder in a scrollable grid. */
 export class GalleryView extends ItemView {
   private state: GalleryState = { folder: "", recursive: false };
+  /** Behaves like a page: clicking a file in the list replaces it, back/forward work. */
+  override navigation = true;
 
   constructor(
     leaf: WorkspaceLeaf,

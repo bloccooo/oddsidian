@@ -19,6 +19,9 @@ changing any of your existing Obsidian settings.
 
 _Note: Oddsidian assumes you are syncing via git your obsidian vault with your team. Some obsidian settings are ignored and remain personal (hotkeys, appearance, themes, ...), while other are shared across the team (general app behavior, plugins, ...) to ensure a collective cohesive experience. The install script will offer you to override some of these shared settings with some default ones, mostly that is useful only when creating a new project._
 
+_The Odd plugins are tested and pinned to **Obsidian 1.15.1**: install that version and turn off
+automatic updates (Settings → General). Odd Manager's settings show whether you're on it._
+
 **2. In Obsidian:** open (or reload) the vault, then:
 
 - _Settings → Community plugins_ → turn off **Restricted mode**, check **Odd Manager** is on.
@@ -43,21 +46,24 @@ If the vault is shared with git, you can push the changes so teammates get this 
 
 ## The other team plugins
 
+Each has a short README in its folder (`plugins/<name>/README.md`).
+
 - **File views**: code and text files (`.ts`, `.py`, `.gd`, `.cs`, `.shader`, `.json`, `.gitignore`…)
-  open in an editor with colours, line numbers and several cursors (⌘/Ctrl-click, ⌘D). HTML
-  sketches open as a live page (the code button edits them). **New Figma link** (right-click a
-  folder) makes a `.figma` file that opens the design; add your Figma token in its settings to see
-  a preview picture.
-- **Spreadsheet preview**: `.xlsx`, `.xls`, `.ods` show as a read-only table you can select and copy.
-  The buttons at the top copy the whole sheet or open it in Excel.
-- **Gallery**: clicking a folder that's mostly images shows it as a gallery (or right-click →
-  _Open as gallery_). Click a picture to see it big; ← → to browse. Inside a note:
-  ` ```gallery ` then a folder path on the next line, then ` ``` `.
+  open in an editor with colours, line numbers and several cursors. HTML sketches open as a live
+  page. **New Figma link** (right-click a folder) makes a `.figma` file with Figma's live preview.
+- **Spreadsheet preview**: `.xlsx`, `.xls`, `.ods`, `.csv` show as a read-only table you can select
+  and copy.
+- **Gallery**: clicking a folder that's mostly images shows it as a gallery. Click a picture to see
+  it big; ← → to browse. In a note: a ` ```gallery ` block with a folder path inside.
 - **File info**: when you open a picture, video or other non-note file, the right sidebar shows its
   size, dates, resolution or length.
-- **Explorer extras**: the eye button at the top of the file list shows hidden dot-files
-  (`.gitignore`, `.comments`…). Copy files in Finder / Explorer, click a folder, press ⌘V / Ctrl+V
-  to paste them in. _Add icon_ above a page title picks an emoji, also shown in the file list.
+- **Comments**: select text → right-click → _Add comment_ (or right-click a file or a canvas card).
+  A 💬 mark shows where; the Comments panel (💬 in the left ribbon) has replies, _Resolve_ and a list
+  of every open comment. Resolved comments vanish after a month.
+- **Explorer extras**: single click opens files in Obsidian, **double-click** opens pictures,
+  videos, spreadsheets… in their own app. The eye button shows hidden files (`.git`, `.obsidian`,
+  `.gitignore`…). ⌘V / Ctrl+V on a folder pastes files copied in Finder / Explorer. _Add icon_
+  above a page title picks an emoji. Properties at the top of pages are kept quiet.
 
 ## What's in this repo
 
@@ -69,6 +75,7 @@ plugins/xlsx/       odd-xlsx: read-only spreadsheet preview (SheetJS)
 plugins/gallery/    odd-gallery: gallery view, lightbox, ```gallery code block
 plugins/file-info/  odd-file-info: File info sidebar tab
 plugins/explorer/   odd-explorer: show hidden dot-files, paste files from the OS, emoji page icons
+plugins/comments/   odd-comments: comment threads on text, files and canvas cards (.comments/)
 relay/              Node service (Hono): plugin registry now; share site + presence next
 shared/             TS types/helpers shared by plugins and relay (lock file, registry)
 vault-template/     .gitignore, .gitattributes (LFS), shared .obsidian settings for the vault

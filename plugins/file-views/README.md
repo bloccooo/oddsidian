@@ -1,0 +1,29 @@
+# Odd File Views (`odd-file-views`)
+
+Opens more kinds of files inside Obsidian instead of sending you to another app.
+
+## Code and text files
+
+`.ts`, `.js`, `.py`, `.gd`, `.cs`, `.shader`, `.json`, `.yaml`, `.xml`, `.css`, `.tscn`,
+`.gitignore`… open in a small code editor: colours, line numbers, search (⌘F / Ctrl+F),
+several cursors (⌘/Ctrl-click, ⌘D / Ctrl+D selects the next match, Alt-drag for a column).
+Changes save automatically, like notes. No formatting, linting or autocomplete on purpose.
+
+- The **wrap** button (top right) wraps long lines.
+- CSV files open as a table (Odd Spreadsheet Preview); its **Edit as text** button opens them
+  here, with one colour per column. **Show as table** goes back.
+- The list of file types is in _Settings → Odd File Views_ (shared with the team; restart
+  Obsidian after changing it).
+
+## HTML sketches
+
+`.html` files open as a live page. Saving the file reloads it. The **code** button switches to
+the editor, the **play** button back to the page. The page runs in a locked frame: it can't
+reach your files or the rest of Obsidian. Images next to the HTML file load normally.
+
+## Figma links
+
+Right-click a folder → **New Figma link**, paste the Figma URL. You get a `.figma` file in the
+file list that shows Figma's live preview, with **Open in Figma** and **Copy link** buttons.
+Private files: log in to Figma once inside the preview (or share the file with "anyone with the
+link"). The file is a tiny JSON `{ "name": …, "url": … }`, so it syncs fine with git.

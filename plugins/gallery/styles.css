@@ -146,3 +146,13 @@
 .odd-lightbox .is-hidden {
   display: none;
 }
+
+/* ---- Settings ---- */
+.odd-gallery-usage {
+  margin: var(--size-4-2) 0 0;
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  font-family: var(--font-monospace);
+  user-select: text;
+}

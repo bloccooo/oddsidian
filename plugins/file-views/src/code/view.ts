@@ -1,14 +1,6 @@
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import {
-  HighlightStyle,
-  bracketMatching,
-  foldGutter,
-  foldKeymap,
-  indentOnInput,
-  indentUnit,
-  syntaxHighlighting
-} from "@codemirror/language";
+import { bracketMatching, indentUnit } from "@codemirror/language";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
 import { Annotation, Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
@@ -23,37 +15,20 @@ import {
   lineNumbers,
   rectangularSelection
 } from "@codemirror/view";
-import { tags as t } from "@lezer/highlight";
 import { TextFileView, type TFile, type WorkspaceLeaf } from "obsidian";
-import { openWithDefaultApp } from "@oddsidian/shared/obsidian";
 import type FileViewsPlugin from "../main";
 import { HTML_VIEW_TYPE } from "../html/view";
+import { streamHighlighter } from "./highlighter";
 import { detectIndent } from "./indent";
-import { languageForExtension } from "./languages";
-import { streamLanguage } from "./modes";
+import { languageForFile } from "./languages";
+import { parserFor } from "./modes";
 
 export const CODE_VIEW_TYPE = "odd-code";
+/** odd-xlsx's table view (another plugin): used for CSV "Show as table" when it's installed. */
+const TABLE_VIEW_TYPE = "odd-xlsx";
 
 /** Marks changes we make ourselves (loading the file), so they don't trigger a save. */
 const fromDisk = Annotation.define<boolean>();
-
-// Colours come from Obsidian's own code-block variables, so every theme just works.
-const obsidianHighlight = HighlightStyle.define([
-  { tag: [t.keyword, t.modifier, t.controlKeyword, t.operatorKeyword], color: "var(--code-keyword)" },
-  { tag: [t.string, t.special(t.string), t.regexp], color: "var(--code-string)" },
-  { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], color: "var(--code-comment)", fontStyle: "italic" },
-  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "var(--code-function)" },
-  { tag: [t.number, t.bool, t.null, t.atom, t.literal], color: "var(--code-value)" },
-  { tag: [t.propertyName, t.attributeName], color: "var(--code-property)" },
-  { tag: [t.tagName, t.typeName, t.className, t.namespace], color: "var(--code-tag)" },
-  { tag: [t.operator, t.derefOperator], color: "var(--code-operator)" },
-  { tag: [t.punctuation, t.bracket, t.separator], color: "var(--code-punctuation)" },
-  { tag: [t.heading, t.strong], fontWeight: "bold", color: "var(--code-important)" },
-  { tag: [t.meta, t.processingInstruction, t.annotation], color: "var(--code-important)" },
-  { tag: t.inserted, color: "var(--color-green)" },
-  { tag: t.deleted, color: "var(--color-red)" },
-  { tag: t.invalid, color: "var(--text-error)" }
-]);
 
 const theme = EditorView.theme({
   "&": { height: "100%", fontSize: "var(--code-size, var(--font-text-size))" },
@@ -70,11 +45,12 @@ const theme = EditorView.theme({
   ".cm-selectionMatch": { backgroundColor: "var(--text-highlight-bg)" }
 });
 
-/** Read/write view for code and text files: highlighting, line numbers, multi-cursor. */
+/** Read/write view for code and text files: colours, line numbers, multi-cursor. */
 export class CodeView extends TextFileView {
   private editor: EditorView | null = null;
   private readonly language = new Compartment();
   private readonly wrapping = new Compartment();
+  private fileActions: HTMLElement[] = [];
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -102,9 +78,6 @@ export class CodeView extends TextFileView {
       void this.plugin.persistSettings();
       this.plugin.refreshCodeViews();
     });
-    this.addAction("external-link", "Open in default app", () => {
-      if (this.file) openWithDefaultApp(this.app, this.file.path);
-    });
     this.editor = new EditorView({ parent: this.contentEl, state: this.makeState("") });
   }
 
@@ -114,24 +87,26 @@ export class CodeView extends TextFileView {
   }
 
   override async onLoadFile(file: TFile) {
-    if (["html", "htm"].includes(file.extension)) {
-      this.addPreviewAction();
+    const ext = file.extension.toLowerCase();
+    if (ext === "html" || ext === "htm") this.addSwitch("play", "Show the page", HTML_VIEW_TYPE);
+    if ((ext === "csv" || ext === "tsv") && this.plugin.hasViewType(TABLE_VIEW_TYPE)) {
+      this.addSwitch("table", "Show as table", TABLE_VIEW_TYPE);
     }
     await super.onLoadFile(file);
   }
 
   override async onUnloadFile(file: TFile) {
-    this.previewAction?.remove();
-    this.previewAction = null;
+    for (const el of this.fileActions) el.remove();
+    this.fileActions = [];
     await super.onUnloadFile(file);
   }
 
-  private previewAction: HTMLElement | null = null;
-  private addPreviewAction() {
-    if (this.previewAction) return;
-    this.previewAction = this.addAction("play", "Show the page", () => {
-      if (this.file) void this.leaf.setViewState({ type: HTML_VIEW_TYPE, state: { file: this.file.path } });
-    });
+  private addSwitch(icon: string, title: string, type: string) {
+    this.fileActions.push(
+      this.addAction(icon, title, () => {
+        if (this.file) void this.leaf.setViewState({ type, state: { file: this.file.path } });
+      })
+    );
   }
 
   override getViewData(): string {
@@ -145,12 +120,18 @@ export class CodeView extends TextFileView {
       return;
     }
     const current = this.editor.state.doc.toString();
-    if (current === data) return;
+    // Whatever path Obsidian took to get here, make sure the colours match the file.
+    const effects = this.language.reconfigure(this.languageExtension());
+    if (current === data) {
+      this.editor.dispatch({ effects });
+      return;
+    }
     // The file changed on disk (e.g. after a sync): replace the text, keep the cursor if possible.
     const head = Math.min(this.editor.state.selection.main.head, data.length);
     this.editor.dispatch({
       changes: { from: 0, to: current.length, insert: data },
       selection: { anchor: head },
+      effects,
       annotations: fromDisk.of(true)
     });
   }
@@ -168,8 +149,12 @@ export class CodeView extends TextFileView {
     return this.plugin.settings.wrapLines ? EditorView.lineWrapping : [];
   }
 
+  private languageExtension(): Extension {
+    const lang = this.file ? languageForFile(this.file.name, this.file.extension) : null;
+    return lang ? streamHighlighter(parserFor(lang)) : [];
+  }
+
   private makeState(doc: string): EditorState {
-    const lang = this.file ? languageForExtension(this.file.extension) : null;
     return EditorState.create({
       doc,
       extensions: [
@@ -177,13 +162,10 @@ export class CodeView extends TextFileView {
         highlightActiveLineGutter(),
         highlightSpecialChars(),
         history(),
-        foldGutter(),
         drawSelection(),
         dropCursor(),
         EditorState.allowMultipleSelections.of(true),
-        indentOnInput(),
         indentUnit.of(detectIndent(doc)),
-        syntaxHighlighting(obsidianHighlight, { fallback: true }),
         bracketMatching(),
         closeBrackets(),
         autocompletion({ activateOnTyping: false }),
@@ -197,12 +179,12 @@ export class CodeView extends TextFileView {
           ...defaultKeymap,
           ...searchKeymap,
           ...historyKeymap,
-          ...foldKeymap,
           ...completionKeymap,
           indentWithTab
         ]),
         theme,
-        this.language.of(lang ? streamLanguage(lang) : []),
+        EditorView.contentAttributes.of({ class: "odd-code-content" }),
+        this.language.of(this.languageExtension()),
         this.wrapping.of(this.wrapExtension()),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;

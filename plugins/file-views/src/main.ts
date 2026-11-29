@@ -1,11 +1,10 @@
 import { Notice, Plugin, TFolder, normalizePath, type TAbstractFile } from "obsidian";
-import { loadLocal } from "@oddsidian/shared/obsidian";
 import { CODE_VIEW_TYPE, CodeView } from "./code/view";
 import { RESERVED_EXTENSIONS } from "./code/languages";
 import { nameFromFigmaUrl, safeFileName, serializeFigmaFile } from "./figma/file";
 import { FIGMA_VIEW_TYPE, FigmaLinkModal, FigmaView } from "./figma/view";
 import { HTML_VIEW_TYPE, HtmlView } from "./html/view";
-import { DEFAULT_SETTINGS, FIGMA_TOKEN_KEY, type FileViewsSettings, FileViewsSettingTab } from "./settings";
+import { DEFAULT_SETTINGS, type FileViewsSettings, FileViewsSettingTab } from "./settings";
 
 export default class FileViewsPlugin extends Plugin {
   override settings: FileViewsSettings = DEFAULT_SETTINGS;
@@ -16,7 +15,7 @@ export default class FileViewsPlugin extends Plugin {
 
     this.registerView(CODE_VIEW_TYPE, (leaf) => new CodeView(leaf, this));
     this.registerView(HTML_VIEW_TYPE, (leaf) => new HtmlView(leaf));
-    this.registerView(FIGMA_VIEW_TYPE, (leaf) => new FigmaView(leaf, this));
+    this.registerView(FIGMA_VIEW_TYPE, (leaf) => new FigmaView(leaf));
 
     this.claim(["html", "htm"], HTML_VIEW_TYPE);
     this.claim(["figma"], FIGMA_VIEW_TYPE);
@@ -59,8 +58,10 @@ export default class FileViewsPlugin extends Plugin {
     await this.saveData(this.settings);
   }
 
-  figmaToken(): string {
-    return loadLocal(this.app, FIGMA_TOKEN_KEY, "");
+  /** Is a view type registered (by us or another plugin)? Private registry, guarded. */
+  hasViewType(type: string): boolean {
+    const registry = (this.app as unknown as { viewRegistry?: { viewByType?: Record<string, unknown> } }).viewRegistry;
+    return !!registry?.viewByType?.[type];
   }
 
   refreshCodeViews() {

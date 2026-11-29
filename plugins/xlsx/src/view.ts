@@ -1,10 +1,12 @@
-import { FileView, Notice, type TFile, type WorkspaceLeaf, debounce } from "obsidian";
-import { type WorkBook, read } from "xlsx";
-import { openWithDefaultApp } from "@oddsidian/shared/obsidian";
+import { type App, FileView, Notice, type TFile, type WorkspaceLeaf, debounce } from "obsidian";
+import type { WorkBook } from "xlsx";
 import { type Grid, MAX_ROWS, columnName, gridToTsv, sheetToGrid } from "./grid";
+import { BINARY_EXTENSIONS, TEXT_TABLE_EXTENSIONS, isTextTable, readBinaryTable, readTextTable } from "./read";
 
 export const XLSX_VIEW_TYPE = "odd-xlsx";
-export const XLSX_EXTENSIONS = ["xlsx", "xlsm", "xls", "ods"];
+export const XLSX_EXTENSIONS = [...BINARY_EXTENSIONS, ...TEXT_TABLE_EXTENSIONS];
+/** odd-file-views' code view (another plugin), for "Edit as text" on CSV files. */
+const CODE_VIEW_TYPE = "odd-code";
 
 /** Read-only spreadsheet preview: sheet tabs, Excel-like grid, selectable text. */
 export class XlsxView extends FileView {
@@ -34,9 +36,6 @@ export class XlsxView extends FileView {
 
   override async onOpen() {
     this.contentEl.addClass("odd-xlsx-view");
-    this.addAction("external-link", "Open in default app (to edit)", () => {
-      if (this.file) openWithDefaultApp(this.app, this.file.path);
-    });
     this.addAction("copy", "Copy this sheet (paste into a note or spreadsheet)", () => void this.copySheet());
     const reload = debounce(() => void this.loadBook(), 500, true);
     this.registerEvent(
@@ -46,7 +45,14 @@ export class XlsxView extends FileView {
     );
   }
 
+  private textAction: HTMLElement | null = null;
+
   override async onLoadFile(file: TFile) {
+    if (isTextTable(file.extension) && hasViewType(this.app, CODE_VIEW_TYPE) && !this.textAction) {
+      this.textAction = this.addAction("file-code", "Edit as text", () => {
+        if (this.file) void this.leaf.setViewState({ type: CODE_VIEW_TYPE, state: { file: this.file.path } });
+      });
+    }
     await super.onLoadFile(file);
     this.sheet = "";
     await this.loadBook();
@@ -55,6 +61,8 @@ export class XlsxView extends FileView {
   override async onUnloadFile(file: TFile) {
     this.book = null;
     this.grid = null;
+    this.textAction?.remove();
+    this.textAction = null;
     this.contentEl.empty();
     await super.onUnloadFile(file);
   }
@@ -63,8 +71,9 @@ export class XlsxView extends FileView {
     const file = this.file;
     if (!file) return;
     try {
-      const data = await this.app.vault.readBinary(file);
-      this.book = read(data, { type: "array", dense: true, cellDates: true });
+      this.book = isTextTable(file.extension)
+        ? readTextTable(await this.app.vault.read(file), file.extension)
+        : readBinaryTable(await this.app.vault.readBinary(file));
     } catch (e) {
       this.book = null;
       this.contentEl.empty();
@@ -121,6 +130,12 @@ export class XlsxView extends FileView {
     await navigator.clipboard.writeText(gridToTsv(this.grid));
     new Notice(`Copied “${this.sheet}”.`);
   }
+}
+
+/** Is a view type registered (by us or another plugin)? Private registry, guarded. */
+function hasViewType(app: App, type: string): boolean {
+  const registry = (app as unknown as { viewRegistry?: { viewByType?: Record<string, unknown> } }).viewRegistry;
+  return !!registry?.viewByType?.[type];
 }
 
 function renderGrid(parent: HTMLElement, grid: Grid) {

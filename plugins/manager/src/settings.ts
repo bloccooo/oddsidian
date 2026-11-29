@@ -1,5 +1,5 @@
-import { MANAGER_PLUGIN_ID, compareVersions } from "@oddsidian/shared";
-import { type App, Notice, PluginSettingTab, Setting } from "obsidian";
+import { MANAGER_PLUGIN_ID, TESTED_OBSIDIAN_VERSION, compareVersions } from "@oddsidian/shared";
+import { type App, Notice, PluginSettingTab, Setting, apiVersion } from "obsidian";
 import type ManagerPlugin from "./main";
 
 /** Saved in data.json, which is committed: shared by the whole team. No secrets here. */
@@ -22,6 +22,16 @@ export class ManagerSettingTab extends PluginSettingTab {
   override display(): void {
     const { containerEl } = this;
     containerEl.empty();
+
+    const same = compareVersions(apiVersion, TESTED_OBSIDIAN_VERSION) === 0;
+    const version = new Setting(containerEl)
+      .setName(`Tested with Obsidian ${TESTED_OBSIDIAN_VERSION}`)
+      .setDesc(
+        `The Odd plugins are tested and pinned to Obsidian ${TESTED_OBSIDIAN_VERSION}. Keep that version and ` +
+          `turn off automatic updates (Settings → General) so everything keeps working. ` +
+          (same ? "You're on it. ✓" : `You have ${apiVersion}: some things may not work as expected.`)
+      );
+    if (!same) version.descEl.addClass("mod-warning");
 
     new Setting(containerEl)
       .setName("Relay URL")
@@ -74,7 +84,7 @@ export class ManagerSettingTab extends PluginSettingTab {
 
   private async loadTable(el: HTMLElement) {
     el.empty();
-    el.createDiv({ text: "Loading…", cls: "setting-item-description" });
+    new Setting(el).setName("Team plugins").setDesc("Loading…");
     let registryError = "";
     try {
       await this.plugin.fetchRegistry();
@@ -83,7 +93,10 @@ export class ManagerSettingTab extends PluginSettingTab {
     }
     const rows = await this.plugin.status();
     el.empty();
-    if (registryError) el.createDiv({ text: `Couldn't reach the relay: ${registryError}`, cls: "mod-warning" });
+    if (registryError) {
+      const row = new Setting(el).setName("Couldn't reach the relay").setDesc(registryError);
+      row.descEl.addClass("mod-warning");
+    }
 
     const self = this.plugin.registry?.plugins[MANAGER_PLUGIN_ID]?.latest;
     if (self && compareVersions(self, this.plugin.manifest.version) > 0) {
@@ -117,6 +130,6 @@ export class ManagerSettingTab extends PluginSettingTab {
         await this.loadTable(el);
       };
     }
-    if (rows.length === 0) el.createDiv({ text: "No team plugins published yet.", cls: "setting-item-description" });
+    if (rows.length === 0) new Setting(el).setName("Team plugins").setDesc("No team plugins published yet.");
   }
 }
