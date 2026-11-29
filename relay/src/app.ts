@@ -1,9 +1,11 @@
 import { isPluginFile } from "@oddsidian/shared";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
 import { HTTPException } from "hono/http-exception";
 import { logger } from "hono/logger";
+import { tokenMatches, webhookSignatureOk } from "./auth";
 import type { PluginRegistry } from "./registry";
+import type { VaultMirror } from "./vault-mirror";
 
 const CONTENT_TYPES: Record<string, string> = {
   "manifest.json": "application/json; charset=utf-8",
@@ -11,13 +13,25 @@ const CONTENT_TYPES: Record<string, string> = {
   "styles.css": "text/css; charset=utf-8"
 };
 
-export function createApp(opts: { registry: PluginRegistry; teamTokens: string[]; log?: boolean }) {
+export function createApp(opts: {
+  registry: PluginRegistry;
+  /** Global tokens (registry only). */
+  teamTokens: string[];
+  vaults?: VaultMirror[];
+  log?: boolean;
+}) {
   const app = new Hono();
   if (opts.log !== false) app.use(logger());
+  const vaults = new Map((opts.vaults ?? []).map((v) => [v.config.name, v]));
+  // The registry is shared by every vault: any vault's token opens it.
+  const registryTokens = [...opts.teamTokens, ...[...vaults.values()].flatMap((v) => v.config.tokens)];
 
   app.get("/health", (c) => c.json({ ok: true }));
 
-  app.use("/api/*", bearerAuth({ token: opts.teamTokens }));
+  // ---- Plugin registry ----
+  const registryAuth = bearerAuth({ verifyToken: (token) => tokenMatches(token, registryTokens) });
+  app.use("/api/registry", registryAuth);
+  app.use("/api/plugins/*", registryAuth);
 
   app.get("/api/registry", async (c) => {
     c.header("Cache-Control", "no-store");
@@ -34,6 +48,47 @@ export function createApp(opts: { registry: PluginRegistry; teamTokens: string[]
       // Versions are immutable.
       "Cache-Control": "private, max-age=31536000, immutable"
     });
+  });
+
+  // ---- Vaults ----
+  // Unknown vault and wrong token look the same (401), so vault names can't be probed.
+  const vaultAuth = bearerAuth({
+    verifyToken: (token, c) => {
+      const vault = vaults.get(c.req.param("vault") ?? "");
+      return !!vault && tokenMatches(token, vault.config.tokens);
+    }
+  });
+  /** The route's vault; only call after vaultAuth, which rejects unknown names. */
+  const vaultOf = (c: Context) => vaults.get(c.req.param("vault") ?? "")!;
+  const noStore = { "Cache-Control": "no-store" };
+
+  app.get("/api/vaults/:vault", vaultAuth, (c) => c.json(vaultOf(c).status(), 200, noStore));
+
+  // "Publish now": pull and answer once the relay serves the latest commit.
+  app.post("/api/vaults/:vault/sync", vaultAuth, async (c) => {
+    const vault = vaultOf(c);
+    await vault.sync();
+    const status = vault.status();
+    return c.json(status, status.error ? 502 : 200, noStore);
+  });
+
+  // Gitea push webhook (Settings → Webhooks → Gitea, content type JSON, same secret).
+  app.post("/api/vaults/:vault/webhook", async (c) => {
+    const vault = vaults.get(c.req.param("vault"));
+    const body = await c.req.text();
+    const signature = c.req.header("X-Gitea-Signature") ?? c.req.header("X-Hub-Signature-256");
+    if (!vault || !webhookSignatureOk(vault.config.webhookSecret, body, signature)) {
+      return c.json({ error: "unauthorized" }, 401);
+    }
+    let ref: unknown;
+    try {
+      ref = (JSON.parse(body) as { ref?: unknown }).ref;
+    } catch {
+      return c.json({ error: "invalid JSON" }, 400);
+    }
+    if (ref !== `refs/heads/${vault.config.branch}`) return c.json({ ignored: true });
+    void vault.sync();
+    return c.json({ accepted: true }, 202);
   });
 
   app.onError((err, c) => {

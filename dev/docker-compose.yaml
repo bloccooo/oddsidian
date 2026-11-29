@@ -30,9 +30,14 @@ services:
       GITHUB_REPO: bloccooo/oddsidian
       GITHUB_TOKEN: "${GITHUB_TOKEN}"
       TEAM_TOKEN: "${TEAM_TOKEN}"
+      VAULTS_FILE: /project/dev/vaults.json
+      # Same token as TEAM_TOKEN locally, so Odd Manager keeps working unchanged.
+      VAULT_CEMBRO_TOKEN: "${TEAM_TOKEN}"
+      VAULT_CEMBRO_GIT_TOKEN: "${CEMBRO_GIT_TOKEN:-}"
+      VAULT_CEMBRO_WEBHOOK_SECRET: "${CEMBRO_WEBHOOK_SECRET:-}"
     ports:
       - "8787:8787"
-    command: sh -c "corepack enable && corepack prepare pnpm@10.14.0 --activate && cd project && pnpm --filter relay dev"
+    command: sh -c "apk add --no-cache git git-lfs >/dev/null && corepack enable && corepack prepare pnpm@10.14.0 --activate && cd project && pnpm --filter relay dev"
 
 volumes:
   oddsidian-project-node-modules:

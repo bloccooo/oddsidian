@@ -193,25 +193,34 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
   releases and keep the relay for share site + presence (where auth matters).
 
 ### Not done / next
-1. **Deploy the relay** — manifests written in blocco-infra but **uncommitted**:
-   `oddsidian-application.yaml`, `kubernetes/oddsidian/` (namespace, 5Gi PVC, deployment
-   + service with pinned clusterIP `10.43.0.60`), ingress entry + TLS host in
-   `kubernetes/ingress.yaml`, `examples/oddsidian/` secrets. To do: create
-   `oddsidian-secret` + `github-registry` in the cluster, set the image `sha-*` tag
-   (currently `:latest`), commit + push blocco-infra.
-2. **git-sync conflict resolution UI** (§3): md line merge (`@codemirror/merge`),
+0. **Next for Claude: presence**, the user's pick (2026-11-29). Plan, protocol, roadmap
+   (P0–P4) and **open questions to ask first** in [PRESENCE.md](PRESENCE.md). Starts with P0
+   (vault name + relay connection shared through Odd Manager), which Odd Share also needs.
+   First, have the user try **odd-identity 0.1.0** (+ comments 0.1.5, git-sync 0.2.6) in cembro:
+   presence shows people through those profiles.
+1. **Deploy the relay**: steps in [todo.md](todo.md) ("Deploy"). blocco-infra manifests are
+   written but **uncommitted** (relay, ingress, vaults ConfigMap, per-vault secrets, PVC).
+   Presence and the share site are only useful to teammates once this is done.
+2. **Share site**: [SHARE-SITE.md](SHARE-SITE.md); phases 1–2 coded (multi-vault relay, vault
+   pull pipeline), to try locally per todo.md; phase 3 (Odd Share) after presence unless the
+   user says otherwise.
+3. **git-sync conflict resolution UI** (§3): md line merge (`@codemirror/merge`),
    canvas semantic merge by node/edge id, per-file current/incoming for others.
-3. Manager: third-party plugins in the lock file (see "No plugin drift").
-4. Relay: Gitea webhook → pull vault → share site; presence WebSocket (next, on top of odd-identity);
-   per-user auth.
-5. **Release odd-comments 0.1.2** if not done (header button, click-to-jump cards, unified
-   "All open" list) and have the user try it, canvas parts especially.
-6. **odd-images**: built and confirmed working. Release 0.1.0 + odd-explorer 0.3.1 and
-   pin odd-images in cembro. Later maybe: WASM encoder for animated GIFs.
-7. **odd-table**: built (tables done before block editing, user's choice). Try it in Obsidian, fix
-   feedback, release 0.1.0 and pin in cembro. Later: `![[x.table]]` embeds, share-site rendering.
-8. **odd-edits**: built (block editing / colour syntax, §5). Try it in Obsidian together with
-   odd-file-views 0.2.3 (Figma previews in notes), fix feedback, release and pin in cembro.
+4. Manager: third-party plugins in the lock file (see "No plugin drift").
+5. **Released / tried** (user, 2026-11-29): odd-images, odd-explorer, odd-comments released;
+   odd-edits and odd-table tried. Check they're pinned in cembro. Later: odd-table
+   `![[x.table]]` embeds; odd-images WASM encoder for animated GIFs.
+6. **Odd Explorer: hide more ribbon icons** (user, 2026-11-29). Like the Canvas "Create new
+   canvas" icon (hidden via the shared `hideCanvasRibbon` setting, `plugins/explorer/src/tidy/controller.ts`,
+   private `workspace.leftRibbon.items`, ids like `canvas:…`), add options to hide the
+   **Command palette** and **Quick switcher** icons of the left ribbon. Check their item ids in
+   the running Obsidian (probably `command-palette:…` / `switcher:…`); add a settings row each.
+7. **New backlog picked by the user (2026-11-29)**, designs in §5: soft lock (part of presence,
+   see PRESENCE.md), **odd-doctor** (checks + broken links, all in its settings tab), git-sync
+   **big file warning**, **odd-activity** (recap of what happened), **mentions** in comments
+   (ribbon icon while you have unchecked mentions). Other brainstormed ideas (page
+   history/restore, tasks, board view, templates, chat notifications, 3D/audio viewers…) were
+   **not** picked for now.
 
 ---
 
@@ -355,19 +364,10 @@ They can be shared **per file, not per individual setting**.
 
 ## 4. Share site (in the relay)
 
-- Mark **pages or folders** as shared: a frontmatter flag `share: ...` and/or a
-  `.share.json` listing folders.
-- The share site exposes them as **downloadable / previewable items**, with smart web
-  rendering of `.md` (and canvases if possible).
-- Flow: GitHub Action/webhook notifies the relay → relay pulls the changes into its static
-  folder (or syncs to S3) → serves on the fly.
-- Access: public links and/or sections protected by **email + password** (per section).
-- md rendering: markdown-it plus plugins for wikilinks, callouts and embeds. **Must also
-  support our custom syntaxes** (text colour, comment markers → hide them, gallery code
-  block, `.table` files).
-- Canvas: render from JSON Canvas (medium effort).
-- Look at **Quartz** (open-source static site generator for Obsidian vaults) for
-  rendering ideas or reuse.
+**Superseded by [SHARE-SITE.md](SHARE-SITE.md)** (agreed design + phased roadmap, 2026-11-29):
+one relay for several vaults (`/<vault>/s/<slug>-<token>/`), `.shares/<slug>.json` bundles
+managed by a new `odd-share` plugin, render on request from a full clone pulled on Gitea
+webhook / Publish now, email magic-link access in a later phase.
 
 ---
 
@@ -508,6 +508,54 @@ image resolution, video duration, and so on.
 which pages are open, whether the user is **active (interacted in the last 2 minutes)**,
 and dirty/unsaved edits. Other clients show a **coloured icon + letter** next to files in
 the explorer. Explorer decoration uses private DOM, so it's fragile across updates.
+Uses Odd Identity profiles (colour + initial). **Full plan: [PRESENCE.md](PRESENCE.md).**
+- **Soft lock** (picked 2026-11-29): git can't merge two people typing in the same note, so
+  prevent it instead. When you open a page that a teammate has open **with unsaved/unsynced
+  edits** (or is actively typing in), show a banner "Ada is editing this page" before you
+  type. A warning, not a real lock: you can still edit. To decide: also warn on first
+  keystroke, and whether "has unsynced changes to this file" (from their git status) counts
+  even after they closed it.
+
+**Odd Doctor `odd-doctor`** (easy/medium; picked 2026-11-29). A health check for the vault and
+this computer. **Everything lives in its settings tab** (no ribbon button, no side panel: don't
+clutter the main UI); the only main-UI trace is a notice on startup when something important
+is wrong, pointing to the settings tab. Each check = one `Setting` row: ✓ / ⚠ / ✗, a
+plain-language explanation and a **Fix** button when it can fix it.
+- Checks: git and git-lfs installed; vault = repo root, on `main`, no half-finished rebase;
+  Restricted mode off; Obsidian version = `TESTED_OBSIDIAN_VERSION`; Odd Identity profile set;
+  relay URL reachable + team token valid; Odd plugins match the lock file; required `app.json`
+  settings on (link updating, all extensions).
+- **Broken links**: scan notes, canvases, `.table` files and comment threads for links to files
+  that don't exist; list them (file → missing target, click opens the spot). Maybe later:
+  orphan files, unused images.
+- "Run checks" button at the top; checks that call git or the network run only then (and once
+  on startup, quietly).
+
+**Big file warning in git-sync** (easy; picked 2026-11-29). Before committing, look at the size
+of new/changed files. Above a threshold (shared setting, e.g. 100 MB) ask: "Big file: X is
+350 MB. Everyone will have to download it. Push anyway / Leave it out (keep it unsynced)".
+Optionally a hard cap. Keeps LFS storage and clone times under control.
+
+**Odd Activity `odd-activity`** (medium; picked 2026-11-29). A recap of what happened in the
+vault, newest first, grouped by day and person ("Ada · today: edited Combat.md, added 12
+pictures in Art/Concepts, commented on Level 2"). Event types: edits / new / deleted / renamed
+files (from git history pulled by git-sync), comments (new threads, replies, resolved),
+publishing (share created/changed, from `.shares/` + relay status), settings changes
+(`.obsidian/` files, team-plugins lock bumps = "plugins updated"), team profile changes.
+- Mostly built from `git log --name-status` (no relay needed), authors mapped to Odd Identity
+  profiles; comments read from `.comments/` for richer text.
+- "Since you last looked" marker (last seen commit per device, localStorage) and maybe a
+  badge. Click an item → open the file (later: its diff).
+- To decide: side panel vs. a full tab, how far back, collapsing many small commits.
+
+**Mentions in comments** (medium; picked 2026-11-29, part of odd-comments). `@` in a comment
+reply picks a teammate (Odd Identity); stored as the person's id in the message
+(`mentions: [id]`), shown as a coloured name pill.
+- A mention is **open for you** until you **reply in that thread** or **check it** (a ✓ on the
+  mention). Checking can be undone (uncheck). Stored in the thread JSON (`checkedBy: [id]` per
+  message), so it syncs to your other computers. Resolving the thread clears its mentions.
+- **Left ribbon icon "@" with a count, shown only while you have open mentions** (in unresolved
+  threads). Click → comments panel filtered to "For you".
 
 **Video**: already native (mp4, webm, mov H.264…; the "missing" case was just a hidden
 file). Unsupported codecs (ProRes, some HEVC) fall back to the OS default app. No work.

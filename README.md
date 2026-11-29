@@ -113,10 +113,12 @@ pnpm install
 
 Secrets come from `envi` (tag `oddsidian`, vault "Blocco Vault"):
 
-| Key            | Used by        | What                                                            |
-| -------------- | -------------- | --------------------------------------------------------------- |
-| `GITHUB_TOKEN` | relay          | Fine-grained PAT, read-only Contents on `bloccooo/oddsidian`    |
-| `TEAM_TOKEN`   | relay, plugins | Shared bearer token (≥ 24 chars) teammates paste in odd-manager |
+| Key                     | Used by        | What                                                            |
+| ----------------------- | -------------- | --------------------------------------------------------------- |
+| `GITHUB_TOKEN`          | relay          | Fine-grained PAT, read-only Contents on `bloccooo/oddsidian`    |
+| `TEAM_TOKEN`            | relay, plugins | Shared bearer token (≥ 24 chars) teammates paste in odd-manager |
+| `CEMBRO_GIT_TOKEN`      | relay (dev)    | Gitea token, read-only on the cembro repo (the relay's clone)   |
+| `CEMBRO_WEBHOOK_SECRET` | relay (dev)    | Optional: secret of a Gitea webhook pointed at the local relay  |
 
 ## Plugin development
 
@@ -164,11 +166,21 @@ pnpm dev-relay            # docker compose, http://localhost:8787
 pnpm build-relay-image    # same image CI builds
 ```
 
-| Route                                 | Auth   |                                       |
-| ------------------------------------- | ------ | ------------------------------------- |
-| `GET /health`                         | –      | liveness                              |
-| `GET /api/registry`                   | bearer | `{plugins: {id: {versions, latest}}}` |
-| `GET /api/plugins/:id/:version/:file` | bearer | release file, cached on disk          |
+| Route                                 | Auth         |                                               |
+| ------------------------------------- | ------------ | --------------------------------------------- |
+| `GET /health`                         | –            | liveness                                      |
+| `GET /api/registry`                   | bearer       | `{plugins: {id: {versions, latest}}}`         |
+| `GET /api/plugins/:id/:version/:file` | bearer       | release file, cached on disk                  |
+| `GET /api/vaults/:vault`              | vault bearer | vault status: served commit, last pull, error |
+| `POST /api/vaults/:vault/sync`        | vault bearer | "Publish now": pull, then status              |
+| `POST /api/vaults/:vault/webhook`     | Gitea HMAC   | push to the branch → pull in background       |
+
+**Vaults.** One relay serves several vaults (design + roadmap: [SHARE-SITE.md](SHARE-SITE.md)).
+`VAULTS_FILE` points at `{"vaults": [{"name", "repo", "branch"?}]}` (dev: `dev/vaults.json`);
+each vault's secrets come from env: `VAULT_<NAME>_TOKEN` (team token for that vault, also
+opens the registry), `VAULT_<NAME>_GIT_TOKEN` (read-only git token), and
+`VAULT_<NAME>_WEBHOOK_SECRET`. The relay keeps its own clone in `$DATA_DIR/vaults/<name>`.
+`TEAM_TOKEN` (global, registry only) becomes optional once vaults are configured.
 
 To test the manager against it: in the vault, Settings → Odd Manager → relay URL
 `http://localhost:8787` + team token. **Set it back to `https://oddsidian.blocco.studio`
