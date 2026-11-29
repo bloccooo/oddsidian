@@ -2,17 +2,23 @@ import { type FileManager, TFile, TFolder } from "obsidian";
 import type ExplorerPlugin from "../main";
 
 type GetNewFileParent = FileManager["getNewFileParent"];
+type ExecuteCommand = (command: { id?: string }, ...rest: unknown[]) => unknown;
+
+/** Obsidian's own New note / New folder commands (⌘N…): placed like the buttons. */
+const CORE_NEW_COMMANDS = new Set(["file-explorer:new-file", "file-explorer:new-folder"]);
 
 /**
  * Where new files go: next to what you last clicked in the file list or last opened (a folder
  * → inside it; a file → in its folder). Used by the New… menu, and by Obsidian's own New note /
- * New folder buttons: for that one click, Obsidian's "where do new files go" answer is swapped
- * for ours (private DOM + a short-lived patch; if Obsidian changes, its own setting applies).
+ * New folder buttons and commands (⌘N, palette): for that one click or command, Obsidian's
+ * "where do new files go" answer is swapped for ours (private DOM + short-lived patches; if
+ * Obsidian changes, its own setting applies).
  */
 export class CurrentPlace {
   private lastPath: string | null = null;
   private forButton = false;
   private original: GetNewFileParent | null = null;
+  private originalExecute: ExecuteCommand | null = null;
 
   constructor(private readonly plugin: ExplorerPlugin) {}
 
@@ -29,7 +35,7 @@ export class CurrentPlace {
         const item = target.closest(".nav-file-title, .nav-folder-title");
         const path = item?.getAttribute("data-path");
         if (path) this.lastPath = path;
-        else if (isNewNoteOrFolderButton(target)) this.armForButton();
+        else if (isNewNoteOrFolderButton(target)) this.arm();
       },
       true
     );
@@ -39,6 +45,9 @@ export class CurrentPlace {
   unload() {
     if (this.original) this.plugin.app.fileManager.getNewFileParent = this.original;
     this.original = null;
+    const commands = this.commands();
+    if (commands && this.originalExecute) commands.executeCommand = this.originalExecute;
+    this.originalExecute = null;
   }
 
   folder(): TFolder {
@@ -48,12 +57,29 @@ export class CurrentPlace {
     return toFolder(last) ?? toFolder(app.workspace.getActiveFile()) ?? app.vault.getRoot();
   }
 
-  private armForButton() {
+  private arm() {
     this.forButton = true;
     window.setTimeout(() => (this.forButton = false), 1500);
   }
 
+  /** Obsidian's private command registry (hotkeys and the palette both go through it). */
+  private commands(): { executeCommand?: ExecuteCommand } | null {
+    return (this.plugin.app as unknown as { commands?: { executeCommand?: ExecuteCommand } }).commands ?? null;
+  }
+
+  private patchCommands() {
+    const commands = this.commands();
+    const original = commands?.executeCommand;
+    if (!commands || typeof original !== "function") return;
+    this.originalExecute = original;
+    commands.executeCommand = (command, ...rest) => {
+      if (command?.id && CORE_NEW_COMMANDS.has(command.id)) this.arm();
+      return original.call(commands, command, ...rest);
+    };
+  }
+
   private patch() {
+    this.patchCommands();
     const fm = this.plugin.app.fileManager;
     if (typeof fm.getNewFileParent !== "function") return;
     const original = fm.getNewFileParent;
