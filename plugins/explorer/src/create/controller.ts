@@ -3,6 +3,7 @@ import { type NewFileKind, newFileKindsFromPlugins } from "@oddsidian/shared/obs
 import type ExplorerPlugin from "../main";
 import { viewTypeForExtension } from "../open/registry";
 import { TextFileModal } from "./modal";
+import { CurrentPlace } from "./place";
 import { uniqueFilePath } from "./names";
 
 /**
@@ -11,16 +12,21 @@ import { uniqueFilePath } from "./names";
  */
 export class NewFileMenu {
   private buttons = new Set<HTMLElement>();
+  private readonly place: CurrentPlace;
 
-  constructor(private readonly plugin: ExplorerPlugin) {}
+  constructor(private readonly plugin: ExplorerPlugin) {
+    this.place = new CurrentPlace(plugin);
+  }
 
   load() {
     const { app } = this.plugin;
+    this.place.load();
     this.plugin.registerEvent(app.workspace.on("layout-change", () => this.addButtons()));
     app.workspace.onLayoutReady(() => this.addButtons());
   }
 
   unload() {
+    this.place.unload();
     for (const b of this.buttons) b.remove();
     this.buttons.clear();
   }
@@ -73,10 +79,9 @@ export class NewFileMenu {
     return [...out, ...newFileKindsFromPlugins(this.plugin.app)];
   }
 
-  /** Same place as Obsidian's New note: next to the open file, or the "new notes" folder setting. */
+  /** Next to what you last clicked in the file list or last opened. */
   private targetFolder(): TFolder {
-    const { app } = this.plugin;
-    return app.fileManager.getNewFileParent(app.workspace.getActiveFile()?.path ?? "");
+    return this.place.folder();
   }
 
   /** The Canvas core plugin is on? (Private registry; unknown → assume yes.) */

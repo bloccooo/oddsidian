@@ -16,7 +16,12 @@ _Settings → Odd Explorer_ (shared with the team).
 
 The **page-with-a-plus** button at the top of the file list (after New note and New folder)
 opens a menu: **Canvas**, **Figma link** (from Odd File Views) and **Text or code file…**, which
-asks for a name and an extension (`py`, `json`, `gd`…). Files go where New note would put them.
+asks for a name and an extension (`py`, `json`, `gd`…).
+
+New files (from this menu, and from Obsidian's own **New note** / **New folder** buttons) go
+next to what you last clicked in the file list or last opened: inside a selected folder, or in
+the same folder as a selected file. (⌘N / Ctrl+N still follows Obsidian's _Default location for
+new notes_ setting.)
 
 Other plugins can add entries: a public `newFileKinds(): NewFileKind[]` method on the plugin
 (type in `@oddsidian/shared/obsidian`) is picked up each time the menu opens.
@@ -58,7 +63,8 @@ properties block at all: _Settings → Editor → Properties in document → Hid
 
 ## Fragile bits
 
-Showing hidden files uses a private Obsidian function (`vault.onChange`); hiding the canvas icon
-and the auto-reveal button reads Obsidian's left bar and file list internals; the click handling,
+Showing hidden files uses a private Obsidian function (`vault.onChange`); placing new files (a short-lived
+swap of `fileManager.getNewFileParent` on button clicks), hiding the canvas icon and the
+auto-reveal button reads Obsidian's left bar and file list internals; the click handling,
 icon placement and paste target read the file list's internal HTML. They're guarded and fail
 silently, but an Obsidian update can break them.

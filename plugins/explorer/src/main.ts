@@ -106,7 +106,8 @@ class ExplorerSettingTab extends PluginSettingTab {
       .setName("How it works")
       .setDesc(
         "The page-with-a-plus button at the top of the file list (next to New note and New folder) makes " +
-          "other kinds of files: a canvas, a Figma link, or a text or code file with the extension you choose."
+          "other kinds of files: a canvas, a Figma link, or a text or code file with the extension you choose. " +
+          "New files, and New note / New folder, go next to the file or folder you last clicked or opened."
       );
     new Setting(containerEl)
       .setName("Hide the canvas icon in the left bar")
