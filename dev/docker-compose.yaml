@@ -1,0 +1,41 @@
+# Local relay. Run with `pnpm dev-relay` (envi injects the secrets).
+services:
+  oddsidian-deps:
+    image: node:24.15-alpine
+    volumes:
+      - ..:/project
+      - oddsidian-project-node-modules:/project/node_modules
+      - oddsidian-relay-node-modules:/project/relay/node_modules
+      - oddsidian-shared-node-modules:/project/shared/node_modules
+      - oddsidian-pnpm-store:/project/.pnpm-store
+    command: sh -c "corepack enable && corepack prepare pnpm@10.14.0 --activate && cd project && pnpm i --frozen-lockfile --filter relay..."
+
+  oddsidian-relay:
+    depends_on:
+      oddsidian-deps:
+        condition: service_completed_successfully
+    image: node:24.15-alpine
+    volumes:
+      - ..:/project
+      - ./data:/data
+      - oddsidian-project-node-modules:/project/node_modules
+      - oddsidian-relay-node-modules:/project/relay/node_modules
+      - oddsidian-shared-node-modules:/project/shared/node_modules
+      - oddsidian-pnpm-store:/project/.pnpm-store
+    environment:
+      NODE_ENV: development
+      TZ: Europe/Zurich
+      PORT: "8787"
+      DATA_DIR: /data
+      GITHUB_REPO: bloccooo/oddsidian
+      GITHUB_TOKEN: "${GITHUB_TOKEN}"
+      TEAM_TOKEN: "${TEAM_TOKEN}"
+    ports:
+      - "8787:8787"
+    command: sh -c "corepack enable && corepack prepare pnpm@10.14.0 --activate && cd project && pnpm --filter relay dev"
+
+volumes:
+  oddsidian-project-node-modules:
+  oddsidian-relay-node-modules:
+  oddsidian-shared-node-modules:
+  oddsidian-pnpm-store:

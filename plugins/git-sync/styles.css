@@ -1,0 +1,93 @@
+.odd-git-sync-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+.odd-git-sync-actions {
+  display: flex;
+  gap: var(--size-4-2);
+}
+.odd-git-sync-actions button {
+  flex: 1;
+  display: flex;
+  gap: var(--size-4-1);
+  align-items: center;
+  justify-content: center;
+}
+.odd-git-sync-actions button .svg-icon {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+.odd-git-sync-status,
+.odd-git-sync-empty {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.odd-git-sync-error {
+  border: 1px solid var(--background-modifier-error);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-2);
+  font-size: var(--font-ui-small);
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+.odd-git-sync-error pre {
+  white-space: pre-wrap;
+  font-size: var(--font-ui-smaller);
+  max-height: 200px;
+  overflow: auto;
+}
+.odd-git-sync-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-2-1) var(--size-4-1);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  font-size: var(--font-ui-small);
+}
+.odd-git-sync-row:hover {
+  background: var(--background-modifier-hover);
+}
+.odd-git-sync-kind {
+  font-family: var(--font-monospace);
+  width: 1.2em;
+  text-align: center;
+  font-weight: 600;
+}
+.is-added .odd-git-sync-kind,
+.is-untracked .odd-git-sync-kind {
+  color: var(--color-green);
+}
+.is-modified .odd-git-sync-kind,
+.is-renamed .odd-git-sync-kind {
+  color: var(--color-yellow);
+}
+.is-deleted .odd-git-sync-kind,
+.is-conflicted .odd-git-sync-kind {
+  color: var(--color-red);
+}
+.odd-git-sync-path {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.odd-git-sync-row-push {
+  opacity: 0;
+}
+.odd-git-sync-row:hover .odd-git-sync-row-push {
+  opacity: 1;
+}
+.odd-git-sync-commit-input {
+  width: 100%;
+}
+.odd-git-sync-hint {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  margin-top: var(--size-4-1);
+}
+.odd-git-sync-statusbar.has-error {
+  color: var(--text-error);
+}

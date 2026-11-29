@@ -1,0 +1,14 @@
+.odd-manager-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-ui-small);
+}
+.odd-manager-table td,
+.odd-manager-table th {
+  padding: var(--size-2-2) var(--size-4-2);
+  text-align: left;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.odd-manager-outdated {
+  color: var(--text-accent);
+}

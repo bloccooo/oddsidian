@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { compareVersions, parseLockfile, parseReleaseTag, serializeLockfile } from "./index";
+
+describe("lockfile", () => {
+  it("parses and serialises stably", () => {
+    const lock = parseLockfile('{"tables":"0.9.2","git-sync":"1.4.0"}');
+    expect(serializeLockfile(lock)).toBe('{\n  "git-sync": "1.4.0",\n  "tables": "0.9.2"\n}\n');
+  });
+  it("rejects bad versions and ids", () => {
+    expect(() => parseLockfile('{"git-sync":"latest"}')).toThrow(/Invalid version/);
+    expect(() => parseLockfile('{"../evil":"1.0.0"}')).toThrow(/Invalid plugin id/);
+    expect(() => parseLockfile("[]")).toThrow();
+  });
+});
+
+describe("release tags", () => {
+  it("round-trips ids containing dashes", () => {
+    expect(parseReleaseTag("git-sync-1.2.3")).toEqual({ id: "git-sync", version: "1.2.3" });
+    expect(parseReleaseTag("git-sync-v1")).toBeNull();
+  });
+});
+
+describe("compareVersions", () => {
+  it("compares numerically", () => {
+    expect(compareVersions("1.10.0", "1.9.9")).toBeGreaterThan(0);
+    expect(compareVersions("1.0.0", "1.0.0")).toBe(0);
+    expect(compareVersions("0.1.0", "0.2.0")).toBeLessThan(0);
+  });
+});

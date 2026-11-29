@@ -1,0 +1,34 @@
+{
+  "name": "oddsidian",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm build-plugins && pnpm build-relay",
+    "build-plugins": "node ./scripts/build-plugins.mjs",
+    "build-relay": "pnpm --filter relay build",
+    "dev-plugins": "node ./scripts/build-plugins.mjs --watch --vault",
+    "dev-relay": "envi exec -- docker compose -f ./dev/docker-compose.yaml up --remove-orphans",
+    "build-relay-image": "docker build -f ./relay/Dockerfile .",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "check": "pnpm format && pnpm lint",
+    "lint": "prettier --check . && pnpm typecheck",
+    "format": "prettier --write ."
+  },
+  "packageManager": "pnpm@10.14.0",
+  "engines": {
+    "node": ">=22.12",
+    "pnpm": "10.14.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  },
+  "devDependencies": {
+    "builtin-modules": "5.5.0",
+    "esbuild": "0.28.2",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,0 +1,46 @@
+# Checks every push/PR; on main, publishes one GitHub release per plugin version that
+# doesn't exist yet (tag `<plugin-id>-<version>`). Bump `version` in a plugin's
+# manifest.json to publish it. The relay serves these releases to the manager plugin.
+name: Plugins
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: sudo apt-get install -y git-lfs
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build-plugins
+
+      - name: Publish new plugin versions
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for dir in dist/plugins/*/; do
+            id=$(jq -r .id "$dir/manifest.json")
+            version=$(jq -r .version "$dir/manifest.json")
+            tag="$id-$version"
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "· $tag already published"
+              continue
+            fi
+            files=("$dir/manifest.json" "$dir/main.js")
+            [ -f "$dir/styles.css" ] && files+=("$dir/styles.css")
+            gh release create "$tag" "${files[@]}" --title "$id $version" --notes "Built from $GITHUB_SHA" --target "$GITHUB_SHA"
+            echo "✓ published $tag"
+          done

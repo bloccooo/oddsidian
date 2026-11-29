@@ -1,0 +1,26 @@
+# dependencies
+node_modules
+.pnpm-store
+
+# Outputs
+dist/
+*.tsbuildinfo
+
+# Relay local data (dev)
+/dev/data
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+*.pem
+kubeconfig.yaml
+*secrets.yaml
+*secret.yaml
+
+# debug
+npm-debug.log*

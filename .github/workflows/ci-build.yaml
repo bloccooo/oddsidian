@@ -1,0 +1,67 @@
+name: CI Build
+on:
+  push:
+    branches: [main]
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - service: relay
+            image: bloccooo/oddsidian-relay
+            dockerfile: ./relay/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+
+      # Detect whether this service changed; if not, we retag instead of rebuilding.
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            relay: ['relay/**', 'shared/**', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.dockerignore']
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ${{ env.REGISTRY }}/${{ matrix.image }}
+          tags: |
+            type=sha
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push (changed)
+        if: steps.filter.outputs[matrix.service] == 'true'
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Retag :latest to new sha (unchanged)
+        if: steps.filter.outputs[matrix.service] != 'true'
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          ARGS=""
+          while IFS= read -r t; do
+            [ -n "$t" ] && ARGS="$ARGS -t $t"
+          done <<< "$TAGS"
+          docker buildx imagetools create $ARGS ${{ env.REGISTRY }}/${{ matrix.image }}:latest

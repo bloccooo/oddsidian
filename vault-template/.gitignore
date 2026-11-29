@@ -1,0 +1,23 @@
+# --- Obsidian: personal/volatile state (never commit) ---
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/graph.json
+.obsidian/cache
+
+# --- Plugins ---
+# Plugin code is downloaded by odd-manager from .obsidian/team-plugins.json,
+# so only settings (data.json) are committed. The manager itself is committed.
+.obsidian/plugins/*/*
+!.obsidian/plugins/*/data.json
+!.obsidian/plugins/odd-manager/
+!.obsidian/plugins/odd-manager/**
+# Dev builds marker for the Hot Reload plugin
+.obsidian/plugins/*/.hotreload
+
+# --- Trash & OS junk ---
+.trash/
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+*.tmp

@@ -1,0 +1,5 @@
+# Single lockfile at the root, shared deps and commands across packages
+packages:
+  - "shared"
+  - "relay"
+  - "plugins/*"

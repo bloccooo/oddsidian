@@ -1,0 +1,393 @@
+import { existsSync, realpathSync } from "node:fs";
+import { resolve } from "node:path";
+import { GitSyncError, explainGitFailure } from "./errors";
+import { type GitResult, runGit } from "./exec";
+import { type FileChange, parsePorcelainZ } from "./status";
+
+/** The team always works on one branch of one remote. No branches, by design. */
+export const REMOTE = "origin";
+export const BRANCH = "main";
+const UPSTREAM = `${REMOTE}/${BRANCH}`;
+const NETWORK_TIMEOUT = 5 * 60_000;
+
+export interface Author {
+  name?: string;
+  email?: string;
+}
+
+export interface RepoOptions {
+  cwd: string;
+  /** Path to git, or a getter (so settings changes apply without a reload). */
+  gitBinary?: string | (() => string);
+  /** Author identity from plugin settings; falls back to the user's git config. */
+  author?: () => Author;
+}
+
+export interface RepoState {
+  changes: FileChange[];
+  /** Local commits not yet pushed. */
+  ahead: number;
+  /** Remote commits not yet pulled (as of the last fetch). */
+  behind: number;
+}
+
+export interface OpResult {
+  /** Plain-language summary for a Notice. */
+  summary: string;
+  pulled: number;
+  pushed: number;
+}
+
+export class GitRepo {
+  readonly cwd: string;
+  private readonly gitBinary: () => string;
+  private readonly author: () => Author;
+
+  constructor(opts: RepoOptions) {
+    this.cwd = opts.cwd;
+    const bin = opts.gitBinary;
+    this.gitBinary = typeof bin === "function" ? bin : () => bin ?? "";
+    this.author = opts.author ?? (() => ({}));
+  }
+
+  // ---------------------------------------------------------------- low level
+
+  run(args: string[], timeoutMs?: number): Promise<GitResult> {
+    return runGit(this.gitBinary().trim() || "git", this.cwd, args, { timeoutMs });
+  }
+
+  /** Run and throw a friendly error on failure. */
+  private async must(action: string, args: string[], timeoutMs?: number): Promise<string> {
+    const r = await this.run(args, timeoutMs);
+    if (r.code !== 0) throw explainGitFailure(action, r.stderr || r.stdout);
+    return r.stdout;
+  }
+
+  private async exists(gitPath: string): Promise<boolean> {
+    const r = await this.run(["rev-parse", "--git-path", gitPath]);
+    if (r.code !== 0) return false;
+    return existsSync(resolve(this.cwd, r.stdout.trim()));
+  }
+
+  private async hasRef(ref: string): Promise<boolean> {
+    return (await this.run(["rev-parse", "--verify", "--quiet", ref])).code === 0;
+  }
+
+  private authorArgs(): string[] {
+    const a = this.author();
+    const args: string[] = [];
+    if (a.name?.trim()) args.push("-c", `user.name=${a.name.trim()}`);
+    if (a.email?.trim()) args.push("-c", `user.email=${a.email.trim()}`);
+    return args;
+  }
+
+  // ---------------------------------------------------------------- checks
+
+  /**
+   * Everything that must be true before we touch the repo. Refuses (with a plain-language
+   * explanation) rather than doing something half-way.
+   */
+  async preflight(): Promise<void> {
+    const gitV = await this.run(["--version"]);
+    if (gitV.code !== 0) {
+      throw new GitSyncError(
+        "Git isn't installed on this computer (or Obsidian can't find it). Install it from https://git-scm.com and restart Obsidian.",
+        gitV.stderr
+      );
+    }
+    const lfsV = await this.run(["lfs", "version"]);
+    if (lfsV.code !== 0) {
+      throw new GitSyncError(
+        "Git LFS isn't installed. Without it, images and other big files would be broken for everyone. " +
+          "Install it from https://git-lfs.com (macOS: `brew install git-lfs`) and restart Obsidian.",
+        lfsV.stderr
+      );
+    }
+    const top = await this.run(["rev-parse", "--show-toplevel"]);
+    if (top.code !== 0) {
+      throw new GitSyncError("This vault isn't a git repository yet. Ask a teammate to set it up.", top.stderr);
+    }
+    // Git reports repo-relative paths, Obsidian vault-relative ones: they must be the same folder.
+    if (realpathSync(top.stdout.trim()) !== realpathSync(this.cwd)) {
+      throw new GitSyncError(
+        `The vault must be the root of its git repository, but the repository starts at ${top.stdout.trim()}. Ask a teammate to fix the setup.`
+      );
+    }
+    if (await this.isInterrupted()) {
+      throw new GitSyncError(
+        "A previous git operation was left unfinished in this vault. " +
+          "Run the command “Git sync: repair unfinished sync” to cancel it cleanly (your files are kept)."
+      );
+    }
+    const branch = await this.run(["symbolic-ref", "--quiet", "--short", "HEAD"]);
+    if (branch.code !== 0 || branch.stdout.trim() !== BRANCH) {
+      const current = branch.stdout.trim() || "a detached commit";
+      throw new GitSyncError(
+        `This vault is on “${current}” instead of “${BRANCH}”. Git sync only works on ${BRANCH}; ask a teammate to switch it back.`
+      );
+    }
+    const remote = await this.run(["remote", "get-url", REMOTE]);
+    if (remote.code !== 0) {
+      throw new GitSyncError(`This vault has no “${REMOTE}” remote configured. Ask a teammate to set it up.`);
+    }
+    // Make sure LFS filters are active for this repo (cheap, idempotent, local-only).
+    const filter = await this.run(["config", "--get", "filter.lfs.process"]);
+    if (filter.code !== 0 || !filter.stdout.trim()) {
+      await this.must("set up Git LFS", ["lfs", "install", "--local"]);
+    }
+  }
+
+  private async checkAuthor(): Promise<void> {
+    const a = this.author();
+    const name = a.name?.trim() || (await this.run(["config", "user.name"])).stdout.trim();
+    const email = a.email?.trim() || (await this.run(["config", "user.email"])).stdout.trim();
+    if (!name || !email) {
+      throw new GitSyncError("Please fill in your name and email in Settings → Git sync before pushing.");
+    }
+  }
+
+  /** True if a rebase/merge/cherry-pick was left half-done. */
+  async isInterrupted(): Promise<boolean> {
+    for (const p of ["rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"]) {
+      if (await this.exists(p)) return true;
+    }
+    return false;
+  }
+
+  /** Abort any half-finished operation. Working-tree edits are preserved by git's abort. */
+  async repair(): Promise<boolean> {
+    let did = false;
+    if ((await this.exists("rebase-merge")) || (await this.exists("rebase-apply"))) {
+      await this.must("cancel the unfinished sync", ["rebase", "--abort"]);
+      did = true;
+    }
+    if (await this.exists("MERGE_HEAD")) {
+      await this.must("cancel the unfinished merge", ["merge", "--abort"]);
+      did = true;
+    }
+    if (await this.exists("CHERRY_PICK_HEAD")) {
+      await this.must("cancel the unfinished cherry-pick", ["cherry-pick", "--abort"]);
+      did = true;
+    }
+    if (await this.exists("REVERT_HEAD")) {
+      await this.must("cancel the unfinished revert", ["revert", "--abort"]);
+      did = true;
+    }
+    return did;
+  }
+
+  // ---------------------------------------------------------------- state
+
+  async changes(): Promise<FileChange[]> {
+    const out = await this.must("read the list of changed files", [
+      "status",
+      "--porcelain=v1",
+      "-z",
+      "--untracked-files=all"
+    ]);
+    return parsePorcelainZ(out);
+  }
+
+  /** Ahead/behind relative to the last fetched origin/main (no network). */
+  async aheadBehind(): Promise<{ ahead: number; behind: number }> {
+    if (!(await this.hasRef("HEAD"))) return { ahead: 0, behind: 0 };
+    if (!(await this.hasRef(UPSTREAM))) {
+      const n = await this.run(["rev-list", "--count", "HEAD"]);
+      return { ahead: Number(n.stdout.trim()) || 0, behind: 0 };
+    }
+    const r = await this.run(["rev-list", "--left-right", "--count", `HEAD...${UPSTREAM}`]);
+    const [ahead, behind] = r.stdout.trim().split(/\s+/).map(Number);
+    return { ahead: ahead || 0, behind: behind || 0 };
+  }
+
+  async state(): Promise<RepoState> {
+    const [changes, ab] = await Promise.all([this.changes(), this.aheadBehind()]);
+    return { changes, ...ab };
+  }
+
+  async fetch(): Promise<void> {
+    await this.must("download teammates' changes", ["fetch", "--prune", REMOTE], NETWORK_TIMEOUT);
+  }
+
+  /** Files touched on the remote since our common ancestor. */
+  private async incomingFiles(): Promise<Set<string>> {
+    if (!(await this.hasRef(UPSTREAM)) || !(await this.hasRef("HEAD"))) return new Set();
+    const out = await this.must("compare with teammates' changes", [
+      "diff",
+      "--name-only",
+      "--no-renames",
+      "-z",
+      `HEAD...${UPSTREAM}`
+    ]);
+    return new Set(out.split("\0").filter(Boolean));
+  }
+
+  /** Uncommitted local files that teammates also changed (we refuse to auto-merge those). */
+  private async overlapping(exclude: Set<string> = new Set()): Promise<string[]> {
+    const incoming = await this.incomingFiles();
+    if (incoming.size === 0) return [];
+    const local = await this.changes();
+    const touched = new Set<string>();
+    for (const c of local) {
+      if (exclude.has(c.path)) continue;
+      touched.add(c.path);
+      if (c.from) touched.add(c.from);
+    }
+    return [...touched].filter((p) => incoming.has(p)).sort();
+  }
+
+  // ---------------------------------------------------------------- integrate
+
+  /**
+   * Rebase local commits onto origin/main. On any failure the rebase is aborted so the
+   * repo is never left half-rebased; the conflicted files are reported.
+   */
+  private async integrate(): Promise<number> {
+    if (!(await this.hasRef(UPSTREAM))) return 0;
+    const { behind } = await this.aheadBehind();
+    if (behind === 0) return 0;
+    if (!(await this.hasRef("HEAD"))) {
+      // Fresh clone of an empty-then-populated remote: just adopt it.
+      await this.must("download teammates' changes", ["reset", "--keep", UPSTREAM]);
+      return behind;
+    }
+    const r = await this.run(["rebase", "--autostash", UPSTREAM]);
+    if (r.code === 0) {
+      if (/Applying autostash resulted in conflicts/i.test(r.stdout + r.stderr)) {
+        throw new GitSyncError(
+          "Teammates' changes were downloaded, but re-applying your unsaved edits clashed with them. " +
+            "Your edits are safe in git's stash; ask a teammate for help.",
+          r.stdout + r.stderr
+        );
+      }
+      return behind;
+    }
+    const conflicted = (await this.run(["diff", "--name-only", "--diff-filter=U", "-z"])).stdout
+      .split("\0")
+      .filter(Boolean);
+    const abort = await this.run(["rebase", "--abort"]);
+    if (abort.code !== 0 && (await this.isInterrupted())) {
+      throw new GitSyncError(
+        "Merging with teammates' changes failed, and git couldn't cancel cleanly. " +
+          "Run “Git sync: repair unfinished sync”, or ask a teammate for help.",
+        r.stderr + "\n" + abort.stderr
+      );
+    }
+    if (conflicted.length > 0) {
+      throw new GitSyncError(
+        `Your changes and a teammate's changes touch the same lines in: ${conflicted.join(", ")}. ` +
+          "Nothing was lost: your changes are saved locally and the sync was cancelled cleanly.",
+        r.stdout + r.stderr,
+        conflicted
+      );
+    }
+    throw explainGitFailure("merge with teammates' changes (cancelled cleanly, nothing lost)", r.stderr || r.stdout);
+  }
+
+  /** Push, retrying when a teammate pushed in the meantime. */
+  private async pushWithRetry(): Promise<number> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { ahead } = await this.aheadBehind();
+      if (ahead === 0) return 0;
+      const r = await this.run(["push", REMOTE, `HEAD:refs/heads/${BRANCH}`], NETWORK_TIMEOUT);
+      if (r.code === 0) {
+        await this.run(["fetch", REMOTE, BRANCH], NETWORK_TIMEOUT); // refresh origin/main
+        return ahead;
+      }
+      if (/\[rejected\]|non-fast-forward|fetch first/i.test(r.stderr)) {
+        await this.fetch();
+        await this.integrate();
+        continue;
+      }
+      throw explainGitFailure("upload your changes", r.stderr);
+    }
+    throw new GitSyncError("Couldn't upload: teammates kept pushing at the same time. Please try again.");
+  }
+
+  private async commit(message: string, paths?: string[]): Promise<boolean> {
+    await this.checkAuthor();
+    const msg = message.trim() || "edits";
+    if (paths) {
+      await this.must("prepare the file", ["add", "-A", "--", ...paths]);
+      const staged = await this.run(["diff", "--cached", "--quiet", "--", ...paths]);
+      if (staged.code === 0) return false;
+      await this.must("save your changes", [...this.authorArgs(), "commit", "-m", msg, "--only", "--", ...paths]);
+    } else {
+      await this.must("prepare your changes", ["add", "-A"]);
+      const staged = await this.run(["diff", "--cached", "--quiet"]);
+      if (staged.code === 0) return false;
+      await this.must("save your changes", [...this.authorArgs(), "commit", "-m", msg]);
+    }
+    return true;
+  }
+
+  // ---------------------------------------------------------------- user actions
+
+  /** Global "sync": fetch + rebase onto origin/main, keeping uncommitted edits. */
+  async sync(): Promise<OpResult> {
+    await this.preflight();
+    await this.fetch();
+    const overlap = await this.overlapping();
+    if (overlap.length > 0) {
+      throw new GitSyncError(
+        `Teammates changed files you are also editing: ${overlap.join(", ")}. ` +
+          "Push your changes first; git will then combine both versions.",
+        "",
+        overlap
+      );
+    }
+    const pulled = await this.integrate();
+    return {
+      pulled,
+      pushed: 0,
+      summary: pulled ? `Got ${plural(pulled, "new change")} from teammates.` : "Already up to date."
+    };
+  }
+
+  /** Global push: commit everything, integrate, push. */
+  async pushAll(message: string): Promise<OpResult> {
+    await this.preflight();
+    await this.fetch();
+    const committed = await this.commit(message);
+    const { ahead } = await this.aheadBehind();
+    if (!committed && ahead === 0) {
+      const pulled = await this.integrate();
+      return {
+        pulled,
+        pushed: 0,
+        summary: pulled ? `Nothing to push. Got ${plural(pulled, "new change")}.` : "Nothing to push."
+      };
+    }
+    const pulled = await this.integrate();
+    const pushed = await this.pushWithRetry();
+    return { pulled, pushed, summary: `Pushed ${plural(pushed, "change")}.` };
+  }
+
+  /** Per-page push: commit only `filePath` (vault-relative), integrate, push. */
+  async pushFile(filePath: string, message: string): Promise<OpResult> {
+    await this.preflight();
+    await this.fetch();
+    // Other uncommitted files stay uncommitted; they must not clash with incoming changes.
+    const overlap = await this.overlapping(new Set([filePath]));
+    if (overlap.length > 0) {
+      throw new GitSyncError(
+        `Teammates changed other files you are also editing: ${overlap.join(", ")}. ` +
+          "Use “Push all” instead so git can combine both versions.",
+        "",
+        overlap
+      );
+    }
+    const committed = await this.commit(message, [filePath]);
+    const { ahead } = await this.aheadBehind();
+    if (!committed && ahead === 0) {
+      return { pulled: 0, pushed: 0, summary: "This file has no changes to push." };
+    }
+    const pulled = await this.integrate();
+    const pushed = await this.pushWithRetry();
+    return { pulled, pushed, summary: `Pushed ${filePath.split("/").pop()}.` };
+  }
+}
+
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
