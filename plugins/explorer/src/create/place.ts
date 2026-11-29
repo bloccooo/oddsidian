@@ -2,6 +2,8 @@ import { type FileManager, TFile, TFolder } from "obsidian";
 import type ExplorerPlugin from "../main";
 
 type GetNewFileParent = FileManager["getNewFileParent"];
+/** Private: Obsidian's New folder button and command call it with no folder (or the root). */
+type CreateNewFolder = (parent?: TFolder | null) => Promise<TFolder | null>;
 type ExecuteCommand = (command: { id?: string }, ...rest: unknown[]) => unknown;
 
 /** Obsidian's own New note / New folder commands (⌘N…): placed like the buttons. */
@@ -18,6 +20,7 @@ export class CurrentPlace {
   private lastPath: string | null = null;
   private forButton = false;
   private original: GetNewFileParent | null = null;
+  private originalNewFolder: CreateNewFolder | null = null;
   private originalExecute: ExecuteCommand | null = null;
 
   constructor(private readonly plugin: ExplorerPlugin) {}
@@ -45,6 +48,8 @@ export class CurrentPlace {
   unload() {
     if (this.original) this.plugin.app.fileManager.getNewFileParent = this.original;
     this.original = null;
+    if (this.originalNewFolder) this.fileManager().createNewFolder = this.originalNewFolder;
+    this.originalNewFolder = null;
     const commands = this.commands();
     if (commands && this.originalExecute) commands.executeCommand = this.originalExecute;
     this.originalExecute = null;
@@ -78,8 +83,28 @@ export class CurrentPlace {
     };
   }
 
+  private fileManager(): { createNewFolder?: CreateNewFolder } {
+    return this.plugin.app.fileManager as unknown as { createNewFolder?: CreateNewFolder };
+  }
+
+  /** New folder doesn't ask getNewFileParent: it passes no folder (→ vault root). */
+  private patchNewFolder() {
+    const fm = this.fileManager();
+    const original = fm.createNewFolder;
+    if (typeof original !== "function") return;
+    this.originalNewFolder = original;
+    fm.createNewFolder = (parent?: TFolder | null) => {
+      if (this.forButton && (!parent || parent.isRoot())) {
+        this.forButton = false;
+        return original.call(fm, this.folder());
+      }
+      return original.call(fm, parent);
+    };
+  }
+
   private patch() {
     this.patchCommands();
+    this.patchNewFolder();
     const fm = this.plugin.app.fileManager;
     if (typeof fm.getNewFileParent !== "function") return;
     const original = fm.getNewFileParent;

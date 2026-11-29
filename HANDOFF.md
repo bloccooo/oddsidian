@@ -95,15 +95,15 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
     hiding of markers. Canvas parts use private API (guarded).
   - git-sync labels `.comments/` files and says "update comments" in commit messages.
 
-- **odd-images 0.1.0 (built 2026-11-29, NOT yet tried in Obsidian or released)**: drag-to-resize
+- **odd-images 0.1.0 (built 2026-11-29, user confirmed everything works in Obsidian; release pending)**: drag-to-resize
   + WebP conversion, design in §5. User's answers: skip animated files (no WASM encoder), skip any
   `*.raw.<ext>`, downscale oversized WebP, don't keep originals ("a knowledge base, not an asset
   store: optimise whenever a picture is pasted/dropped"). Paste/drop into a note is intercepted
   (`editor-paste`/`editor-drop`) and saved directly as .webp; other drops (file list, canvas, mixed
   files) are matched by byte size on `vault.create` within 15 s, converted in place, then renamed
   (waits up to 8 s for the linking note/canvas to be saved). Odd Explorer 0.3.1 announces its
-  pastes via `announceFilesAdded` (shared). **To check in Obsidian**: canvas drops (does the
-  rename update the canvas node?), resize in reading view and in lines with several pictures.
+  pastes via `announceFilesAdded` (shared). Confirmed by the user: canvas drops (the rename
+  updates the canvas node), resize in reading view, paste/drop into notes.
 
 - **Pinned Obsidian version: 1.15.1** (`TESTED_OBSIDIAN_VERSION` in `shared/`). Odd Manager's
   settings show it at the top and warn when the running Obsidian differs. Bump it only after
@@ -163,7 +163,7 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
 4. Relay: Gitea webhook → pull vault → share site; presence WebSocket; per-user auth.
 5. **Release odd-comments 0.1.2** if not done (header button, click-to-jump cards, unified
    "All open" list) and have the user try it, canvas parts especially.
-6. **odd-images**: built (see above). User tries it, then release 0.1.0 + odd-explorer 0.3.1 and
+6. **odd-images**: built and confirmed working. Release 0.1.0 + odd-explorer 0.3.1 and
    pin odd-images in cembro. Later maybe: WASM encoder for animated GIFs.
 7. Then block editing / colour syntax (§5), then tables.
 

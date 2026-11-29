@@ -66,7 +66,7 @@ properties block at all: _Settings → Editor → Properties in document → Hid
 ## Fragile bits
 
 Showing hidden files uses a private Obsidian function (`vault.onChange`); placing new files (a short-lived
-swap of `fileManager.getNewFileParent` on button clicks and the core New note / New folder
+swap of `fileManager.getNewFileParent` and the private `fileManager.createNewFolder` on button clicks and the core New note / New folder
 commands, via `app.commands.executeCommand`), hiding the canvas icon and the
 auto-reveal button reads Obsidian's left bar and file list internals; the click handling,
 icon placement and paste target read the file list's internal HTML. They're guarded and fail
