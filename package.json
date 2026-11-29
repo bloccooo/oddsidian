@@ -12,7 +12,7 @@
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
     "check": "pnpm format && pnpm lint",
-    "lint": "prettier --check . && pnpm typecheck",
+    "lint": "prettier --check . && node ./scripts/check-installer.mjs && pnpm typecheck",
     "format": "prettier --write ."
   },
   "packageManager": "pnpm@10.14.0",
