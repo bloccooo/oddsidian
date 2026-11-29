@@ -8,32 +8,24 @@ to come (comments, tables, galleries…), installed and kept up to date automati
 A _vault_ is just the folder Obsidian opens. Oddsidian adds one small plugin to it,
 **Odd Manager**, which then installs and updates all the team's other plugins for you.
 
-**1. Open a terminal in your vault folder.**
-On a Mac: open Finder, right-click the vault folder → _New Terminal at Folder_
-(or open Terminal, type `cd `, drag the folder onto the window, press Enter).
-On Windows, use _Git Bash_ (comes with [Git for Windows](https://git-scm.com)):
-right-click the folder → _Open Git Bash here_.
-
-**2. Paste this and press Enter:**
+**1. Open a terminal in your vault folder and paste this:**
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/bloccooo/oddsidian/main/install.sh | sh
 ```
 
 It finds your vault (even if you're in a subfolder), adds Odd Manager, and asks before
-changing any of your existing Obsidian settings. Answer **yes** when setting up a new
-team vault, so everyone shares the same setup; answer **no** to keep your settings.
+changing any of your existing Obsidian settings.
 
-**3. In Obsidian:** open (or reload) the vault, then:
+_Note: Oddsidian assumes you are syncing via git your obsidian vault with your team. Some obsidian settings are ignored and remain personal (hotkeys, appearance, themes, ...), while other are shared across the team (general app behavior, plugins, ...) to ensure a collective cohesive experience. The install script will offer you to override some of these shared settings with some default ones, mostly that is useful only when creating a new project._
+
+**2. In Obsidian:** open (or reload) the vault, then:
 
 - _Settings → Community plugins_ → turn off **Restricted mode**, check **Odd Manager** is on.
 - _Settings → Odd Manager_ → paste the **team token** (ask a teammate).
 
-That's it: the team's plugins install themselves. If the vault is shared with git,
-push the changes so teammates get them too.
-
-Running it again is safe: it updates Odd Manager to the latest version and never
-touches the team's plugin list (`.obsidian/team-plugins.json`).
+That's it: the team's plugins install themselves.
+If the vault is shared with git, you can push the changes so teammates get this setup too.
 
 ## What's in this repo
 
