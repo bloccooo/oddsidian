@@ -1,4 +1,5 @@
 import { FileSystemAdapter, FileView, Notice, Plugin, TFile, debounce } from "obsidian";
+import { suggestCommitMessage } from "./commit-message";
 import { askCommitMessage, confirmModal } from "./commit-modal";
 import { ExplorerHighlighter } from "./explorer";
 import { FILE_STATE_LABEL, type FileSyncState, fileSyncState, localUnsynced } from "./file-state";
@@ -145,7 +146,11 @@ export default class GitSyncPlugin extends Plugin {
     await this.refresh();
     let message = "";
     if (this.state?.changes.length) {
-      const msg = await askCommitMessage(this.app, "Sync: describe your changes");
+      const msg = await askCommitMessage(
+        this.app,
+        "Sync: describe your changes",
+        suggestCommitMessage(this.state.changes)
+      );
       if (msg === null) return;
       message = msg;
     }
@@ -158,7 +163,10 @@ export default class GitSyncPlugin extends Plugin {
 
   async pushFile(path: string) {
     if (this.busy) return this.notBusy();
-    const msg = await askCommitMessage(this.app, `Push “${path.split("/").pop()}”`);
+    await this.refresh();
+    const own = this.state?.changes.filter((c) => c.path === path) ?? [];
+    const suggestion = own.length ? suggestCommitMessage(own) : `Edit ${path.split("/").pop()?.replace(/\.md$/, "")}`;
+    const msg = await askCommitMessage(this.app, `Push “${path.split("/").pop()}”`, suggestion);
     if (msg === null) return;
     await this.exclusive("Pushing", () => this.repo.pushFile(path, msg));
   }
