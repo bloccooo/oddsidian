@@ -253,7 +253,7 @@ export default class GitSyncPlugin extends Plugin {
     this.renderPageActions();
     this.explorer.update(this.state);
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
-      if (leaf.view instanceof GitSyncView) leaf.view.update(this.state, this.lastError, this.busy);
+      if (leaf.view instanceof GitSyncView) leaf.view.setSyncData(this.state, this.lastError, this.busy);
     }
   }
 

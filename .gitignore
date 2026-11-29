@@ -24,3 +24,6 @@ kubeconfig.yaml
 
 # debug
 npm-debug.log*
+
+# Personal agent notes (Claude Code local memory)
+CLAUDE.local.md

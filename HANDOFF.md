@@ -1,7 +1,89 @@
 # Handoff: team Obsidian plugins + relay
 
-Written at the end of a planning-only Claude Code session (no code written yet).
-Target repo folder: `~/Desktop/blocco-obsidian` (this monorepo).
+Originally written at the end of a planning-only session; **§0 is the live status**
+(updated 2026-11-29 after the first build session). §1–§6 are the agreed design.
+Repo: `~/github/oddsidian` → `github.com/bloccooo/oddsidian` (**public**).
+How-to (dev commands, releasing, installer): see [README.md](README.md).
+
+---
+
+## 0. Current status (2026-11-29)
+
+### Built and working
+- **Monorepo** (pnpm workspace, TS, one esbuild script for all plugins, prettier,
+  typecheck, vitest). CI: `Plugins` workflow (lint + tests + publish a GitHub release
+  `<id>-<version>` whenever a plugin's `manifest.json` version is new) and `CI Build`
+  (relay Docker image → `ghcr.io/bloccooo/oddsidian-relay:sha-*`).
+- **Plugin ids are namespaced `odd-*`.** The manager only ever touches `odd-*` plugins.
+- **odd-git-sync 0.2.0** (released). Git CLI, always `main`/`origin`.
+  - One **Sync** ribbon button = commit all (message prompt only if there are changes,
+    prefilled "edits", Enter sends) → fetch → rebase → push. Badge = files not synced,
+    purple dot = teammates' changes to get, spins while busy, red on error.
+  - Side panel: Sync / Get changes (pull only); sections "Your changes", "Vault
+    settings" (hidden dot-files with readable names), "Saved, not pushed yet", "From
+    teammates"; per-file **Push** and **Discard** (with confirm).
+  - Status bar = **current file's** state (✓ Synced / ● Not synced / ↑ Not pushed /
+    ↓ Teammate changes / ! Conflict). "Push page changes" header button, visible only
+    when the page has changes. File explorer highlights unsynced files + folders via a
+    generated `<style>` keyed on `data-path` (private DOM attr; fails silently).
+  - Safety: refuses without git / git-lfs, off `main`, vault ≠ repo root, half-finished
+    rebase (→ "Repair unfinished sync" command), no author name/email (settings, stored
+    in localStorage, passed as `-c user.*` to **every** git call, rebases need it).
+    `pull` refuses if teammates changed files you're editing (use Sync instead). Real
+    conflicts: rebase aborted cleanly, plain-language message, nothing lost.
+  - 19 integration tests against real git (bare remote + 2 clones), incl. conflicts,
+    discard, repair. Tests force `user.useConfigOnly` to behave like CI Linux.
+- **odd-manager 0.1.1** (released). Reads `.obsidian/team-plugins.json`, downloads
+  pinned versions from the relay, enables them (non-persistent `app.plugins.enablePlugin`),
+  disables `odd-*` plugins removed from the lock. Settings: relay URL (data.json,
+  committed), team token (localStorage), table with pin/unpin, **Install now**,
+  **Update all** (bump lock to latest then install), self-update button.
+- **Relay** (Hono, `relay/`): `GET /health`; `GET /api/registry` and
+  `GET /api/plugins/:id/:version/:file` behind a bearer team token (`hono/bearer-auth`),
+  proxying GitHub releases (read token) with an immutable on-disk cache. Tested in-process.
+- **Installer one-liner** (`install.sh`, served from raw GitHub since the repo is
+  public): finds the closest `.obsidian`, installs latest odd-manager from GitHub
+  releases (no token), adds `vault-template/` files (asks before overwriting; never
+  overwrites the lock file / enabled list). `pnpm lint` checks its file list.
+- **Vault template** (`vault-template/`): `.gitignore`, `.gitattributes` (LFS),
+  `app.json` (link updating, all extensions, attachments → `Media/`), `core-plugins.json`,
+  `community-plugins.json`, lock file, manager `data.json` (relay URL).
+
+### Team vault
+- **"cembro"**, local `~/oddsidian/cembro`, remote on our **Gitea**:
+  `https://git.blocco.studio/bloccooo/cembro.git` (NOT GitHub; LFS works there).
+  Set up with the installer; odd-manager installs odd-git-sync from the relay.
+
+### Decisions made during the build session
+- **Settings sharing:** everything in `.obsidian/` is shared **except** personal taste:
+  `appearance.json`, `hotkeys.json`, `themes/`, `bookmarks.json` (+ the always-ignored
+  `workspace*.json`, `graph.json`). User likes everyone "living in the same space";
+  per-setting overrides can be added later via the manager (team file merged into the
+  live config) if ever needed.
+- **No plugin drift:** user dislikes people running plugins only they see. Proposed (not
+  built): third-party community plugins pinned in the same lock file and installed by
+  the manager; anything unlisted gets disabled. First candidate: `image-converter`.
+- **Infra:** deploys to the existing blocco k3s cluster via the **blocco-infra** repo
+  (not a separate oddsidian-infra repo). Host `oddsidian.blocco.studio` (A record →
+  195.15.196.34). Secrets in envi (tag `oddsidian`, "Blocco Vault"): `GITHUB_TOKEN`
+  (fine-grained PAT of the org's dedicated GitHub account, Contents read-only on
+  `oddsidian`), `TEAM_TOKEN` (`openssl rand -hex 32`).
+- **Relay token caveat:** since the repo and releases are public, the team token protects
+  nothing for the registry. Option: let the manager download straight from GitHub
+  releases and keep the relay for share site + presence (where auth matters).
+
+### Not done / next
+1. **Deploy the relay** — manifests written in blocco-infra but **uncommitted**:
+   `oddsidian-application.yaml`, `kubernetes/oddsidian/` (namespace, 5Gi PVC, deployment
+   + service with pinned clusterIP `10.43.0.60`), ingress entry + TLS host in
+   `kubernetes/ingress.yaml`, `examples/oddsidian/` secrets. To do: create
+   `oddsidian-secret` + `github-registry` in the cluster, set the image `sha-*` tag
+   (currently `:latest`), commit + push blocco-infra.
+2. **git-sync conflict resolution UI** (§3): md line merge (`@codemirror/merge`),
+   canvas semantic merge by node/edge id, per-file current/incoming for others.
+3. Manager: third-party plugins in the lock file (see "No plugin drift").
+4. Relay: Gitea webhook → pull vault → share site; presence WebSocket; per-user auth.
+5. Backlog §5 quick wins, then block editing, comments, tables.
 
 ---
 
@@ -82,10 +164,11 @@ They can be shared **per file, not per individual setting**.
 | `app.json` (editor, files & links, link updating, detect all extensions) | ✅ |
 | `core-plugins.json`, `community-plugins.json` | ✅ |
 | `team-plugins.json` (our lock file) | ✅ |
-| `plugins/manager/` | ✅ |
+| `plugins/odd-manager/` | ✅ |
 | `plugins/<our-other-plugins>/` (downloaded) | ❌ gitignore |
 | `plugins/<id>/data.json` | ✅ unless it holds tokens or personal data |
-| `hotkeys.json`, `appearance.json`, `themes/`, `snippets/` | team choice (shared snippets handy) |
+| `snippets/` | ✅ (shared snippets handy) |
+| `hotkeys.json`, `appearance.json`, `themes/`, `bookmarks.json` | ❌ personal (decided 2026-11-29) |
 | `workspace.json`, `workspace-mobile.json`, `graph.json` | ❌ always ignore |
 
 - Make sure **"Automatically update internal links"** and **"Detect all file extensions"**
@@ -268,10 +351,11 @@ file). Unsupported codecs (ProRes, some HEVC) fall back to the OS default app. N
 ---
 
 ## 6. Suggested order
-1. Monorepo skeleton + shared build + CI.
-2. **git-sync** (the core; it validates the git choice).
-3. Manager plugin + lock file (can start by copying built files manually).
+1. ✅ Monorepo skeleton + shared build + CI.
+2. **git-sync** (the core; it validates the git choice). ✅ except the conflict UI.
+3. ✅ Manager plugin + lock file (+ one-liner installer).
 4. Relay skeleton (registry endpoint first, then webhook/share, then presence).
+   ✅ registry, runs locally; not deployed yet.
 5. Quick wins: file info, html runner, code viewer, xlsx, gallery, figma, iconizer.
 6. Block editing / colour syntax.
 7. Comments, then tables.

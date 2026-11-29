@@ -27,11 +27,25 @@ _Note: Oddsidian assumes you are syncing via git your obsidian vault with your t
 That's it: the team's plugins install themselves.
 If the vault is shared with git, you can push the changes so teammates get this setup too.
 
+## Day to day: syncing with Git sync
+
+- **Sync** (the ↻ button in the left ribbon) does everything: saves your changes, gets
+  your teammates' changes, and sends yours. The number on it is how many files aren't
+  synced yet; a purple dot means teammates have changes for you.
+- The **status bar** (bottom right) tells you about the page you're on:
+  ✓ Synced, ● Not synced, ↑ Not pushed yet, ↓ Teammate changes to get.
+- Unsynced files are **coloured in the file list** (M = modified, A = new).
+- On a page with changes, **Push page changes** (top right) sends only that page.
+- Click the status bar for the **sync panel**: every changed file, with _Push_ and
+  _Discard_ per file, and a _Vault settings_ section for hidden Obsidian settings.
+- If git says your changes clash with a teammate's, nothing is lost: the sync is
+  cancelled cleanly and the message tells you which files. Ask a teammate for help.
+
 ## What's in this repo
 
 ```
 plugins/manager/    odd-manager: the only plugin committed into the vault; installs the rest
-plugins/git-sync/   odd-git-sync: sync / push all / push page, always on main
+plugins/git-sync/   odd-git-sync: one Sync button, per-file push/discard, always on main
 relay/              Node service (Hono): plugin registry now; share site + presence next
 shared/             TS types/helpers shared by plugins and relay (lock file, registry)
 vault-template/     .gitignore, .gitattributes (LFS), shared .obsidian settings for the vault
@@ -69,6 +83,11 @@ pnpm build-plugins --only git-sync         # just one
 Install the community **Hot Reload** plugin in the test vault: the build drops a
 `.hotreload` marker so plugins reload on every rebuild.
 
+Careful when pointing `dev-plugins` at a real team vault: odd-manager reinstalls the
+version pinned in `team-plugins.json` on startup, overwriting a dev build with a
+different version number. Use a throwaway vault, or `--only <plugin>` and reload
+without restarting.
+
 Conventions:
 
 - Plugin ids are namespaced `odd-*` (the manager only ever touches `odd-*` plugins).
@@ -99,6 +118,10 @@ pnpm build-relay-image    # same image CI builds
 | `GET /api/registry`                   | bearer | `{plugins: {id: {versions, latest}}}` |
 | `GET /api/plugins/:id/:version/:file` | bearer | release file, cached on disk          |
 
+To test the manager against it: in the vault, Settings → Odd Manager → relay URL
+`http://localhost:8787` + team token. **Set it back to `https://oddsidian.blocco.studio`
+before pushing the vault**: the URL lives in the committed `data.json`.
+
 CI (`CI Build`) pushes `ghcr.io/bloccooo/oddsidian-relay:sha-xxxxxxx`; deploy by updating
 the image tag in `blocco-infra/kubernetes/oddsidian/relay-deployment.yaml`.
 
@@ -118,11 +141,13 @@ with `ODDSIDIAN_REF=my-branch`.
 ## Status
 
 - [x] Monorepo skeleton, shared build, CI
-- [x] git-sync: sync, push all, push page, changed-files view, LFS/git/branch checks,
-      clean abort on conflicts + "repair" command
+- [x] git-sync: one Sync button + badge, per-file status bar, explorer highlights,
+      panel with per-file push/discard and vault-settings section, push-page button,
+      LFS/git/branch/identity checks, clean abort on conflicts + "repair" command
 - [ ] git-sync: conflict resolution UI (md line merge, canvas semantic merge, per-file pick)
 - [x] Manager: lock file install/update, mobile "desktop only", self-update
 - [x] One-liner installer
-- [x] Relay: registry + artifacts
+- [x] Relay: registry + artifacts (runs locally; k8s manifests ready, not deployed)
+- [ ] Manager: third-party community plugins pinned in the lock file (no plugin drift)
 - [ ] Relay: webhook → share site, presence WebSocket, user auth
 - [ ] Quick wins (file info, html runner, code viewer, xlsx, gallery, figma, iconizer)…
