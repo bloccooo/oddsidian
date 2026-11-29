@@ -28,3 +28,8 @@ file list with **Open in Figma** and **Copy link** buttons. Click **Load preview
 live preview (it isn't loaded on its own, since it's heavy).
 Private files: log in to Figma once inside the preview (or share the file with "anyone with the
 link"). The file is a tiny JSON `{ "name": …, "url": … }`, so it syncs fine with git.
+
+**In a note**, `![[Main menu.figma]]` shows a small card with the name, **Open in Figma**, **Edit**
+and **Load preview** (Odd Edits inserts it from the `/` menu: _Figma preview_). Uses Obsidian's
+private embed registry (`app.embedRegistry.registerExtension`, guarded): if a future Obsidian
+drops it, the link just shows as a plain embed.

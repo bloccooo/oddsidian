@@ -3,6 +3,7 @@ import type { NewFileKind } from "@oddsidian/shared/obsidian";
 import { CODE_VIEW_TYPE, CodeView } from "./code/view";
 import { RESERVED_EXTENSIONS } from "./code/languages";
 import { nameFromFigmaUrl, safeFileName, serializeFigmaFile } from "./figma/file";
+import { registerFigmaEmbed } from "./figma/embed";
 import { FIGMA_VIEW_TYPE, FigmaLinkModal, FigmaView } from "./figma/view";
 import { HTML_VIEW_TYPE, HtmlView } from "./html/view";
 import { DEFAULT_SETTINGS, type FileViewsSettings, FileViewsSettingTab } from "./settings";
@@ -20,6 +21,8 @@ export default class FileViewsPlugin extends Plugin {
 
     this.claim(["html", "htm"], HTML_VIEW_TYPE);
     this.claim(["figma"], FIGMA_VIEW_TYPE);
+    const unregisterEmbed = registerFigmaEmbed(this.app);
+    if (unregisterEmbed) this.register(unregisterEmbed);
     this.claim(
       this.settings.codeExtensions.filter((e) => !RESERVED_EXTENSIONS.has(e)),
       CODE_VIEW_TYPE

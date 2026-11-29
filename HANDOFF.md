@@ -114,6 +114,14 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
   README. Own sort/filter/group code (no TanStack: tiny data, easier to test). Undo/redo stack in
   the view. Rewrites links in all `.table` files on rename. Next: user feedback round in Obsidian.
 
+- **odd-edits 0.1.0 (built 2026-11-29, not yet tried in Obsidian)** + **odd-file-views 0.2.3**:
+  `/` block menu, `@` file picker (link follows the vault's link settings), floating toolbar on
+  selected text (heading, bold, italic, strike, code, highlight colour, text colour, link,
+  footnote, callout, Insert menu). Colour syntax chosen by the user: `==red:words==` (highlight)
+  and `==red-text:words==` (text colour), 9 colours, rendered in the editor and reading view.
+  "Figma block" = `![[x.figma]]`, which File Views 0.2.3 now renders in notes as a card + Load
+  preview via the private `app.embedRegistry` (guarded). Next: user tries it in Obsidian.
+
 - **Pinned Obsidian version: 1.15.1** (`TESTED_OBSIDIAN_VERSION` in `shared/`). Odd Manager's
   settings show it at the top and warn when the running Obsidian differs. Bump it only after
   re-testing the plugins (several use private APIs) on the new version.
@@ -176,7 +184,8 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
    pin odd-images in cembro. Later maybe: WASM encoder for animated GIFs.
 7. **odd-table**: built (tables done before block editing, user's choice). Try it in Obsidian, fix
    feedback, release 0.1.0 and pin in cembro. Later: `![[x.table]]` embeds, share-site rendering.
-8. Then block editing / colour syntax (§5).
+8. **odd-edits**: built (block editing / colour syntax, §5). Try it in Obsidian together with
+   odd-file-views 0.2.3 (Figma previews in notes), fix feedback, release and pin in cembro.
 
 ---
 
@@ -401,10 +410,20 @@ links with convenient UI.
   file types (the same applies to comments).
 - Likely TanStack Table plus custom cell editors.
 
-**Block-style editing** (easy/medium).
+✅ **Block-style editing → plugin `odd-edits` ("Odd Edits")** (easy/medium; built, see §0).
 - Typing `/` in md opens a popup of md block types to insert (headings, lists, checkbox,
   quote, code, table, callouts, divider, gallery…) via `EditorSuggest`.
-- The same kind of popup/toolbar appears when text is selected.
+- A floating toolbar appears when text is selected, offering common md edits: bold,
+  italic, make heading, add footnote, make callout, highlight with colour, text colour,
+  link, plus inserting blocks (Figma block, gallery block, and so on).
+  "Figma block" = the preview of a `.figma` link file as defined by Odd File Views, embedded
+  with `![[x.figma]]` (File Views renders it in notes).
+- **`@` file picker**: typing `@` at the start of a word opens a fuzzy file picker
+  (`EditorSuggest`); picking a file replaces `@query` with a link to it. Obsidian already
+  does this natively with `[[`, but `@` is quicker and more familiar to non-technical users.
+  Build the link with `app.fileManager.generateMarkdownLink` so it follows the vault's
+  link settings (wikilink vs md, shortest path). Don't trigger inside emails/code
+  (`name@domain`, inline code, code blocks).
 - **Text colour** via a markdown syntax extension that **stays readable raw** (e.g.
   `==red:text==`). Rendered in the editor's live preview and in reading view. The user
   accepts that it won't render outside Obsidian (except on our share site).
@@ -478,5 +497,5 @@ file). Unsupported codecs (ProRes, some HEVC) fall back to the OS default app. N
 5. ✅ Quick wins: file info, html runner, code viewer, xlsx, gallery, figma, iconizer,
    hidden files, paste files (released, tried by the user).
 6. Images plugin: drag-to-resize embeds, auto WebP conversion.
-7. Block editing / colour syntax.
+7. ✅ Block editing / colour syntax (`odd-edits`, built, not yet tried in Obsidian).
 8. ✅ Comments (built early, released). Then tables.

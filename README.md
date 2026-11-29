@@ -50,7 +50,8 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
 
 - **File views**: code and text files (`.ts`, `.py`, `.gd`, `.cs`, `.shader`, `.json`, `.gitignore`…)
   open in an editor with colours, line numbers and several cursors. HTML sketches open as a live
-  page. **New Figma link** (right-click a folder) makes a `.figma` file with Figma's live preview.
+  page. **New Figma link** (right-click a folder) makes a `.figma` file with Figma's live preview;
+  `![[name.figma]]` shows it inside a note.
 - **Spreadsheet preview**: `.xlsx`, `.xls`, `.ods`, `.csv` show as a read-only table you can select
   and copy.
 - **Gallery**: clicking a folder that's mostly images shows it as a gallery. Click a picture to see
@@ -72,6 +73,10 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
   its options (type, tags, sort, group…), drag the ⋮⋮ handle to move rows. Sort / Filter / Group
   at the top are shared with the team.
 
+- **Edits**: type `/` at the start of a line to add a heading, list, checkbox, callout, table, Figma
+  preview or gallery. Type `@` and part of a file name to link that file. Select text for a toolbar:
+  bold, italic, headings, highlight and text colours, footnotes, callouts…
+
 ## What's in this repo
 
 ````
@@ -85,6 +90,7 @@ plugins/explorer/   odd-explorer: show hidden dot-files, paste files from the OS
 plugins/comments/   odd-comments: comment threads on text, files and canvas cards (.comments/)
 plugins/images/     odd-images: drag-to-resize pictures in notes, added pictures saved as WebP
 plugins/table/      odd-table: .table files: small tables with tags, dates, sort/filter/group
+plugins/edits/      odd-edits: / block menu, @ file links, selection toolbar, coloured text
 relay/              Node service (Hono): plugin registry now; share site + presence next
 shared/             TS types/helpers shared by plugins and relay (lock file, registry)
 vault-template/     .gitignore, .gitattributes (LFS), shared .obsidian settings for the vault

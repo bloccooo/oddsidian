@@ -1,0 +1,115 @@
+/* ---- Toolbar on selected text ---- */
+.odd-edits-toolbar {
+  position: fixed;
+  z-index: var(--layer-popover);
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+}
+.odd-edits-button {
+  padding: var(--size-2-2) var(--size-2-3);
+}
+
+/* ---- / menu ---- */
+.odd-edits-suggestion {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+.odd-edits-suggestion-icon {
+  display: flex;
+  color: var(--text-muted);
+}
+
+/* ---- Colour menus ---- */
+.odd-edits-swatch {
+  display: inline-block;
+  width: 1.4em;
+  margin-right: var(--size-4-2);
+  border-radius: var(--radius-s);
+  text-align: center;
+  font-weight: var(--font-semibold);
+}
+.odd-edits-swatch-plain {
+  background-color: var(--text-highlight-bg);
+}
+
+/* ---- ==red:words== and ==red-text:words== ----
+   Editor: Obsidian's .cm-highlight span wraps ours, so it's made transparent and ours paints. */
+.cm-highlight:has(.odd-color),
+.odd-color .cm-highlight {
+  background-color: transparent;
+}
+.odd-color-prefix {
+  color: var(--text-faint);
+}
+.odd-hl-red {
+  --odd-hl: rgba(var(--color-red-rgb), 0.3);
+}
+.odd-hl-orange {
+  --odd-hl: rgba(var(--color-orange-rgb), 0.3);
+}
+.odd-hl-yellow {
+  --odd-hl: rgba(var(--color-yellow-rgb), 0.35);
+}
+.odd-hl-green {
+  --odd-hl: rgba(var(--color-green-rgb), 0.3);
+}
+.odd-hl-cyan {
+  --odd-hl: rgba(var(--color-cyan-rgb), 0.3);
+}
+.odd-hl-blue {
+  --odd-hl: rgba(var(--color-blue-rgb), 0.3);
+}
+.odd-hl-purple {
+  --odd-hl: rgba(var(--color-purple-rgb), 0.3);
+}
+.odd-hl-pink {
+  --odd-hl: rgba(var(--color-pink-rgb), 0.3);
+}
+.odd-hl-grey {
+  --odd-hl: rgba(var(--mono-rgb-100), 0.15);
+}
+.odd-tc-red {
+  --odd-tc: var(--color-red);
+}
+.odd-tc-orange {
+  --odd-tc: var(--color-orange);
+}
+.odd-tc-yellow {
+  --odd-tc: var(--color-yellow);
+}
+.odd-tc-green {
+  --odd-tc: var(--color-green);
+}
+.odd-tc-cyan {
+  --odd-tc: var(--color-cyan);
+}
+.odd-tc-blue {
+  --odd-tc: var(--color-blue);
+}
+.odd-tc-purple {
+  --odd-tc: var(--color-purple);
+}
+.odd-tc-pink {
+  --odd-tc: var(--color-pink);
+}
+.odd-tc-grey {
+  --odd-tc: var(--text-muted);
+}
+
+.odd-color[class*="odd-hl-"],
+.markdown-rendered mark.odd-color[class*="odd-hl-"] {
+  background-color: var(--odd-hl);
+  color: inherit;
+}
+.odd-color[class*="odd-tc-"],
+.odd-color[class*="odd-tc-"] *,
+.markdown-rendered mark.odd-color[class*="odd-tc-"] {
+  background-color: transparent;
+  color: var(--odd-tc);
+}
