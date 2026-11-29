@@ -25,7 +25,7 @@ import {
   selectedNode,
   setNodeText
 } from "./canvas";
-import { singleLeaf } from "@oddsidian/shared/obsidian";
+import { callPlugins, singleLeaf } from "@oddsidian/shared/obsidian";
 import { askName, compose } from "./compose";
 import { commentMarkers, type MarkerHost, refreshEditorView } from "./editor";
 import { refreshRenderedBadges, renderMarkers } from "./reading";
@@ -306,6 +306,23 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     await this.openPanel({ thread: thread.id });
   }
 
+  /** Public, for Odd Tables: a comment on one cell of a `.table` file. */
+  async commentOnTableCell(file: TFile, row: string, col: string, quote: string) {
+    const first = await this.startThread("Comment on this cell", quote || undefined);
+    if (!first) return;
+    const thread = this.newThread(file.path, first, { anchor: "cell", row, col, ...(quote ? { quote } : {}) });
+    await this.store.save(thread);
+    await this.openPanel({ thread: thread.id });
+  }
+
+  /** Public, for Odd Tables: the open comments on cells of a table file. */
+  tableCellThreads(path: string): { id: string; row: string; col: string }[] {
+    return this.store
+      .forFile(path)
+      .filter((t) => !t.resolved && t.anchor === "cell" && t.row && t.col)
+      .map((t) => ({ id: t.id, row: t.row!, col: t.col! }));
+  }
+
   // ------------------------------------------------------------ replying, resolving
 
   async reply(id: string, text: string): Promise<boolean> {
@@ -420,6 +437,12 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
       }
       return;
     }
+    if (t.anchor === "cell") {
+      // Odd Tables' view shows the cell (public method on the view, if it's a table).
+      const reveal = (view as unknown as { revealCell?: unknown }).revealCell;
+      if (typeof reveal === "function") window.setTimeout(() => reveal.call(view, t.row, t.col), 50);
+      return;
+    }
     if (canvasOf(view)) {
       const nodeId = t.node ?? canvasNodeWithMarker(await this.app.vault.cachedRead(file), t.id);
       if (nodeId) window.setTimeout(() => focusNode(view, nodeId), 50);
@@ -465,6 +488,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     refreshRenderedBadges(this);
     this.renderHeaderActions();
     this.decorateCanvases();
+    callPlugins(this.app, "commentsChanged");
     const open = this.store.open().length;
     this.ribbon.setAttr("aria-label", open ? `Comments (${open} open)` : "Comments");
   }

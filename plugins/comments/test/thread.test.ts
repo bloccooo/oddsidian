@@ -210,3 +210,23 @@ describe("store", () => {
     expect(store.get("abc123")?.resolved).toBeUndefined();
   });
 });
+
+describe("table cell anchors", () => {
+  it("round-trips row and column ids", () => {
+    const text = serializeThread({
+      id: "abc123",
+      path: "Tasks.table",
+      anchor: "cell",
+      row: "r1",
+      col: "c1",
+      created: "2026-11-29T10:00:00.000Z",
+      messages: [{ author: "A", at: "2026-11-29T10:00:00.000Z", text: "hi" }]
+    });
+    const t = parseThread(text)!;
+    expect([t.anchor, t.row, t.col]).toEqual(["cell", "r1", "c1"]);
+  });
+
+  it("falls back to a file comment without a row", () => {
+    expect(parseThread('{"id":"abc123","path":"a.table","anchor":"cell","messages":[]}')!.anchor).toBe("file");
+  });
+});

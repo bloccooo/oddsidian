@@ -112,7 +112,13 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
   optional "one tag per row"); embedding `![[x.table]]` in notes **later**. Format: one JSON object
   per line (header, one line per column, one per row with stable ids, a view line); see the plugin
   README. Own sort/filter/group code (no TanStack: tiny data, easier to test). Undo/redo stack in
-  the view. Rewrites links in all `.table` files on rename. Next: user feedback round in Obsidian.
+  the view. Rewrites links in all `.table` files on rename.
+  **0.1.1 (first feedback round)**: row-number column (drag handle on hover), Enter = cell below /
+  Tab = next cell, **+** adds a Text column at once, the column's type icon opens a compact panel
+  (name, type, tag pills: `,`/`;` adds, double-click renames, × deletes with confirm, dot = colour)
+  instead of a modal, ⋯ on header hover, confirm before "one tag per row" drops tags, popovers
+  stay inside the window, group line fix, **cell comments** via odd-comments 0.1.4 (`cell` anchor;
+  plugins talk through `pluginMethod`/`callPlugins` in `shared/`).
 
 - **odd-edits 0.1.0 (built 2026-11-29, not yet tried in Obsidian)** + **odd-file-views 0.2.3**:
   `/` block menu, `@` file picker (link follows the vault's link settings), floating toolbar on

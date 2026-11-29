@@ -21,8 +21,9 @@ export interface CommentMessage {
  * - `marker`: a `[💬id]` marker in the file's text (md, or a canvas text card).
  * - `node`: a canvas card without text (picture, file, link, group), by node id.
  * - `file`: the whole file.
+ * - `cell`: a cell of an Odd Tables `.table` file, by row and column id.
  */
-export type Anchor = "marker" | "node" | "file";
+export type Anchor = "marker" | "node" | "file" | "cell";
 
 export interface Thread {
   id: string;
@@ -31,6 +32,9 @@ export interface Thread {
   anchor: Anchor;
   /** Canvas node id, for `node` anchors (and canvas text cards, for jumping to them). */
   node?: string;
+  /** Table row and column ids, for `cell` anchors. */
+  row?: string;
+  col?: string;
   /** The text the comment is about (shortened), shown above the thread. */
   quote?: string;
   /** ISO date. */
@@ -90,7 +94,10 @@ export function parseThread(text: string, fallbackId?: string): Thread | null {
       text: msg.text
     });
   }
-  const anchor: Anchor = r.anchor === "marker" || r.anchor === "node" ? r.anchor : "file";
+  const anchor: Anchor =
+    r.anchor === "marker" || r.anchor === "node" || (r.anchor === "cell" && typeof r.row === "string")
+      ? r.anchor
+      : "file";
   const thread: Thread = {
     id,
     path: r.path,
@@ -99,6 +106,8 @@ export function parseThread(text: string, fallbackId?: string): Thread | null {
     messages
   };
   if (typeof r.node === "string") thread.node = r.node;
+  if (typeof r.row === "string") thread.row = r.row;
+  if (typeof r.col === "string") thread.col = r.col;
   if (typeof r.quote === "string" && r.quote) thread.quote = r.quote;
   const res = r.resolved as Record<string, unknown> | undefined;
   if (res && typeof res === "object" && typeof res.at === "string") {
@@ -111,6 +120,8 @@ export function parseThread(text: string, fallbackId?: string): Thread | null {
 export function serializeThread(t: Thread): string {
   const out: Record<string, unknown> = { id: t.id, path: t.path, anchor: t.anchor };
   if (t.node) out.node = t.node;
+  if (t.row) out.row = t.row;
+  if (t.col) out.col = t.col;
   if (t.quote) out.quote = t.quote;
   out.created = t.created;
   if (t.resolved) out.resolved = { by: t.resolved.by, at: t.resolved.at };

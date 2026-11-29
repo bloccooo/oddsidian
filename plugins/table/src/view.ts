@@ -11,13 +11,15 @@ import {
   Scope,
   TextComponent,
   TextFileView,
+  type TFile,
   type WorkspaceLeaf,
   debounce,
   parseLinktext,
   setIcon
 } from "obsidian";
-import { ColumnModal, TYPE_ICONS, createPill } from "./column-modal";
-import { type Inline, parseInline } from "./inline";
+import { pluginMethod } from "@oddsidian/shared/obsidian";
+import { openColumnPopover } from "./column-popover";
+import { type Inline, parseInline, plainText } from "./inline";
 import {
   type CellValue,
   type Column,
@@ -43,12 +45,12 @@ import {
   nextTagColor,
   parseTable,
   serializeTable,
-  setCell,
-  updateColumn
+  setCell
 } from "./model";
 import { Popover, closePopover, justClosed } from "./popover";
 import { type Arranged, OP_LABELS, type RowGroup, VALUELESS_OPS, arrange, defaultOp } from "./query";
 import { LinkSuggest } from "./suggest";
+import { TYPE_ICONS, TYPE_LABELS, createPill } from "./ui";
 
 export const TABLE_VIEW_TYPE = "odd-table";
 export const TABLE_EXTENSION = "table";
@@ -57,10 +59,21 @@ const CODE_VIEW_TYPE = "odd-code";
 
 const DEFAULT_WIDTHS: Record<ColumnType, number> = { text: 220, longtext: 260, checkbox: 100, tags: 200, date: 140 };
 const MIN_WIDTH = 60;
-const HANDLE_WIDTH = 32;
+const HANDLE_WIDTH = 40;
 const ADD_WIDTH = 44;
-/** Columns Tab moves between while typing. */
-const TABBABLE: ColumnType[] = ["text", "longtext", "date"];
+/** Columns Tab moves between while typing (a checkbox has nothing to type). */
+const TABBABLE: ColumnType[] = ["text", "longtext", "date", "tags"];
+
+type Move = "up" | "down" | "left" | "right";
+interface CellRef {
+  row: string;
+  col: string;
+}
+
+/** Odd Comments' public methods (optional plugin). */
+type CellThreads = (path: string) => { id: string; row: string; col: string }[];
+type CommentOnCell = (file: TFile, row: string, col: string, quote: string) => Promise<void>;
+type OpenThread = (id: string) => void;
 
 const cellKey = (rowId: string, colId: string) => `${rowId}:${colId}`;
 const undoKey = () => (Platform.isMacOS ? "⌘Z" : "Ctrl+Z");
@@ -95,6 +108,8 @@ export class TableView extends TextFileView implements HoverParent {
   private drag: Drag | null = null;
   private scroller: HTMLElement | null = null;
   private resizedAt = 0;
+  /** Row ids in the order shown (collapsed groups left out), for Enter / Tab moves and row numbers. */
+  private order: string[] = [];
 
   constructor(leaf: WorkspaceLeaf) {
     super(leaf);
@@ -182,6 +197,11 @@ export class TableView extends TextFileView implements HoverParent {
       this.requestSave();
     }
     if (render) this.render();
+  }
+
+  /** For the column panel: one undoable edit, saved and redrawn. */
+  edit(fn: () => void) {
+    this.change(fn);
   }
 
   /** For the plugin's rename handler: fix links in the open table (an undoable edit). */
@@ -307,6 +327,7 @@ export class TableView extends TextFileView implements HoverParent {
     el.empty();
     this.cellEls.clear();
     this.rowEls.clear();
+    this.order = [];
     if (this.error) {
       this.scroller = null;
       this.renderError(el, this.error);
@@ -316,6 +337,7 @@ export class TableView extends TextFileView implements HoverParent {
     this.renderToolbar(el.createDiv({ cls: "odd-table-toolbar" }), arranged);
     this.scroller = el.createDiv({ cls: "odd-table-scroller" });
     this.renderTable(this.scroller, arranged);
+    this.decorateComments();
     this.scroller.scrollTop = top;
     this.scroller.scrollLeft = left;
   }
@@ -423,11 +445,22 @@ export class TableView extends TextFileView implements HoverParent {
 
   private renderHeader(tr: HTMLElement, col: Column, colEl: HTMLElement, table: HTMLElement) {
     const th = tr.createEl("th", { cls: "odd-table-th" });
+    th.dataset.col = col.id;
     const inner = th.createDiv({ cls: "odd-table-th-inner" });
-    setIcon(inner.createSpan({ cls: "odd-table-th-icon" }), TYPE_ICONS[col.type]);
+    const icon = inner.createSpan({
+      cls: "odd-table-th-icon",
+      attr: { "aria-label": `${TYPE_LABELS[col.type]}: click to change the column` }
+    });
+    setIcon(icon, TYPE_ICONS[col.type]);
+    icon.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openColumnPopover(this, icon, col.id);
+    });
     inner.createSpan({ cls: "odd-table-th-name", text: col.name || "Untitled" });
     const sort = this.table.view.sort.find((s) => s.col === col.id);
     if (sort) setIcon(inner.createSpan({ cls: "odd-table-th-sort" }), sort.desc ? "arrow-down" : "arrow-up");
+    const more = inner.createSpan({ cls: "odd-table-th-more", attr: { "aria-label": "Column options" } });
+    setIcon(more, "more-horizontal");
 
     th.addEventListener("click", (e) => {
       if ((e.target as HTMLElement).closest(".odd-table-resizer") || Date.now() - this.resizedAt < 300) return;
@@ -513,21 +546,25 @@ export class TableView extends TextFileView implements HoverParent {
   private renderRow(body: HTMLElement, row: Row, g: RowGroup) {
     const tr = body.createEl("tr", { cls: "odd-table-row" });
     this.rowEls.set(row.id, tr);
-    const handle = tr.createEl("td", { cls: "odd-table-handle" });
-    const grip = handle.createDiv({
-      cls: "odd-table-grip clickable-icon",
+    this.order.push(row.id);
+    // Row number like a spreadsheet; on hover it turns into the drag handle (click: row menu).
+    const handle = tr.createEl("td", {
+      cls: "odd-table-handle",
       attr: { "aria-label": "Drag to move\nClick for options" }
     });
-    setIcon(grip, "grip-vertical");
-    grip.addEventListener("click", () => this.rowMenu(row.id, g, grip));
+    handle.createSpan({ cls: "odd-table-rownum", text: String(this.order.length) });
+    setIcon(handle.createSpan({ cls: "odd-table-grip" }), "grip-vertical");
+    handle.addEventListener("click", () => this.rowMenu(row.id, g, handle));
     tr.addEventListener("contextmenu", (e) => {
       if ((e.target as HTMLElement).closest("input, textarea, a")) return;
       e.preventDefault();
-      this.rowMenu(row.id, g, null, e);
+      const cell = (e.target as HTMLElement).closest<HTMLElement>("td.odd-table-cell");
+      this.rowMenu(row.id, g, null, e, cell?.dataset.col);
     });
 
     for (const col of this.table.columns) {
       const td = tr.createEl("td", { cls: `odd-table-cell is-${col.type}` });
+      td.dataset.col = col.id;
       this.cellEls.set(cellKey(row.id, col.id), td);
       this.renderCell(td, row, col);
       td.addEventListener("click", (e) => this.onCellClick(e, td, row.id, col.id));
@@ -608,6 +645,73 @@ export class TableView extends TextFileView implements HoverParent {
     }
   }
 
+  // ---------- comments (Odd Comments, optional) ----------
+
+  /** A 💬 badge on cells that have open comments. Called after drawing and when comments change. */
+  decorateComments() {
+    for (const el of Array.from(this.contentEl.querySelectorAll(".odd-table-comment"))) el.remove();
+    for (const el of Array.from(this.contentEl.querySelectorAll(".has-comment"))) el.removeClass("has-comment");
+    const threads = pluginMethod<CellThreads>(this.app, "tableCellThreads");
+    const open = pluginMethod<OpenThread>(this.app, "openThread");
+    if (!threads || !this.file || this.error) return;
+    const byCell = new Map<string, string[]>();
+    for (const t of threads(this.file.path)) {
+      const key = cellKey(t.row, t.col);
+      byCell.set(key, [...(byCell.get(key) ?? []), t.id]);
+    }
+    for (const [key, ids] of byCell) {
+      const td = this.cellEls.get(key);
+      if (!td) continue;
+      td.addClass("has-comment");
+      const badge = td.createDiv({
+        cls: "odd-table-comment",
+        attr: { "aria-label": ids.length > 1 ? `${ids.length} comments` : "1 comment" }
+      });
+      setIcon(badge, "message-square");
+      badge.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (ids[0]) open?.(ids[0]);
+      });
+    }
+  }
+
+  /** Public, for Odd Comments: scrolls to a cell and flashes it. */
+  revealCell(rowId: string, colId: string) {
+    const g = arrange(this.table).groups.find((x) => x.rows.some((r) => r.id === rowId));
+    if (g && this.collapsed.delete(g.key)) this.render();
+    const td = this.cellEls.get(cellKey(rowId, colId));
+    if (!td) {
+      new Notice("This cell isn't shown: its row was deleted or is hidden by a filter.");
+      return;
+    }
+    td.scrollIntoView({ block: "center", inline: "nearest" });
+    td.removeClass("is-flashing");
+    void td.offsetWidth; // restart the animation
+    td.addClass("is-flashing");
+    window.setTimeout(() => td.removeClass("is-flashing"), 1600);
+  }
+
+  /** Text shown above a comment about a cell: "Column · value" (or the row's first text). */
+  private cellQuote(rowId: string, colId: string): string {
+    const row = findRow(this.table, rowId);
+    const col = findColumn(this.table, colId);
+    if (!row || !col) return "";
+    const v = row.cells[col.id];
+    let value = "";
+    if (col.type === "checkbox") value = v === true ? "✓" : "☐";
+    else if (col.type === "date" && typeof v === "string") value = formatDate(v);
+    else if (col.type === "tags" && Array.isArray(v)) {
+      value = v
+        .map((id) => col.options.find((o) => o.id === id)?.name ?? "")
+        .filter(Boolean)
+        .join(", ");
+    } else if (typeof v === "string") value = plainText(v);
+    const first = this.table.columns.find((c) => c.type === "text" && c.id !== col.id);
+    const rowName = first && typeof row.cells[first.id] === "string" ? plainText(row.cells[first.id] as string) : "";
+    const text = [rowName, `${col.name}: ${value || "(empty)"}`].filter(Boolean).join(" · ");
+    return text.length > 120 ? `${text.slice(0, 119)}…` : text;
+  }
+
   // ---------- menus ----------
 
   private columnMenu(col: Column, th: HTMLElement) {
@@ -677,9 +781,20 @@ export class TableView extends TextFileView implements HoverParent {
     menu.showAtPosition({ x: r.left, y: r.bottom });
   }
 
-  private rowMenu(rowId: string, g: RowGroup, anchor: HTMLElement | null, e?: MouseEvent) {
+  private rowMenu(rowId: string, g: RowGroup, anchor: HTMLElement | null, e?: MouseEvent, colId?: string) {
     const menu = new Menu();
     const index = () => this.table.rows.findIndex((r) => r.id === rowId);
+    const comment = pluginMethod<CommentOnCell>(this.app, "commentOnTableCell");
+    if (comment && colId && this.file) {
+      const file = this.file;
+      menu.addItem((i) =>
+        i
+          .setTitle("Comment on this cell")
+          .setIcon("message-square")
+          .onClick(() => void comment(file, rowId, colId, this.cellQuote(rowId, colId)))
+      );
+      menu.addSeparator();
+    }
     menu.addItem((i) =>
       i
         .setTitle("Insert above")
@@ -736,15 +851,18 @@ export class TableView extends TextFileView implements HoverParent {
     menu.showAtPosition({ x: r.left, y: r.bottom + 4 });
   }
 
+  /** The column panel, opened from the column's type icon. */
   private editColumn(colId: string) {
-    const col = findColumn(this.table, colId);
-    if (!col) return;
-    new ColumnModal(this.app, col, false, (draft) => this.change(() => updateColumn(this.table, draft))).open();
+    const icon = this.contentEl.querySelector<HTMLElement>(`th[data-col="${CSS.escape(colId)}"] .odd-table-th-icon`);
+    if (icon) openColumnPopover(this, icon, colId);
   }
 
+  /** A new Text column, right away (click its icon to change it). */
   private newColumn(index: number) {
-    const draft = makeColumn(this.table, "", "text");
-    new ColumnModal(this.app, draft, true, (col) => this.change(() => insertColumn(this.table, col, index))).open();
+    const taken = new Set(this.table.columns.map((c) => c.name.toLowerCase()));
+    let name = "Text";
+    for (let i = 2; taken.has(name.toLowerCase()); i++) name = `Text ${i}`;
+    this.change(() => insertColumn(this.table, makeColumn(this.table, name, "text"), index));
   }
 
   private insertRow(index: number, g: RowGroup) {
@@ -922,13 +1040,46 @@ export class TableView extends TextFileView implements HoverParent {
     if (row && col && td) this.renderCell(td, row, col);
   }
 
-  /** Tab / Shift+Tab: the next text-like cell in the row. */
-  private editNeighbour(rowId: string, colId: string, dir: 1 | -1) {
-    const cols = this.table.columns;
-    for (let i = cols.findIndex((c) => c.id === colId) + dir; i >= 0 && i < cols.length; i += dir) {
-      const c = cols[i]!;
-      if (TABBABLE.includes(c.type)) return this.startEdit(rowId, c.id);
+  /**
+   * The cell Enter (down), Shift+Enter (up), Tab (right) and Shift+Tab (left) go to, in the order
+   * shown. Tab skips checkboxes and wraps to the next / previous row. Worked out before saving
+   * the current cell, since saving may move its row (sorted or grouped tables).
+   */
+  private neighbour(rowId: string, colId: string, move: Move): CellRef | null {
+    const r = this.order.indexOf(rowId);
+    if (r < 0) return null;
+    if (move === "up" || move === "down") {
+      const next = this.order[r + (move === "down" ? 1 : -1)];
+      return next ? { row: next, col: colId } : null;
     }
+    const cols = this.table.columns.filter((c) => TABBABLE.includes(c.type) || c.id === colId);
+    const c = cols.findIndex((x) => x.id === colId);
+    const dir = move === "right" ? 1 : -1;
+    const sameRow = cols[c + dir];
+    if (sameRow && sameRow.id !== colId) return { row: rowId, col: sameRow.id };
+    const nextRow = this.order[r + dir];
+    const wrapCols = cols.filter((x) => TABBABLE.includes(x.type));
+    const wrapCol = dir === 1 ? wrapCols[0] : wrapCols[wrapCols.length - 1];
+    return nextRow && wrapCol ? { row: nextRow, col: wrapCol.id } : null;
+  }
+
+  private goTo(target: CellRef | null) {
+    if (!target) return;
+    this.cellEls.get(cellKey(target.row, target.col))?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    this.startEdit(target.row, target.col);
+  }
+
+  /** Enter / Tab handling shared by the inline editors. Returns true if the key was a move. */
+  private moveKey(e: KeyboardEvent, rowId: string, colId: string, finish: (commit: boolean) => void): boolean {
+    let move: Move | null = null;
+    if (e.key === "Enter") move = e.shiftKey ? "up" : "down";
+    else if (e.key === "Tab") move = e.shiftKey ? "left" : "right";
+    if (!move) return false;
+    e.preventDefault();
+    const target = this.neighbour(rowId, colId, move);
+    finish(true);
+    this.goTo(target);
+    return true;
   }
 
   private editText(td: HTMLElement, row: Row, col: Column) {
@@ -940,7 +1091,7 @@ export class TableView extends TextFileView implements HoverParent {
     input.value = original;
     const suggest = new LinkSuggest(this.app, input, () => this.file?.path ?? "");
     let done = false;
-    const finish = (commit: boolean, then?: () => void) => {
+    const finish = (commit: boolean) => {
       if (done) return;
       done = true;
       suggest.close();
@@ -948,21 +1099,14 @@ export class TableView extends TextFileView implements HoverParent {
       const value = input.value.trim();
       if (commit && value !== original) this.setValue(row.id, col.id, value);
       else this.redrawCell(row.id, col.id);
-      then?.();
     };
     this.editing = { key, finish };
     input.addEventListener("keydown", (e) => {
-      if (e.isComposing) return;
-      if (e.key === "Enter") {
-        e.preventDefault();
-        finish(true);
-      } else if (e.key === "Escape") {
+      if (e.isComposing || this.moveKey(e, row.id, col.id, finish)) return;
+      if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
         finish(false);
-      } else if (e.key === "Tab") {
-        e.preventDefault();
-        finish(true, () => this.editNeighbour(row.id, col.id, e.shiftKey ? -1 : 1));
       }
     });
     input.addEventListener("blur", () => finish(true));
@@ -1004,6 +1148,11 @@ export class TableView extends TextFileView implements HoverParent {
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         pop.close();
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        const target = this.neighbour(row.id, col.id, e.shiftKey ? "left" : "right");
+        pop.close();
+        this.goTo(target);
       }
     });
     this.editing = {
@@ -1172,7 +1321,9 @@ export class TableView extends TextFileView implements HoverParent {
         drawList();
       } else if (e.key === "Tab") {
         e.preventDefault();
+        const target = this.neighbour(row.id, col.id, e.shiftKey ? "left" : "right");
         pop.close();
+        this.goTo(target);
       }
     });
     this.editing = {
@@ -1200,13 +1351,12 @@ export class TableView extends TextFileView implements HoverParent {
     setIcon(clear, "x");
     let done = false;
     let lastKey = 0;
-    const finish = (commit: boolean, then?: () => void) => {
+    const finish = (commit: boolean) => {
       if (done) return;
       done = true;
       if (this.editing?.key === key) this.editing = null;
       if (commit && input.value !== original) this.setValue(row.id, col.id, input.value || undefined);
       else this.redrawCell(row.id, col.id);
-      then?.();
     };
     this.editing = { key, finish };
     clear.addEventListener("mousedown", (e) => {
@@ -1216,16 +1366,11 @@ export class TableView extends TextFileView implements HoverParent {
     });
     input.addEventListener("keydown", (e) => {
       lastKey = Date.now();
-      if (e.key === "Enter") {
-        e.preventDefault();
-        finish(true);
-      } else if (e.key === "Escape") {
+      if (this.moveKey(e, row.id, col.id, finish)) return;
+      if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
         finish(false);
-      } else if (e.key === "Tab") {
-        e.preventDefault();
-        finish(true, () => this.editNeighbour(row.id, col.id, e.shiftKey ? -1 : 1));
       }
     });
     // A day picked in the calendar (not typed) is final.

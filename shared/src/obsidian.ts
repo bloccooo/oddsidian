@@ -94,3 +94,31 @@ export function announceFilesAdded(app: App, paths: string[]): void {
     }
   }
 }
+
+/**
+ * The public method `name` of the first enabled plugin that has one, bound to it (or null).
+ * How Odd plugins use each other without hard dependencies, e.g. Odd Tables asks Odd Comments
+ * for `commentOnTableCell`. Private plugin registry, guarded.
+ */
+export function pluginMethod<F extends (...args: never[]) => unknown>(app: App, name: string): F | null {
+  const plugins = (app as unknown as { plugins?: { plugins?: Record<string, unknown> } }).plugins?.plugins ?? {};
+  for (const plugin of Object.values(plugins)) {
+    const fn = (plugin as Record<string, unknown> | null)?.[name];
+    if (typeof fn === "function") return fn.bind(plugin) as F;
+  }
+  return null;
+}
+
+/** Calls the public method `name` on every enabled plugin that has one (errors are logged). */
+export function callPlugins(app: App, name: string, ...args: unknown[]): void {
+  const plugins = (app as unknown as { plugins?: { plugins?: Record<string, unknown> } }).plugins?.plugins ?? {};
+  for (const plugin of Object.values(plugins)) {
+    const fn = (plugin as Record<string, unknown> | null)?.[name];
+    if (typeof fn !== "function") continue;
+    try {
+      fn.apply(plugin, args);
+    } catch (e) {
+      console.warn(`[oddsidian] a plugin's ${name}() failed`, e);
+    }
+  }
+}

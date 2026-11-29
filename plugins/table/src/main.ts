@@ -33,6 +33,13 @@ export default class TablePlugin extends Plugin {
     this.registerEvent(this.app.vault.on("rename", (file, oldPath) => void this.onRename(file, oldPath)));
   }
 
+  /** Odd Comments tells us when threads change: refresh the 💬 badges on cells. */
+  commentsChanged() {
+    for (const leaf of this.app.workspace.getLeavesOfType(TABLE_VIEW_TYPE)) {
+      if (leaf.view instanceof TableView) leaf.view.decorateComments();
+    }
+  }
+
   /** Odd Explorer's "New…" menu. */
   newFileKinds(): NewFileKind[] {
     return [{ title: "Table", icon: "table", create: (folder) => void this.createTable(folder) }];

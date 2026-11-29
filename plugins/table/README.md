@@ -10,7 +10,7 @@ level checklist…). Never meant for big data.
   _New table_ command. It starts with a Name and a Tags column and three empty rows.
 - **Cells**: click to edit.
   - _Text_: one line. `**bold**`, `*italic*`, `[[links]]` (typing `[[` suggests files) and
-    URLs. Enter saves, Escape cancels, Tab moves to the next cell.
+    URLs. Escape cancels.
   - _Long text_: shows one line in the table; clicking opens a small editor over the cell.
     ⌘/Ctrl+Enter, Escape or a click outside saves.
   - _Checkbox_: click to tick.
@@ -18,17 +18,30 @@ level checklist…). Never meant for big data.
     search, or type a new name to add it. _One tag per row_ in the column settings makes it a
     single choice.
   - _Date_: a calendar; the × clears it.
-- **Columns**: click a header for _Edit column…_ (name, type, tag options), sort, filter, group,
-  insert, delete. Drag a header to move it, drag its right edge to resize (double-click the edge
-  to reset). Changing a type converts the values (tags ↔ text "A, B", text "yes" → ticked…).
-- **Rows**: the ⋮⋮ handle on the left: drag to move, click for _Insert above/below_,
-  _Duplicate_, _Delete_ (right-click a row works too). _New row_ at the bottom; when grouped,
+  - **Moving while typing**: Enter saves and edits the cell below (Shift+Enter: above), Tab the
+    next cell to the right (Shift+Tab: left), wrapping to the next row; checkboxes are skipped.
+- **Columns**: **+** adds a Text column at once. Click a column's **type icon** for a small panel:
+  name, type, and for tags the options: type them separated by `,` or `;` (or press +),
+  double-click one to rename, × deletes it (asks first if rows use it), the coloured dot changes
+  its colour (new ones get one automatically). _One tag per row_ asks first if rows have several.
+  Click the rest of the header (or its ⋯) for sort, filter, group, insert, delete. Drag a header
+  to move it, drag its right edge to resize (double-click the edge to reset). Changing a type
+  converts the values (tags ↔ text "A, B", text "yes" → ticked…).
+- **Rows**: numbered on the left like a spreadsheet. On hover the number becomes a handle: drag to
+  move, click for _Insert above/below_, _Duplicate_, _Delete_ (right-click a row works too). _New row_ at the bottom; when grouped,
   each group has its own, and the new row starts in that group.
 - **Sort / Filter / Group** (toolbar): saved in the file, so the **whole team sees the same
   view**. Several sorts (later ones break ties); filters must all match; grouping by tags uses
   each row's first tag (in option order) and shows every option. Rows can't be dragged while
   sorted, and only within their group while grouped.
 - **Undo**: ⌘/Ctrl+Z and ⌘/Ctrl+Shift+Z (any change, including sorting and resizing).
+
+## Comments on cells
+
+With Odd Comments installed, right-click a cell → _Comment on this cell_. Cells with open
+comments show a 💬 in their corner (click it to open the thread); clicking the comment in the
+Comments panel opens the table and flashes the cell. The thread remembers the row and column ids,
+so it follows the cell when rows are sorted or moved.
 
 ## File format
 
@@ -59,6 +72,9 @@ graph don't see links inside tables.
 ## Private APIs
 
 - `app.viewRegistry` (is Odd File Views' code view there, for _Open as text_). Guarded.
+- `app.plugins.plugins` (through `pluginMethod` / `callPlugins` in `shared/`) to reach Odd
+  Comments' `commentOnTableCell`, `tableCellThreads`, `openThread`; it calls our
+  `commentsChanged()` and the view's `revealCell()`. Without Odd Comments, no comment items.
 
 Everything else is public API: `TextFileView`, `Menu`, `Modal`/`Setting`, `hover-link`,
 Obsidian's suggestion CSS classes for the `[[` list.

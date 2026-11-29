@@ -18,14 +18,23 @@ let lastClosed = { kind: "", at: 0 };
 export class Popover {
   readonly el: HTMLElement;
   private closed = false;
+  /** Where the anchor was when opened (it may be redrawn away while the panel is open). */
+  private readonly rect: DOMRect;
+  private readonly resize: ResizeObserver;
 
   constructor(private opts: PopoverOptions) {
     current?.close();
     current = this;
     const doc = opts.anchor.ownerDocument;
     this.el = doc.body.createDiv({ cls: `odd-table-popover ${opts.cls}` });
-    if (opts.minWidth) this.el.style.minWidth = `${Math.round(opts.minWidth)}px`;
+    const win = doc.defaultView ?? window;
+    this.rect = opts.anchor.getBoundingClientRect();
+    this.el.style.maxWidth = `${win.innerWidth - 16}px`;
+    if (opts.minWidth) this.el.style.minWidth = `${Math.round(Math.min(opts.minWidth, win.innerWidth - 16))}px`;
     this.place();
+    // Content is usually added after opening, and grows (filters, tags): keep it inside the window.
+    this.resize = new ResizeObserver(() => this.place());
+    this.resize.observe(this.el);
     doc.addEventListener("mousedown", this.onDown, true);
     this.el.addEventListener("keydown", this.onKey);
   }
@@ -36,7 +45,7 @@ export class Popover {
 
   /** Positions the panel at its anchor, kept inside the window. Call again after the content grows. */
   place() {
-    const r = this.opts.anchor.getBoundingClientRect();
+    const r = this.rect;
     const win = this.opts.anchor.ownerDocument.defaultView ?? window;
     const top = this.opts.placement === "over" ? r.top : r.bottom + 4;
     this.el.style.left = `${Math.round(r.left)}px`;
@@ -45,13 +54,14 @@ export class Popover {
     if (box.right > win.innerWidth - 8) this.el.style.left = `${Math.max(8, win.innerWidth - 8 - box.width)}px`;
     if (box.bottom > win.innerHeight - 8) {
       const above = (this.opts.placement === "over" ? r.bottom : r.top - 4) - box.height;
-      this.el.style.top = `${Math.max(8, above)}px`;
+      this.el.style.top = `${Math.max(8, Math.min(above, win.innerHeight - 8 - box.height))}px`;
     }
   }
 
   close() {
     if (this.closed) return;
     this.closed = true;
+    this.resize.disconnect();
     this.opts.anchor.ownerDocument.removeEventListener("mousedown", this.onDown, true);
     this.el.remove();
     if (current === this) current = null;

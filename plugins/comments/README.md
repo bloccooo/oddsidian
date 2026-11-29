@@ -14,6 +14,8 @@ Notes to teammates that get dealt with and then disappear.
 - **A canvas card**: right-click the card → _Add comment_. Text cards get the 💬 mark at the end
   of their text; picture/file/link cards are remembered by their id and show a 💬 badge on the
   corner.
+- **A table cell** (Odd Tables): right-click the cell → _Comment on this cell_. The cell shows a 💬
+  in its corner; the thread remembers the row and column (`"anchor": "cell", "row", "col"`).
 - **Comments panel** (💬 in the left ribbon, or the 💬 N button at the top of a page with open
   comments): _This page_ shows the threads of the open file, in page order, with a reply box
   (Enter sends, Shift+Enter new line) and ✓ _Resolve_. _All open_ shows the same cards for every
@@ -45,7 +47,7 @@ One JSON file per thread, so two people commenting at once never edit the same f
 ```
 
 `anchor` is `marker` (a `[💬id]` in the text of a note or canvas text card), `node` (a canvas
-card, `node` = its id) or `file`. `path` is updated when files are renamed in Obsidian; when a
+card, `node` = its id), `cell` (an Odd Tables cell, `row` + `col` ids) or `file`. `path` is updated when files are renamed in Obsidian; when a
 teammate renamed it (git shows delete + create), the thread is found again by its marker. Being a
 dot-folder, `.comments/` isn't indexed by Obsidian: the plugin reads it directly and re-checks on
 window focus, on file-system events and every 10 s, so teammates' comments show up after a sync.

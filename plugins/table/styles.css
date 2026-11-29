@@ -90,7 +90,6 @@
   color: var(--text-muted);
   font-weight: var(--font-normal);
 }
-.odd-table thead th.odd-table-corner,
 .odd-table thead th.odd-table-add-col {
   border-bottom-color: transparent;
 }
@@ -108,12 +107,31 @@
   overflow: hidden;
 }
 .odd-table-th-icon,
-.odd-table-th-sort {
+.odd-table-th-sort,
+.odd-table-th-more {
   display: flex;
   flex-shrink: 0;
   color: var(--text-faint);
   --icon-size: var(--icon-xs);
   --icon-stroke: var(--icon-xs-stroke-width);
+}
+.odd-table-th-icon {
+  margin-left: calc(var(--size-2-2) * -1);
+  padding: var(--size-2-2);
+  border-radius: var(--radius-s);
+}
+.odd-table-th-icon:hover {
+  color: var(--text-normal);
+  background-color: var(--background-modifier-hover);
+}
+.odd-table-th-more {
+  margin-left: auto;
+  padding: var(--size-2-1);
+  border-radius: var(--radius-s);
+  opacity: 0;
+}
+.odd-table-th:hover .odd-table-th-more {
+  opacity: 1;
 }
 .odd-table-th-sort {
   color: var(--text-accent);
@@ -148,22 +166,34 @@ body.odd-table-resizing {
 .odd-table-row:hover td:not(.odd-table-handle):not(.odd-table-filler) {
   background-color: var(--table-row-background-hover, var(--background-modifier-hover));
 }
-.odd-table td.odd-table-handle,
 .odd-table td.odd-table-filler {
   border-bottom-color: transparent;
   padding: 0;
 }
-.odd-table-grip {
-  display: flex;
-  justify-content: center;
-  padding: var(--size-2-1);
+/* Row numbers, like a spreadsheet; the drag handle replaces the number on hover */
+.odd-table td.odd-table-handle {
+  padding: 0;
+  text-align: center;
   color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
   cursor: grab;
-  opacity: 0;
+  user-select: none;
+}
+.odd-table-grip {
+  display: none;
+  justify-content: center;
+  color: var(--text-muted);
   --icon-size: var(--icon-s);
 }
 .odd-table-row:hover .odd-table-grip {
-  opacity: 1;
+  display: flex;
+}
+.odd-table-row:hover .odd-table-rownum {
+  display: none;
+}
+.odd-table td.odd-table-handle:hover {
+  background-color: var(--background-modifier-hover);
 }
 .odd-table-row.is-dragging {
   opacity: 0.4;
@@ -301,6 +331,10 @@ body.odd-table-resizing {
   font-weight: var(--font-normal);
 }
 
+.odd-table tr.odd-table-group + tr.odd-table-row td:not(.odd-table-filler) {
+  border-top: 1px solid var(--table-border-color, var(--background-modifier-border));
+}
+
 /* "New row" line */
 .odd-table tr.odd-table-new-row td {
   border-bottom: none;
@@ -310,7 +344,7 @@ body.odd-table-resizing {
   display: inline-flex;
   align-items: center;
   gap: var(--size-2-3);
-  margin-left: calc(32px + var(--size-2-2));
+  margin-left: calc(40px + var(--size-2-2));
   padding: var(--size-2-2) var(--size-4-2);
   border-radius: var(--radius-s);
   color: var(--text-faint);
@@ -518,16 +552,18 @@ body.odd-table-resizing {
 }
 .odd-table-rule {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--size-4-2);
   margin-bottom: var(--size-4-2);
 }
 .odd-table-rule .dropdown {
   max-width: 160px;
+  min-width: 0;
 }
 .odd-table-rule input.odd-table-rule-text,
 .odd-table-rule input.odd-table-rule-date {
-  flex: 1;
+  flex: 1 1 120px;
   min-width: 100px;
 }
 .odd-table-rule .clickable-icon {
@@ -558,14 +594,198 @@ body.odd-table-resizing {
   max-width: 420px;
 }
 
-/* ---------- column dialog ---------- */
+/* ---------- column panel (from the type icon) ---------- */
 
-.odd-table-option-setting .setting-item-name {
-  display: flex;
-  min-width: 0;
+.odd-table-colpop {
+  width: 280px;
+  padding: var(--size-2-3);
 }
-.odd-table-option-setting .setting-item-control input[type="text"] {
-  width: 160px;
+.odd-table-colpop input.odd-table-colpop-name {
+  width: 100%;
+  margin-bottom: var(--size-2-3);
+  font-size: var(--font-ui-small);
+}
+.odd-table-colpop-label {
+  padding: var(--size-2-3) var(--size-2-3) var(--size-2-1);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+.odd-table-colpop-item {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-2-2) var(--size-2-3);
+  border-radius: var(--radius-s);
+  cursor: var(--cursor);
+}
+.odd-table-colpop-item:hover {
+  background-color: var(--background-modifier-hover);
+}
+.odd-table-colpop-icon,
+.odd-table-colpop-check {
+  display: flex;
+  color: var(--text-muted);
+  --icon-size: var(--icon-s);
+}
+.odd-table-colpop-check {
+  margin-left: auto;
+}
+.odd-table-colpop-item.is-active .odd-table-colpop-text {
+  font-weight: var(--font-medium);
+}
+.odd-table-tag-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-2-2);
+  margin: 0 var(--size-2-3);
+  padding: var(--size-2-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background-color: var(--background-primary);
+}
+.odd-table-tag-editor:focus-within {
+  border-color: var(--background-modifier-border-focus);
+}
+.odd-table-tag-editor input.odd-table-tag-search,
+.odd-table-tag-editor input.odd-table-tag-search:focus,
+.odd-table-tag-editor input.odd-table-tag-search:hover {
+  flex: 1;
+  min-width: 60px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  font-size: var(--font-ui-small);
+}
+.odd-table-tag-plus {
+  padding: var(--size-2-1);
+  --icon-size: var(--icon-xs);
+}
+.odd-table-edit-pill {
+  padding-left: var(--size-2-3);
+}
+.odd-table-pill-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: var(--cursor);
+}
+.odd-table-swatch {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-color: rgb(var(--odd-pill-rgb));
+  cursor: var(--cursor);
+}
+.odd-table-pill[data-color="gray"] .odd-table-swatch {
+  opacity: 0.4;
+}
+.odd-table-swatch:hover {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-hover);
+}
+input.odd-table-pill-input,
+input.odd-table-pill-input:focus {
+  height: 18px;
+  padding: 0 2px;
+  border: none;
+  background: var(--background-primary);
+  font-size: var(--font-ui-smaller);
+}
+.odd-table-palette {
+  display: none;
+  flex-wrap: wrap;
+  gap: var(--size-2-3);
+  margin: var(--size-2-3) var(--size-2-3) 0;
+  padding: var(--size-2-3);
+}
+.odd-table-palette.is-open {
+  display: flex;
+}
+.odd-table-palette-dot {
+  --odd-pill-rgb: var(--mono-rgb-100);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: rgb(var(--odd-pill-rgb));
+  cursor: var(--cursor);
+}
+.odd-table-palette-dot[data-color="gray"] {
+  opacity: 0.4;
+}
+.odd-table-palette-dot.is-active {
+  box-shadow:
+    0 0 0 2px var(--background-primary),
+    0 0 0 4px var(--interactive-accent);
+}
+.odd-table-palette-dot[data-color="red"] {
+  --odd-pill-rgb: var(--color-red-rgb);
+}
+.odd-table-palette-dot[data-color="orange"] {
+  --odd-pill-rgb: var(--color-orange-rgb);
+}
+.odd-table-palette-dot[data-color="yellow"] {
+  --odd-pill-rgb: var(--color-yellow-rgb);
+}
+.odd-table-palette-dot[data-color="green"] {
+  --odd-pill-rgb: var(--color-green-rgb);
+}
+.odd-table-palette-dot[data-color="cyan"] {
+  --odd-pill-rgb: var(--color-cyan-rgb);
+}
+.odd-table-palette-dot[data-color="blue"] {
+  --odd-pill-rgb: var(--color-blue-rgb);
+}
+.odd-table-palette-dot[data-color="purple"] {
+  --odd-pill-rgb: var(--color-purple-rgb);
+}
+.odd-table-palette-dot[data-color="pink"] {
+  --odd-pill-rgb: var(--color-pink-rgb);
+}
+.odd-table-colpop-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--size-2-3);
+  padding: var(--size-2-2) var(--size-2-3);
+  color: var(--text-muted);
+}
+
+/* ---------- comments on cells (Odd Comments) ---------- */
+
+.odd-table td.odd-table-cell {
+  position: relative;
+}
+.odd-table-comment {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: flex;
+  padding: 1px;
+  border-radius: var(--radius-s);
+  color: var(--text-accent);
+  background-color: var(--background-primary);
+  cursor: var(--cursor);
+  --icon-size: var(--icon-xs);
+}
+.odd-table-comment:hover {
+  background-color: var(--background-modifier-hover);
+}
+.odd-table td.odd-table-cell.has-comment {
+  padding-right: 22px;
+}
+@keyframes odd-table-flash {
+  from {
+    background-color: rgba(var(--color-yellow-rgb), 0.35);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.odd-table td.odd-table-cell.is-flashing {
+  animation: odd-table-flash 1.6s ease-out;
 }
 
 /* ---------- damaged file ---------- */
