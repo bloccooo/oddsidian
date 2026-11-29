@@ -1,7 +1,7 @@
 # Handoff: team Obsidian plugins + relay
 
 Originally written at the end of a planning-only session; **§0 is the live status**
-(updated 2026-11-29 after the first build session). §1–§6 are the agreed design.
+(last updated 2026-11-29, end of the quick-wins + comments session). §1–§6 are the agreed design.
 Repo: `~/github/oddsidian` → `github.com/bloccooo/oddsidian` (**public**).
 How-to (dev commands, releasing, installer): see [README.md](README.md).
 
@@ -15,7 +15,7 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
   `<id>-<version>` whenever a plugin's `manifest.json` version is new) and `CI Build`
   (relay Docker image → `ghcr.io/bloccooo/oddsidian-relay:sha-*`).
 - **Plugin ids are namespaced `odd-*`.** The manager only ever touches `odd-*` plugins.
-- **odd-git-sync 0.2.0** (released). Git CLI, always `main`/`origin`.
+- **odd-git-sync** (released, now 0.2.4). Git CLI, always `main`/`origin`.
   - One **Sync** ribbon button = commit all (message prompt only if there are changes,
     prefilled "edits", Enter sends) → fetch → rebase → push. Badge = files not synced,
     purple dot = teammates' changes to get, spins while busy, red on error.
@@ -33,7 +33,7 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
     conflicts: rebase aborted cleanly, plain-language message, nothing lost.
   - 19 integration tests against real git (bare remote + 2 clones), incl. conflicts,
     discard, repair. Tests force `user.useConfigOnly` to behave like CI Linux.
-- **odd-manager 0.1.1** (released). Reads `.obsidian/team-plugins.json`, downloads
+- **odd-manager** (released, now 0.1.2). Reads `.obsidian/team-plugins.json`, downloads
   pinned versions from the relay, enables them (non-persistent `app.plugins.enablePlugin`),
   disables `odd-*` plugins removed from the lock. Settings: relay URL (data.json,
   committed), team token (localStorage), table with pin/unpin, **Install now**,
@@ -49,59 +49,73 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
   `app.json` (link updating, all extensions, attachments → `Media/`), `core-plugins.json`,
   `community-plugins.json`, lock file, manager `data.json` (relay URL).
 
-- **Quick wins (2026-11-29, written, NOT yet tried in Obsidian, all 0.1.0, unreleased).**
-  Unit tests cover the pure logic only; the in-app behaviour is untested.
-  - `odd-file-views`: CodeMirror 6 code/text view (legacy-modes colouring with Obsidian's
-    `--code-*` colours, line numbers, multi-cursor, search, fold; extension list in settings,
-    shared). HTML runner (sandboxed `srcdoc` iframe without `allow-same-origin`, `<base>` →
-    folder resource URL for relative assets, reloads on save, code ↔ page buttons). `.figma`
-    files (`{name,url}` JSON), New Figma link (command + folder menu), optional thumbnail via
-    personal Figma token (localStorage).
-  - `odd-xlsx`: SheetJS 0.20.3 (from cdn.sheetjs.com, the npm `xlsx` is stale), sheet tabs,
-    merged cells, column widths, sticky headers, selectable text, copy sheet as TSV, open in
-    default app. Max 5000 rows × 200 columns. No colours/fonts (community SheetJS has none).
-  - `odd-gallery`: gallery view (folder, include subfolders, size slider), lightbox, folder
-    click opens it when ≥3 images and ≥60% of files are images (setting), ```` ```gallery ````
-    block (paths, wiki-links, `size:`, `subfolders:`).
-  - `odd-file-info`: right-sidebar tab; non-note files switch to it only if the sidebar is
-    open, and opening a note again restores the previous tab (private `selectTab`/`currentTab`).
-  - `odd-explorer`: hidden files toggle (eye button in the explorer header, personal) that
-    feeds dot-files into the vault via the **private `vault.onChange`** (rescans on focus,
-    vault events, every 15 s; `.git` and the config dir never shown; patterns in settings).
-    Paste files: ⌘V in the explorer / folder menu, reads Electron clipboard (macOS
-    NSFilenamesPboardType + public.file-url, Windows CF_HDROP/FileNameW, Linux uri-list),
-    copied picture → PNG. Page icons: `icon:` frontmatter, emoji picker (unicode-emoji-json),
-    button before `inlineTitleEl` (private), explorer icons via generated `<style>` on
-    `data-path`.
-  - Build: externals narrowed to what Obsidian ships, so extra CodeMirror packages get bundled.
+- **Quick-win plugins + comments (2026-11-29)**: built, tried by the user in Obsidian over
+  two feedback rounds, released and pinned in cembro. Current versions (`manifest.json`):
 
-- **First round of testing feedback (2026-11-29), fixed, not yet re-tested in Obsidian:**
-  git-sync 0.2.3 (extension tag right-aligned, sync marks fixed width), file-views 0.2.0
-  (own line tokenizer + CSS classes instead of CodeMirror's HighlightStyle, because colours
-  didn't show in Obsidian; probably a version mismatch with the CodeMirror Obsidian ships;
-  `@codemirror/streamparser` is bundled; Figma uses Figma's public embed, no token; no "open
-  in default app" header buttons), xlsx 0.2.0 (CSV/TSV tables, "Edit as text"), explorer 0.2.0
-  (single click never leaves Obsidian: unknown files → code view if text, else a placeholder
-  page; double-click → default app except notes/canvas/code/CSV; `.git` and `.obsidian` shown,
-  only their heavy parts hidden; quiet properties + icon-only pages hide the block),
-  gallery 0.1.1 (opens in the current tab as the active, navigable page).
+  | Plugin | Version | State |
+  |---|---|---|
+  | odd-git-sync | 0.2.4 | released, pinned |
+  | odd-manager | 0.1.2 | released (committed in cembro) |
+  | odd-file-views | 0.2.1 | released, pinned |
+  | odd-xlsx | 0.2.0 | released, pinned |
+  | odd-explorer | 0.2.1 | released, pinned |
+  | odd-gallery | 0.1.1 | released, pinned |
+  | odd-file-info | 0.1.1 | released, pinned |
+  | odd-comments | 0.1.2 | **not pushed at handoff** (cembro pins 0.1.1); check `git status` / releases |
 
-- **odd-comments 0.1.0 (2026-11-29, written, NOT yet tried in Obsidian, unreleased).** Design from §5:
-  `[💬id]` marker after the selection (or end of line) → badge in live preview / reading view /
-  canvas text cards (raw text when the cursor touches it, coloured in source mode, tinted line);
-  one JSON per thread in `.comments/` (`anchor`: marker / node / file, `quote`, messages),
-  resolved → `.comments/archive/`, deleted after 30 days on startup. Panel: "This page" (page
-  order, reply box, jump, resolve; resolved list with reopen) and "All open" (by file, jump).
-  Header "💬 N" button, ribbon icon, editor / file / canvas-card menus, commands. Renames update
-  `path`; orphan threads (teammate renamed the file) are found again by marker. `.comments/` is
-  re-scanned on focus, vault `raw` events (private) and every 10 s. Name: localStorage, falls back
-  to git-sync's. Canvas via private API (guarded, falls back to whole-file). git-sync labels
-  `.comments/` files and says "update comments" in commit messages (in the unreleased 0.2.3).
-  Not done: editing/deleting messages, mentions, explorer badges, share-site hiding of markers.
+  The user confirmed working: syntax colouring, dot-files, single vs double click, Figma files,
+  gallery selection, quiet properties, file info, xlsx, HTML preview. Each plugin has a
+  `README.md` (purpose, how it works, private APIs used) — read those for details.
+  - `odd-file-views`: CodeMirror 6 view for code/text files (extension list in settings,
+    shared). Colouring = **our own line tokenizer** (`src/code/tokenize.ts`, legacy-modes
+    stream parsers from the bundled `@codemirror/streamparser`) emitting `odd-tok-*` CSS
+    classes; CodeMirror's `HighlightStyle` did NOT show in Obsidian (version mismatch with
+    the CodeMirror Obsidian ships), so don't go back to it. Dot-files/Dockerfile/Makefile by
+    name. HTML runner (sandboxed `srcdoc` iframe, `<base>` → folder resource URL, reload on
+    save, code ↔ page). `.figma` files (`{name,url}` JSON) with Figma's public embed
+    (`figma.com/embed?embed_host=oddsidian&url=…`, no token), loaded only after clicking
+    **Load preview**.
+  - `odd-xlsx`: SheetJS 0.20.3 (from cdn.sheetjs.com; npm `xlsx` is stale). xlsx/xls/ods +
+    CSV/TSV as tables ("Edit as text" → odd-code). Max 5000 rows × 200 cols. No colours.
+  - `odd-gallery`: folder → gallery view (current tab, active and navigable), lightbox,
+    ```` ```gallery ```` block.
+  - `odd-file-info`: right-sidebar tab, auto-selected for non-note files when the sidebar is
+    open; previous tab restored when going back to a note.
+  - `odd-explorer`: hidden-files eye button (personal; private `vault.onChange` feeds
+    dot-files in; `.git`/`.obsidian` shown, only heavy parts hidden by patterns). Paste files
+    (Electron clipboard per OS). Page icons (`icon:` frontmatter, emoji picker). Single click
+    never leaves Obsidian (no view → odd-code if text, else the `odd-other-file` placeholder);
+    double-click → OS default app (not for notes/canvas/code/CSV). "Quiet properties" CSS.
+  - `odd-comments`: design in §5. `[💬id]` markers → badges; one JSON per thread in
+    `.comments/` (archive + 30-day cleanup). Panel "This page" / "All open" (same cards, the
+    latter grouped by file headers); clicking a card jumps to the spot; reply ("Reply…",
+    Enter sends), Resolve/Reopen. Header button on every page: selected text / canvas card →
+    comment on it; else page with open comments → "💬 N" opens panel; else comment on the
+    whole page. Not done: editing/deleting messages, mentions, explorer badges, share-site
+    hiding of markers. Canvas parts use private API (guarded).
+  - git-sync labels `.comments/` files and says "update comments" in commit messages.
 
 - **Pinned Obsidian version: 1.15.1** (`TESTED_OBSIDIAN_VERSION` in `shared/`). Odd Manager's
   settings show it at the top and warn when the running Obsidian differs. Bump it only after
   re-testing the plugins (several use private APIs) on the new version.
+
+### Lessons / conventions (learned the hard way, keep following them)
+- **Settings tabs: every text in a `Setting` row** (`setName`/`setDesc`, fragments for code
+  samples), never free `createDiv`/`<p>` text: the user finds it misaligned.
+- **Plain-language UI** for non-technical teammates; short labels ("Reply…", "Resolve").
+- **Personal data** (names, tokens, show-hidden toggle) → localStorage via `loadLocal`
+  (`@oddsidian/shared/obsidian`); `data.json` is committed and shared with the team.
+- **Sidebar tabs: use `singleLeaf(app, type)`** (`shared/src/obsidian.ts`). It finds the tab
+  by saved view state (deferred/reloading tabs included) and closes duplicates. Plain
+  `getLeavesOfType` + `getRightLeaf` created duplicate/ghost tabs after plugin updates.
+- **`FileView.canAcceptExtension` must be narrow.** Obsidian keeps a tab's view when it
+  accepts the next file; the explorer placeholder returning `true` trapped videos/code/CSV.
+- **esbuild externals** = only what Obsidian ships (see `scripts/build-plugins.mjs`);
+  everything else (legacy-modes, streamparser…) is bundled.
+- Private APIs are always guarded and listed in each plugin README.
+- Release flow: bump `manifest.json` version → user commits + pushes (CI releases) → cembro:
+  Odd Manager → **Update all** → user pushes cembro. The agent never commits or pushes.
+- Before handing back: `pnpm format && pnpm lint && pnpm test && pnpm build-plugins`.
 
 ### Team vault
 - **"cembro"**, local `~/oddsidian/cembro`, remote on our **Gitea**:
@@ -137,11 +151,11 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
    canvas semantic merge by node/edge id, per-file current/incoming for others.
 3. Manager: third-party plugins in the lock file (see "No plugin drift").
 4. Relay: Gitea webhook → pull vault → share site; presence WebSocket; per-user auth.
-5. Try the quick-win plugins in Obsidian, fix, release (bump not needed for the first 0.1.0),
-   pin them in the manager.
-6. **Images plugin** (§5 "Images: resize + WebP"), after the quick-win round is done.
-   Then block editing, tables.
-7. **Try odd-comments in Obsidian** (canvas parts especially: private API), fix, release, pin.
+5. **Release odd-comments 0.1.2** if not done (header button, click-to-jump cards, unified
+   "All open" list) and have the user try it, canvas parts especially.
+6. **Images plugin** (§5 "Images: resize + WebP"): the next feature the user asked for.
+   Open questions listed there; confirm them with the user first.
+7. Then block editing / colour syntax (§5), then tables.
 
 ---
 
@@ -304,13 +318,16 @@ They can be shared **per file, not per individual setting**.
 ## 5. Backlog (agreed, after git-sync)
 
 Rough effort: easy = days, medium = 1-2 weeks, design-heavy = multi-week.
+✅ = built (the original wording is kept as the design record; §0 and the plugin READMEs
+describe what was actually built, which sometimes differs, e.g. Figma uses the public embed
+with no token, and hidden files are a show/hide toggle for dot-files).
 
-**xlsx preview** (easy). Existing plugins are ugly and try to do too much. Wanted:
+✅ **xlsx preview** (easy). Existing plugins are ugly and try to do too much. Wanted:
 read-only, sane decent UI, **copyable text**, plus a button to open the original in the
 OS default app (`app.openWithDefaultApp`). SheetJS. Exact Excel formatting (merged cells,
 colours) is a nice-to-have.
 
-**Code file viewer/editor** (easy). For code-like files (`.ts`, `.js`, `.py`, `.json`,
+✅ **Code file viewer/editor** (easy). For code-like files (`.ts`, `.js`, `.py`, `.json`,
 `.gd`, `.cs`, `.shader`…): CodeMirror 6 view with basic highlighting, line numbers,
 multi-cursor, small conveniences. **No formatting, linting or language servers.**
 
@@ -318,20 +335,20 @@ multi-cursor, small conveniences. **No formatting, linting or language servers.*
 files already open with the OS app on a single click). Renaming extensions from the
 explorer is **not crucial; maybe later**.
 
-**"Technical files" toggle** in the explorer. Dot-files (`.gitignore`, `.gitattributes`,
+✅ **"Technical files" toggle** in the explorer. Dot-files (`.gitignore`, `.gitattributes`,
 `.comments/`) are already hidden by Obsidian. The toggle would hide/show other technical
 files (configurable patterns). Later.
 
-**Figma links as files** (easy). A `.figma` file (small JSON holding the URL and a name)
+✅ **Figma links as files** (easy). A `.figma` file (small JSON holding the URL and a name)
 that appears in the explorer. Its view mainly shows the name and an open link; optionally
 an embed preview (needs a Figma login inside Obsidian, medium) or a thumbnail via the
 Figma API with a token (safer).
 
-**HTML runner** (easy). The user vibe-codes self-contained HTML sketches; they should open
+✅ **HTML runner** (easy). The user vibe-codes self-contained HTML sketches; they should open
 as a page inside Obsidian (Chromium). Use a sandboxed iframe with no Node access.
 Relative assets can be resolved via Obsidian resource paths if needed later.
 
-**Comments** (design-heavy). The user's design:
+✅ **Comments** (design-heavy). The user's design:
 - Can comment on a whole file, a section of an md, or a section/node of a canvas.
 - **Explicit marker in the file, footnote-style**, that links to a comment thread. Use our
   own readable syntax, e.g. `[💬c7f3a]`, **not real footnote syntax** `[^id]` (Obsidian
@@ -372,17 +389,17 @@ links with convenient UI.
   accepts that it won't render outside Obsidian (except on our share site).
 - **Admonitions/banners = native Obsidian callouts** (`> [!warning]`), offered in the menu.
 
-**Paste files into the explorer** (medium, nice-to-have, not critical). Copy a file in the
+✅ **Paste files into the explorer** (medium, nice-to-have, not critical). Copy a file in the
 OS, paste into the explorer → copied into that vault folder. Needs OS-specific clipboard
 reading (macOS `public.file-url` / `NSFilenamesPboardType`, Windows `FileNameW`). Drag &
 drop from the OS already works natively.
 
-**Emoji iconizer** (easy). A button next to the title of the open document opens an emoji
+✅ **Emoji iconizer** (easy). A button next to the title of the open document opens an emoji
 picker. Originally the user wanted the emoji inserted as the first glyph of the title, but
 since the title IS the filename (renaming → link rewrites and git churn), we agreed on an
 **`icon:` frontmatter property** that is displayed (title area, probably the explorer too).
 
-**Image gallery** (easy).
+✅ **Image gallery** (easy).
 - Clicking an image folder (or a command) opens a gallery view: quick scrolling, click an
   image to inspect it.
 - In md, a **code block** renders the folder as an image grid (agreed over the
@@ -417,7 +434,7 @@ this edits notes and image files, and the encoder is a heavy dependency).
   - Open questions: keep the original somewhere (git history already has it)? Convert files
     that are already WebP but too big (downscale only)?
 
-**File info panel** (easy). When a binary/non-md file is opened or selected, automatically
+✅ **File info panel** (easy). When a binary/non-md file is opened or selected, automatically
 select an Info tab in the right sidebar (if the sidebar is open): size, created, modified,
 image resolution, video duration, and so on.
 
@@ -437,7 +454,8 @@ file). Unsupported codecs (ProRes, some HEVC) fall back to the OS default app. N
 3. ✅ Manager plugin + lock file (+ one-liner installer).
 4. Relay skeleton (registry endpoint first, then webhook/share, then presence).
    ✅ registry, runs locally; not deployed yet.
-5. Quick wins: file info, html runner, code viewer, xlsx, gallery, figma, iconizer.
+5. ✅ Quick wins: file info, html runner, code viewer, xlsx, gallery, figma, iconizer,
+   hidden files, paste files (released, tried by the user).
 6. Images plugin: drag-to-resize embeds, auto WebP conversion.
 7. Block editing / colour syntax.
-8. Comments, then tables.
+8. ✅ Comments (built early, released). Then tables.

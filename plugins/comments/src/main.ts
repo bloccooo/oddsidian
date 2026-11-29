@@ -12,7 +12,8 @@ import {
   TFile,
   type View,
   type WorkspaceLeaf,
-  debounce
+  debounce,
+  setIcon
 } from "obsidian";
 import {
   type CanvasNode,
@@ -485,7 +486,11 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     }
   }
 
-  /** A "💬 N" button in the header of every open file that has open comments. */
+  /**
+   * A comment button in the header of every open file: "💬 N" opens the panel when the file has
+   * open comments, otherwise it adds a comment on the whole page. With text selected (or a canvas
+   * card), it always comments on that instead.
+   */
   private renderHeaderActions() {
     const alive = new Set<FileView>();
     this.app.workspace.iterateAllLeaves((leaf) => {
@@ -495,19 +500,39 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
       const count = view.file ? this.store.forFile(view.file.path).filter((t) => !t.resolved).length : 0;
       let el = this.headerActions.get(view);
       if (!el) {
-        if (!count) return;
-        el = view.addAction("message-square", "Comments", () => {
-          if (view.file) void this.openPanel({});
-        });
+        el = view.addAction("message-square-plus", "Add comment", () => void this.onHeaderAction(view));
         el.addClass("odd-comments-header-action");
-        el.createSpan({ cls: "odd-comments-header-count" });
         this.headerActions.set(view, el);
       }
-      el.toggle(count > 0);
-      el.querySelector(".odd-comments-header-count")?.setText(String(count));
-      el.setAttr("aria-label", count === 1 ? "1 open comment" : `${count} open comments`);
+      el.toggle(Boolean(view.file));
+      el.empty();
+      setIcon(el, count ? "message-square" : "message-square-plus");
+      if (count) el.createSpan({ cls: "odd-comments-header-count", text: String(count) });
+      el.setAttr(
+        "aria-label",
+        count
+          ? `${count === 1 ? "1 open comment" : `${count} open comments`} (with text selected: comment on it)`
+          : "Add comment (on the selected text, or on the whole page)"
+      );
     });
     for (const view of [...this.headerActions.keys()]) if (!alive.has(view)) this.headerActions.delete(view);
+  }
+
+  private async onHeaderAction(view: FileView) {
+    const file = view.file;
+    if (!file) return;
+    if (view instanceof MarkdownView && view.getMode() === "source" && view.editor.somethingSelected()) {
+      await this.commentOnSelection(view.editor, file);
+      return;
+    }
+    const node = canvasOf(view) ? selectedNode(view) : null;
+    if (node) {
+      await this.commentOnCard(view, file, node);
+      return;
+    }
+    const open = this.store.forFile(file.path).some((t) => !t.resolved);
+    if (open) await this.openPanel({});
+    else await this.commentOnFile(file);
   }
 }
 
@@ -545,9 +570,15 @@ class CommentsSettingTab extends PluginSettingTab {
       .setName("Comment on a whole file or a canvas card")
       .setDesc("Right-click a file in the file list, or a card on a canvas → Add comment.");
     new Setting(containerEl)
+      .setName("The comment button")
+      .setDesc(
+        "At the top right of every page. With text or a canvas card selected it comments on that, " +
+          "otherwise on the whole page. When the page has open comments it shows how many and opens them."
+      );
+    new Setting(containerEl)
       .setName("Reply and resolve")
       .setDesc(
-        "The Comments panel (💬 in the left ribbon) shows the open page's comments and all open comments. " +
+        "The Comments panel (💬 in the left ribbon) shows the open page's comments and all open comments; click one to jump to it. " +
           "Resolve a comment when it's dealt with: its mark disappears from the page, and it's deleted for " +
           "good after a month."
       );

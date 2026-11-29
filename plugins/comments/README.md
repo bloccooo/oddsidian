@@ -8,13 +8,16 @@ Notes to teammates that get dealt with and then disappear.
   comment get a yellow edge in the editor.
 - **A whole file**: right-click it in the file list → _Add comment_ (works for any file: pictures,
   spreadsheets…), or _Comment on this page_ in the Comments panel.
+- **The comment button** at the top right of every page: with text selected (in the editor) or a
+  canvas card selected, it comments on that; otherwise it comments on the whole page. When the
+  page has open comments it shows 💬 N and opens them instead.
 - **A canvas card**: right-click the card → _Add comment_. Text cards get the 💬 mark at the end
   of their text; picture/file/link cards are remembered by their id and show a 💬 badge on the
   corner.
 - **Comments panel** (💬 in the left ribbon, or the 💬 N button at the top of a page with open
   comments): _This page_ shows the threads of the open file, in page order, with a reply box
-  (Enter sends, Shift+Enter new line), ⌖ _Show in the page_ and ✓ _Resolve_. _All open_ lists every
-  unresolved comment in the vault by file; click one to jump to it.
+  (Enter sends, Shift+Enter new line) and ✓ _Resolve_. _All open_ shows the same cards for every
+  unresolved comment in the vault, grouped by file. Click a card to jump to the commented spot.
 - **Resolve** removes the 💬 mark from the page and moves the thread to the resolved list (under
   _Resolved_ in the panel, with _Reopen_). Resolved threads are deleted after a month (checked when
   Obsidian starts).

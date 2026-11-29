@@ -166,7 +166,7 @@ export class CommentsView extends ItemView {
             : "No comments here."
       });
     }
-    for (const t of open) this.card(root, t);
+    for (const t of open) this.card(root, t, this.fileText);
 
     if (resolved.length) {
       const toggle = root.createDiv({ cls: "odd-comments-resolved-toggle" });
@@ -178,7 +178,7 @@ export class CommentsView extends ItemView {
       };
       if (this.showResolved) {
         root.createDiv({ cls: "odd-comments-hint", text: "Resolved comments are deleted after a month." });
-        for (const t of resolved) this.card(root, t);
+        for (const t of resolved) this.card(root, t, this.fileText);
       }
     }
   }
@@ -190,15 +190,22 @@ export class CommentsView extends ItemView {
     return t.path.endsWith(".md") ? "The whole page" : "The whole file";
   }
 
-  private card(root: HTMLElement, t: Thread) {
+  /** A thread: target, messages, reply box. Clicking it shows the commented spot. */
+  private card(root: HTMLElement, t: Thread, fileText: string | null) {
     const card = root.createDiv({ cls: "odd-comment-card", attr: { "data-id": t.id } });
     card.toggleClass("is-focused", t.id === this.focusedId);
     card.toggleClass("is-resolved", Boolean(t.resolved));
-    card.addEventListener("click", () => {
-      if (this.focusedId === t.id) return;
+    card.addEventListener("click", (e) => {
+      // Typing a reply or selecting text to copy isn't "go there".
+      if ((e.target as HTMLElement).closest("textarea, button, .clickable-icon")) return;
+      if (window.getSelection()?.toString()) return;
       this.focusedId = t.id;
-      for (const c of Array.from(root.querySelectorAll(".odd-comment-card.is-focused"))) c.removeClass("is-focused");
+      for (const c of Array.from(this.contentEl.querySelectorAll(".odd-comment-card.is-focused"))) {
+        c.removeClass("is-focused");
+      }
       card.addClass("is-focused");
+      // On "This page", a whole-page comment is already "shown"; elsewhere, open its file.
+      if (t.anchor !== "file" || this.mode === "all") void this.plugin.jumpTo(t);
     });
 
     const head = card.createDiv({ cls: "odd-comment-card-head" });
@@ -214,11 +221,10 @@ export class CommentsView extends ItemView {
         run();
       };
     };
-    if (t.anchor !== "file") action("crosshair", "Show in the page", () => void this.plugin.jumpTo(t));
     if (t.resolved) action("rotate-ccw", "Reopen", () => void this.plugin.reopen(t.id));
-    else action("check", "Resolve (done, hide it)", () => void this.plugin.resolve(t.id));
+    else action("check", "Resolve", () => void this.plugin.resolve(t.id));
 
-    if (!t.resolved && t.anchor === "marker" && this.fileText !== null && !this.fileText.includes(markerText(t.id))) {
+    if (!t.resolved && t.anchor === "marker" && fileText !== null && !fileText.includes(markerText(t.id))) {
       card.createDiv({
         cls: "odd-comments-hint",
         text: "The marked text was removed from the page (or isn't synced yet)."
@@ -247,7 +253,7 @@ export class CommentsView extends ItemView {
 
     const area = card.createEl("textarea", {
       cls: "odd-comment-reply",
-      attr: { placeholder: "Reply… (Enter sends)", rows: "1", "data-id": t.id }
+      attr: { placeholder: "Reply…", rows: "1", "data-id": t.id }
     });
     area.value = this.drafts.get(t.id) ?? "";
     const grow = () => {
@@ -281,7 +287,6 @@ export class CommentsView extends ItemView {
     }
     const byFile = new Map<string, Thread[]>();
     for (const t of open) byFile.set(t.path, [...(byFile.get(t.path) ?? []), t]);
-    const now = new Date();
     for (const path of [...byFile.keys()].sort((a, b) => a.localeCompare(b))) {
       const threads = byFile.get(path)!.sort((a, b) => a.created.localeCompare(b.created));
       const file = this.app.vault.getFileByPath(path);
@@ -292,25 +297,8 @@ export class CommentsView extends ItemView {
       if (folder) title.createSpan({ cls: "odd-comments-group-folder", text: folder });
       if (!file) title.createSpan({ cls: "odd-comments-group-folder", text: "(file missing)" });
       title.createSpan({ cls: "odd-comments-group-count", text: String(threads.length) });
-
-      for (const t of threads) {
-        const row = group.createDiv({ cls: "odd-comments-row" });
-        const first = t.messages[0];
-        const line = row.createDiv({ cls: "odd-comments-row-text" });
-        line.createSpan({ cls: "odd-comment-author", text: `${first?.author || "Someone"}: ` });
-        line.createSpan({ text: first?.text ?? "" });
-        const meta = row.createDiv({ cls: "odd-comments-row-meta" });
-        const last = t.messages[t.messages.length - 1];
-        const replies = t.messages.length - 1;
-        meta.setText(
-          [replies ? `${replies} repl${replies === 1 ? "y" : "ies"}` : "", last ? timeAgo(last.at, now) : ""]
-            .filter(Boolean)
-            .join(" · ")
-        );
-        row.onclick = () => {
-          void this.plugin.jumpTo(t).then(() => this.focusThread(t.id));
-        };
-      }
+      // Same cards as "This page". Only the shown page's text is at hand for the "mark removed" hint.
+      for (const t of threads) this.card(group, t, path === this.filePath ? this.fileText : null);
     }
   }
 }

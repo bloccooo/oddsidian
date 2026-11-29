@@ -57,7 +57,8 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
   it big; ← → to browse. In a note: a ` ```gallery ` block with a folder path inside.
 - **File info**: when you open a picture, video or other non-note file, the right sidebar shows its
   size, dates, resolution or length.
-- **Comments**: select text → right-click → _Add comment_ (or right-click a file or a canvas card).
+- **Comments**: select text → right-click → _Add comment_, or the comment button at the top right of
+  a page (comments on the selection, or the whole page). Right-click a file or a canvas card works too.
   A 💬 mark shows where; the Comments panel (💬 in the left ribbon) has replies, _Resolve_ and a list
   of every open comment. Resolved comments vanish after a month.
 - **Explorer extras**: single click opens files in Obsidian, **double-click** opens pictures,
