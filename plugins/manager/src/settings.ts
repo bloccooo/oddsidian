@@ -1,15 +1,32 @@
-import { MANAGER_PLUGIN_ID, TESTED_OBSIDIAN_VERSION, compareVersions } from "@oddsidian/shared";
+import { MANAGER_PLUGIN_ID, TESTED_OBSIDIAN_VERSION, compareVersions, shortCommit } from "@oddsidian/shared";
 import { type App, Notice, PluginSettingTab, Setting, apiVersion } from "obsidian";
 import type ManagerPlugin from "./main";
 
 /** Saved in data.json, which is committed: shared by the whole team. No secrets here. */
 export interface ManagerSettings {
+  /** Relay features (share site, later presence) and plugin downloads through the relay. */
+  useRelay: boolean;
   relayUrl: string;
+  /** This vault's name on the relay (`cembro`): must match the relay's vault list. */
+  vault: string;
 }
 
 export const DEFAULT_SETTINGS: ManagerSettings = {
-  relayUrl: ""
+  useRelay: false,
+  relayUrl: "",
+  vault: ""
 };
+
+/** Reads data.json. Older versions had only `relayUrl`: a set URL means the relay was in use. */
+export function loadManagerSettings(raw: unknown): ManagerSettings {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Record<keyof ManagerSettings, unknown>>;
+  const relayUrl = typeof r.relayUrl === "string" ? r.relayUrl : "";
+  return {
+    useRelay: typeof r.useRelay === "boolean" ? r.useRelay : relayUrl !== "",
+    relayUrl,
+    vault: typeof r.vault === "string" ? r.vault : ""
+  };
+}
 
 export class ManagerSettingTab extends PluginSettingTab {
   constructor(
@@ -33,29 +50,11 @@ export class ManagerSettingTab extends PluginSettingTab {
       );
     if (!same) version.descEl.addClass("mod-warning");
 
-    new Setting(containerEl)
-      .setName("Relay URL")
-      .setDesc("Shared with the team (saved in the vault).")
-      .addText((t) =>
-        t
-          .setPlaceholder("https://oddsidian.blocco.studio")
-          .setValue(this.plugin.settings.relayUrl)
-          .onChange(async (v) => {
-            this.plugin.settings.relayUrl = v.trim();
-            await this.plugin.saveSettings();
-          })
-      );
+    this.displayRelay(containerEl.createDiv());
 
+    new Setting(containerEl).setName("Team plugins").setHeading();
     new Setting(containerEl)
-      .setName("Team token")
-      .setDesc("Personal to this device; never saved in the vault. Ask a teammate for it.")
-      .addText((t) => {
-        t.inputEl.type = "password";
-        t.setValue(this.plugin.token).onChange((v) => this.plugin.saveToken(v));
-      });
-
-    new Setting(containerEl)
-      .setName("Team plugins")
+      .setName("Pinned versions")
       .setDesc("Pinned versions live in .obsidian/team-plugins.json. Push it after changes so teammates get them.")
       .addButton((b) => b.setButtonText("Refresh").onClick(() => void this.loadTable(tableEl)))
       .addButton((b) =>
@@ -80,6 +79,93 @@ export class ManagerSettingTab extends PluginSettingTab {
 
     const tableEl = containerEl.createDiv();
     void this.loadTable(tableEl);
+  }
+
+  /** The Relay section: one connection used by every Odd plugin that needs the relay. */
+  private displayRelay(el: HTMLElement) {
+    el.empty();
+    const s = this.plugin.settings;
+    new Setting(el).setName("Relay").setHeading();
+    new Setting(el)
+      .setName("Use relay features")
+      .setDesc(
+        "The relay is the team's server. It publishes shared pages (Odd Share) and will show who's online. " +
+          "When on, team plugins are also downloaded through it. When off, they come straight from GitHub. " +
+          "Shared with the team."
+      )
+      .addToggle((t) =>
+        t.setValue(s.useRelay).onChange(async (v) => {
+          s.useRelay = v;
+          await this.plugin.saveSettings();
+          this.displayRelay(el);
+        })
+      );
+    if (!s.useRelay) return;
+
+    new Setting(el)
+      .setName("Relay URL")
+      .setDesc("Shared with the team (saved in the vault).")
+      .addText((t) =>
+        t
+          .setPlaceholder("https://oddsidian.blocco.studio")
+          .setValue(s.relayUrl)
+          .onChange(async (v) => {
+            s.relayUrl = v.trim();
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(el)
+      .setName("Vault name")
+      .setDesc("This vault's name on the relay, as set up on the server (for example cembro). Shared with the team.")
+      .addText((t) =>
+        t
+          .setPlaceholder("cembro")
+          .setValue(s.vault)
+          .onChange(async (v) => {
+            s.vault = v.trim().toLowerCase();
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(el)
+      .setName("Team token")
+      .setDesc("Personal to this device; never saved in the vault. Ask a teammate for it.")
+      .addText((t) => {
+        t.inputEl.type = "password";
+        t.setValue(this.plugin.token).onChange((v) => this.plugin.saveToken(v));
+      });
+
+    const check = new Setting(el)
+      .setName("Connection")
+      .setDesc("Check that the relay knows this vault and accepts the token.")
+      .addButton((b) =>
+        b.setButtonText("Check").onClick(async () => {
+          check.descEl.removeClass("mod-warning");
+          check.setDesc("Checking…");
+          const problem = this.plugin.relaySetupProblem();
+          if (problem) {
+            check.setDesc(problem);
+            check.descEl.addClass("mod-warning");
+            return;
+          }
+          try {
+            const st = await this.plugin.vaultStatus();
+            if (st.error) {
+              check.setDesc(`Connected, but the relay can't get the vault from git: ${st.error}`);
+              check.descEl.addClass("mod-warning");
+            } else if (!st.head) {
+              check.setDesc("Connected. The relay is still getting a first copy of the vault.");
+            } else {
+              const when = st.pulledAt ? new Date(st.pulledAt).toLocaleString() : "?";
+              check.setDesc(`Connected ✓ The relay has the vault up to ${shortCommit(st.head)} (updated ${when}).`);
+            }
+          } catch (e) {
+            check.setDesc(e instanceof Error ? e.message : String(e));
+            check.descEl.addClass("mod-warning");
+          }
+        })
+      );
   }
 
   private async loadTable(el: HTMLElement) {

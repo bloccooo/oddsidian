@@ -1,4 +1,4 @@
-import { isCommentPath, isProfilePath, isSettingsPath } from "./file-state";
+import { isCommentPath, isProfilePath, isSettingsPath, isSharePath } from "./file-state";
 import type { FileChange } from "./git/status";
 
 const MAX_LENGTH = 72;
@@ -61,12 +61,14 @@ export function suggestCommitMessage(changes: FileChange[]): string {
   const hidden = changes.filter((c) => isSettingsPath(c.path));
   const comments = hidden.some((c) => isCommentPath(c.path));
   const profiles = hidden.some((c) => isProfilePath(c.path));
-  const settings = hidden.some((c) => !isCommentPath(c.path) && !isProfilePath(c.path));
+  const shares = hidden.some((c) => isSharePath(c.path));
+  const settings = hidden.some((c) => !isCommentPath(c.path) && !isProfilePath(c.path) && !isSharePath(c.path));
   if (changes.length === 0) return "edits";
   // e.g. "update comments, update vault settings".
   const extra = [
     comments ? "update comments" : "",
     profiles ? "update team profiles" : "",
+    shares ? "update shares" : "",
     settings ? "update vault settings" : ""
   ]
     .filter(Boolean)

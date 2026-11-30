@@ -7,7 +7,7 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
 
 ---
 
-## 0. Current status (2026-11-29)
+## 0. Current status (2026-11-30)
 
 ### Built and working
 - **Monorepo** (pnpm workspace, TS, one esbuild script for all plugins, prettier,
@@ -151,6 +151,30 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
   **odd-git-sync 0.2.6**: name/email from the profile when it has an email; `.people/` labelled
   "Team profile", commit message "update team profiles". Next: **presence** (§5) uses these profiles.
 
+- **Odd Share + share site v1 + relay settings (built 2026-11-30, not yet tried; local test steps
+  in [todo.md](todo.md))**. User: "localhost docker relay first", the real deploy waits until
+  the v1 of the suite is done.
+  - **Odd Manager 0.2.0**: _Relay_ section with a **"Use relay features"** toggle (committed),
+    relay URL, **vault name** (committed, must match the relay's vault list), team token
+    (local), **Check** button (`GET /api/vaults/:vault`). Public `oddRelay()` →
+    `relayConnection(app)` in `shared/obsidian`; `oddRelayChanged()` callback. Old data.json
+    with only `relayUrl` → toggle on. **Toggle off → plugins download straight from GitHub
+    releases** (public repo; `registryFromTags`/`githubAssetUrl` in `shared/registry`); the vault
+    template now ships with it off.
+  - **odd-git-sync 0.2.7**: public `oddPushFiles(paths, message)` (no prompt; waits if busy),
+    calls `oddPushed()` on every plugin after any push; `.shares/` labelled "Share", commit
+    message "update shares".
+  - **odd-share 0.1.0** (`plugins/share/`, README there): `.shares/<slug>.json`, Share… menus
+    (file, folder, multi-select, command), Shares panel, header globe, explorer globe, push +
+    publish on every change, rename follow, site name setting.
+  - **Share site v1** (`relay/src/site/`): `/<vault>/s/<slug>-<token>/…`, everything from the
+    relay's clone (`git ls-files` per commit), same 404 page for anything not reachable,
+    listed vs embedded-only files, notes via `shared/src/markdown.ts` (markdown-it 15),
+    images/PDF/video/audio/text/other, folders (+ folder note, picture grid), sidebar tree,
+    downloads + byte ranges. No scripts; strict CSP; raw SVG/HTML/text served sandboxed;
+    symlinks refused; `Referrer-Policy: no-referrer` (the token is in the URL).
+  - Not done (SHARE-SITE.md phase 4 leftovers): zip downloads, render cache, code highlighting.
+
 ### Lessons / conventions (learned the hard way, keep following them)
 - **Settings tabs: every text in a `Setting` row** (`setName`/`setDesc`, fragments for code
   samples), never free `createDiv`/`<p>` text: the user finds it misaligned.
@@ -193,7 +217,9 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
   releases and keep the relay for share site + presence (where auth matters).
 
 ### Not done / next
-0. **Next for Claude: presence**, the user's pick (2026-11-29). Plan, protocol, roadmap
+0. **Odd Share (2026-11-30)**: have the user try it (todo.md), fix feedback, then share-site
+   phases 4 leftovers → 5 → 6. Then **presence** (P0 is done).
+   Previously: **presence**, the user's pick (2026-11-29). Plan, protocol, roadmap
    (P0–P4) and **open questions to ask first** in [PRESENCE.md](PRESENCE.md). Starts with P0
    (vault name + relay connection shared through Odd Manager), which Odd Share also needs.
    First, have the user try **odd-identity 0.1.0** (+ comments 0.1.5, git-sync 0.2.6) in cembro:
@@ -215,7 +241,12 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
    private `workspace.leftRibbon.items`, ids like `canvas:…`), add options to hide the
    **Command palette** and **Quick switcher** icons of the left ribbon. Check their item ids in
    the running Obsidian (probably `command-palette:…` / `switcher:…`); add a settings row each.
-7. **New backlog picked by the user (2026-11-29)**, designs in §5: soft lock (part of presence,
+7. **Odd File Views: SVG support** (user, 2026-11-30). Today `.svg` is only in the code
+   file list (`plugins/file-views/src/code/languages.ts`, shown as XML text). Wanted: see the
+   picture, with a switch to the code like the HTML runner (picture ↔ code, reload on save).
+   Show it safely: as an `<img>` (scripts in the SVG don't run), not inlined into the page.
+   Check how this fits with Obsidian's own SVG image view and Odd Explorer's single-click rules.
+8. **New backlog picked by the user (2026-11-29)**, designs in §5: soft lock (part of presence,
    see PRESENCE.md), **odd-doctor** (checks + broken links, all in its settings tab), git-sync
    **big file warning**, **odd-activity** (recap of what happened), **mentions** in comments
    (ribbon icon while you have unchecked mentions). Other brainstormed ideas (page

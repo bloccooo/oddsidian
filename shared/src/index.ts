@@ -4,3 +4,7 @@ export * from "./semver";
 export * from "./obsidian-version";
 export * from "./people";
 export * from "./vaults";
+export * from "./relay";
+export * from "./shares";
+export * from "./links";
+export * from "./filetypes";

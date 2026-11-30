@@ -1,16 +1,27 @@
 import {
   API_PATHS,
+  GITHUB_REPO,
   LOCKFILE_NAME,
   MANAGER_PLUGIN_ID,
   type PluginFile,
+  RELAY_CHANGED,
+  REQUIRED_PLUGIN_FILES,
   type Registry,
+  type RelayConnection,
   type TeamLockfile,
+  VAULT_API_PATHS,
+  type VaultStatus,
   compareVersions,
+  githubAssetUrl,
+  normalizeRelayUrl,
   parseLockfile,
+  registryFromTags,
+  relayProblem,
   serializeLockfile
 } from "@oddsidian/shared";
-import { Notice, Platform, Plugin, type PluginManifest, requestUrl } from "obsidian";
-import { DEFAULT_SETTINGS, type ManagerSettings, ManagerSettingTab } from "./settings";
+import { callPlugins } from "@oddsidian/shared/obsidian";
+import { Notice, Platform, Plugin, type PluginManifest, debounce, requestUrl } from "obsidian";
+import { DEFAULT_SETTINGS, type ManagerSettings, ManagerSettingTab, loadManagerSettings } from "./settings";
 
 /** Obsidian's private plugin manager (not in the public typings). */
 interface PrivatePlugins {
@@ -41,7 +52,7 @@ export default class ManagerPlugin extends Plugin {
   private running = false;
 
   override async onload() {
-    this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<ManagerSettings> | null) };
+    this.settings = loadManagerSettings(await this.loadData());
     this.token = (this.app.loadLocalStorage(TOKEN_KEY) as string | null) ?? "";
     this.addSettingTab(new ManagerSettingTab(this.app, this));
 
@@ -61,11 +72,47 @@ export default class ManagerPlugin extends Plugin {
 
   async saveSettings() {
     await this.saveData(this.settings);
+    this.relayChanged();
   }
 
   saveToken(token: string) {
     this.token = token.trim();
     this.app.saveLocalStorage(TOKEN_KEY, this.token);
+    this.relayChanged();
+  }
+
+  /** Tells the other plugins (Odd Share, later Odd Presence) once typing has settled. */
+  private relayChanged = debounce(() => callPlugins(this.app, RELAY_CHANGED), 800, true);
+
+  // ------------------------------------------------------------ public API (see shared/relay)
+
+  /** The relay connection for the other Odd plugins; null when relay features are off or incomplete. */
+  oddRelay(): RelayConnection | null {
+    if (!this.settings.useRelay) return null;
+    const c = { url: normalizeRelayUrl(this.settings.relayUrl), vault: this.settings.vault.trim(), token: this.token };
+    return relayProblem(c) ? null : c;
+  }
+
+  /** What's missing for relay features, in plain language (null = ready or turned off). */
+  relaySetupProblem(): string | null {
+    if (!this.settings.useRelay) return null;
+    return relayProblem({ url: this.settings.relayUrl, vault: this.settings.vault, token: this.token });
+  }
+
+  /** The relay's copy of this vault, to check the connection from the settings. */
+  async vaultStatus(): Promise<VaultStatus> {
+    const c = this.oddRelay();
+    if (!c) throw new Error(this.relaySetupProblem() ?? "Relay features are off.");
+    const res = await requestUrl({
+      url: c.url + VAULT_API_PATHS.status(c.vault),
+      headers: { Authorization: `Bearer ${c.token}` },
+      throw: false
+    });
+    if (res.status === 401) {
+      throw new Error("The relay refused the token for this vault. Check the vault name and the token.");
+    }
+    if (res.status >= 400) throw new Error(`Relay error ${res.status}`);
+    return res.json as VaultStatus;
   }
 
   private get plugins(): PrivatePlugins {
@@ -80,15 +127,22 @@ export default class ManagerPlugin extends Plugin {
     return `${this.app.vault.configDir}/plugins/${id}`;
   }
 
-  // -------------------------------------------------------------------- relay
+  // -------------------------------------------------------------------- downloads
+  // With relay features on, plugins come through the relay (registry cached there).
+  // Otherwise straight from the public GitHub releases, no token needed.
+
+  /** Where plugins are downloaded from, for the settings tab. */
+  get downloadSource(): "relay" | "github" {
+    return this.settings.useRelay ? "relay" : "github";
+  }
 
   private relayUrl(path: string) {
-    const base = this.settings.relayUrl.trim().replace(/\/+$/, "");
-    if (!base) throw new Error("Set the relay URL in Settings → Odd Manager.");
+    const base = normalizeRelayUrl(this.settings.relayUrl);
+    if (!base) throw new Error("Set the relay URL in Settings → Odd Manager → Relay.");
     return base + path;
   }
 
-  private async get(path: string, allow404 = false) {
+  private async getFromRelay(path: string, allow404 = false) {
     const res = await requestUrl({
       url: this.relayUrl(path),
       headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
@@ -96,20 +150,48 @@ export default class ManagerPlugin extends Plugin {
     });
     if (allow404 && res.status === 404) return null;
     if (res.status === 401 || res.status === 403) {
-      throw new Error("The relay refused the team token. Check it in Settings → Odd Manager.");
+      throw new Error("The relay refused the team token. Check it in Settings → Odd Manager → Relay.");
     }
     if (res.status >= 400) throw new Error(`Relay error ${res.status} for ${path}`);
     return res;
   }
 
+  private async getFromGitHub(url: string, allow404 = false) {
+    const res = await requestUrl({ url, headers: { Accept: "application/vnd.github+json" }, throw: false });
+    if (allow404 && res.status === 404) return null;
+    if (res.status === 403 || res.status === 429) {
+      throw new Error("GitHub says too many requests from this network. Try again in an hour.");
+    }
+    if (res.status >= 400) throw new Error(`GitHub error ${res.status} for ${url}`);
+    return res;
+  }
+
   async fetchRegistry(): Promise<Registry> {
-    const res = await this.get(API_PATHS.registry);
-    this.registry = res!.json as Registry;
+    if (this.downloadSource === "relay") {
+      const res = await this.getFromRelay(API_PATHS.registry);
+      this.registry = res!.json as Registry;
+      return this.registry;
+    }
+    const tags: string[] = [];
+    for (let page = 1; page <= 10; page++) {
+      const res = await this.getFromGitHub(
+        `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=100&page=${page}`
+      );
+      const batch = res!.json as { tag_name: string; draft: boolean; assets: { name: string }[] }[];
+      for (const r of batch) {
+        if (!r.draft && REQUIRED_PLUGIN_FILES.every((f) => r.assets.some((a) => a.name === f))) tags.push(r.tag_name);
+      }
+      if (batch.length < 100) break;
+    }
+    this.registry = registryFromTags(tags);
     return this.registry;
   }
 
   private async download(id: string, version: string, file: PluginFile, optional = false) {
-    const res = await this.get(API_PATHS.pluginFile(id, version, file), optional);
+    const res =
+      this.downloadSource === "relay"
+        ? await this.getFromRelay(API_PATHS.pluginFile(id, version, file), optional)
+        : await this.getFromGitHub(githubAssetUrl(id, version, file), optional);
     return res ? res.text : null;
   }
 

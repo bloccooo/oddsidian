@@ -132,7 +132,8 @@ interface Peer { client: string; person: string; state: PresenceState; since: st
 
 ## 4. Roadmap
 
-- [ ] **P0: relay connection settings.** `vault` in Odd Manager's `data.json` + settings row,
+- [x] **P0: relay connection settings** (built 2026-11-30 with Odd Share: Odd Manager 0.2.0 →
+      Relay section with a "Use relay features" toggle; `oddRelayChanged()` callback). `vault` in Odd Manager's `data.json` + settings row,
       `oddRelay()` API, `relayConnection(app)` helper in `shared/`. (Unblocks Odd Share too.)
 - [ ] **P1: relay hub.** `shared/src/presence.ts` (types, validation, merge helpers, tests),
       `relay/src/presence.ts` hub + `/:vault/ws` route, first-message auth, ping/timeout,

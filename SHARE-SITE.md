@@ -46,7 +46,7 @@ share site, the webhook and (later) presence are all **per vault**.
   ```json
   {
     "name": "Press kit",
-    "token": "x8f2k9q4m7c3h6wz",
+    "token": "x7f2k5q4m7c3h6wz",
     "access": "link",
     "paths": ["Press", "Design/Combat.md"],
     "expires": "2027-01-15",
@@ -70,7 +70,8 @@ share site, the webhook and (later) presence are all **per vault**.
   rewrite `paths` in every `.shares/*.json` (like odd-table does for links).
 - UI: file explorer badge on shared files/folders, page header button ("Shared in Press kit"
   - Copy link), a **Shares** side panel (list, edit items/access/expiry, copy/reset link,
-    delete). Settings: vault display name, relay URL (shared with Odd Manager), token.
+    delete). Settings: site name (Odd Share); relay URL, vault name and token live in
+    Odd Manager → Relay (one place for every relay plugin, see PRESENCE.md P0).
 
 ## 3. Publishing pipeline (relay)
 
@@ -90,7 +91,7 @@ share site, the webhook and (later) presence are all **per vault**.
 ## 4. Share site behaviour
 
 - URL inside a share: `/<vault>/s/<slug>-<token>/<vault path>` (e.g.
-  `/cembro/s/press-kit-x8f…/Design/Combat.md`). Landing page = list of the share's items
+  `/cembro/s/press-kit-x7f…/Design/Combat.md`). Landing page = list of the share's items
   (or the item itself if there's only one).
 - Look: close to Obsidian's default theme, auto light/dark, small Blocco logo + vault
   display name in the header. Breadcrumbs + **Download** on every page; a sidebar tree of the
@@ -144,13 +145,15 @@ opened which share. Use an established library for tokens/cookies; don't hand-ro
       env `http.extraHeader`); serialized pulls; Gitea webhook with HMAC check; Publish now
       route; clone/pull on startup. Tests with local bare repos. Infra: ConfigMap, secrets,
       bigger PVC, Gitea webhook (user).
-- [ ] **Phase 3: share format + Odd Share plugin.** `shared/src/shares.ts` (types, parse,
+- [x] **Phase 3: share format + Odd Share plugin** (built 2026-11-30, not yet tried in Obsidian). `shared/src/shares.ts` (types, parse,
       validate, token generation, path rename, reachability helpers, tested); plugin: share/
       unshare via menus, Shares panel, header button, explorer badge, immediate push of the share
       file, Publish now, Copy/Reset link, vault display name setting.
-- [ ] **Phase 4: share site v1.** Share resolution (slug-token, expiry, reachable set per
-      commit), page frame (header, breadcrumbs, sidebar, light/dark), gone page, md renderer in
-      `shared/`, folder view + folder notes, downloads (file, note with images, streamed zip).
+- [~] **Phase 4: share site v1** (built 2026-11-30, tested in-process; not done: streamed zip
+  "Download all", "note with images" zip, render cache by blob hash (renders on each request),
+  folder "modified" column). Share resolution (slug-token, expiry, reachable set per
+  commit), page frame (header, breadcrumbs, sidebar, light/dark), gone page, md renderer in
+  `shared/`, folder view + folder notes, downloads (file, note with images, streamed zip).
 - [ ] **Phase 5: other files.** Text (CodeMirror read-only), media frame, xlsx/CSV, figma
       card, html source + sandboxed Run, image grid.
 - [ ] **Phase 6: canvas + table viewers.**

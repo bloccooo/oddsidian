@@ -1,6 +1,7 @@
 // Small Obsidian helpers shared by the plugins. Import from "@oddsidian/shared/obsidian"
 // (kept out of the main entry so the relay never pulls in Obsidian types).
 import { type App, Notice, Platform, type TFolder, type WorkspaceLeaf } from "obsidian";
+import { RELAY_METHOD, type RelayConnection } from "./relay";
 
 interface AppWithPrivates {
   openWithDefaultApp?: (path: string) => void;
@@ -121,4 +122,20 @@ export function callPlugins(app: App, name: string, ...args: unknown[]): void {
       console.warn(`[oddsidian] a plugin's ${name}() failed`, e);
     }
   }
+}
+
+/**
+ * The relay connection set in Settings → Odd Manager → Relay, or null when relay features are
+ * off or not fully set up (Odd Manager missing, no URL, vault name or token).
+ */
+export function relayConnection(app: App): RelayConnection | null {
+  return pluginMethod<() => RelayConnection | null>(app, RELAY_METHOD)?.() ?? null;
+}
+
+/** Opens Settings on a plugin's tab (private `app.setting`, guarded). */
+export function openPluginSettings(app: App, pluginId: string): void {
+  const setting = (app as unknown as { setting?: { open(): void; openTabById(id: string): void } }).setting;
+  if (!setting) return;
+  setting.open();
+  setting.openTabById(pluginId);
 }

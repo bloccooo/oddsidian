@@ -62,12 +62,18 @@ export function isProfilePath(path: string): boolean {
   return path.startsWith(".people/");
 }
 
+/** Shares of odd-share: one file per shared bundle in `.shares/`. */
+export function isSharePath(path: string): boolean {
+  return path.startsWith(".shares/");
+}
+
 /** Human name for a hidden settings file, or null to just show the path. */
 export function settingsLabel(path: string): string | null {
   if (SETTINGS_LABELS[path]) return SETTINGS_LABELS[path];
   if (path.startsWith(".comments/archive/")) return "Resolved comment";
   if (isCommentPath(path)) return "Comment";
   if (isProfilePath(path)) return "Team profile";
+  if (isSharePath(path)) return "Share";
   const plugin = /^\.obsidian\/plugins\/([^/]+)\/data\.json$/.exec(path);
   if (plugin) return `Plugin settings: ${plugin[1]}`;
   const snippet = /^\.obsidian\/snippets\/(.+)\.css$/.exec(path);

@@ -44,6 +44,7 @@ describe("suggestCommitMessage", () => {
       "Edit Lore; update comments, update vault settings"
     );
     expect(msg([m(".people/ada-k3f9.json")])).toBe("Update team profiles");
+    expect(msg([m(".shares/press-kit.json")])).toBe("Update shares");
   });
 
   it("keeps 'edits' when there is nothing to describe", () => {

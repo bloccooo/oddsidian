@@ -407,10 +407,15 @@ export class GitRepo {
 
   /** Per-page push: commit only `filePath` (vault-relative), integrate, push. */
   async pushFile(filePath: string, message: string): Promise<OpResult> {
+    return this.pushFiles([filePath], message);
+  }
+
+  /** Commit only these files (new, changed or deleted), get teammates' changes, push. */
+  async pushFiles(paths: string[], message: string): Promise<OpResult> {
     await this.preflight();
     await this.fetch();
     // Other uncommitted files stay uncommitted; they must not clash with incoming changes.
-    const overlap = await this.overlapping(new Set([filePath]));
+    const overlap = await this.overlapping(new Set(paths));
     if (overlap.length > 0) {
       throw new GitSyncError(
         `Teammates changed other files you are also editing: ${overlap.join(", ")}. ` +
@@ -419,14 +424,19 @@ export class GitRepo {
         overlap
       );
     }
-    const committed = await this.commit(message, [filePath]);
+    const committed = await this.commit(message, paths);
     const { ahead } = await this.aheadBehind();
+    const what = paths.length === 1 ? paths[0]!.split("/").pop() : `${paths.length} files`;
     if (!committed && ahead === 0) {
-      return { pulled: 0, pushed: 0, summary: "This file has no changes to push." };
+      return {
+        pulled: 0,
+        pushed: 0,
+        summary: `${paths.length === 1 ? "This file has" : "These files have"} no changes to push.`
+      };
     }
     const pulled = await this.integrate();
     const pushed = await this.pushWithRetry();
-    return { pulled, pushed, summary: `Pushed ${filePath.split("/").pop()}.` };
+    return { pulled, pushed, summary: `Pushed ${what}.` };
   }
 }
 

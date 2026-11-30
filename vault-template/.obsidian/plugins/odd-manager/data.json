@@ -1,3 +1,5 @@
 {
-  "relayUrl": "https://oddsidian.blocco.studio"
+  "useRelay": false,
+  "relayUrl": "https://oddsidian.blocco.studio",
+  "vault": ""
 }

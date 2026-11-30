@@ -92,8 +92,9 @@ plugins/images/     odd-images: drag-to-resize pictures in notes, added pictures
 plugins/table/      odd-table: .table files: small tables with tags, dates, sort/filter/group
 plugins/edits/      odd-edits: / block menu, @ file links, selection toolbar, coloured text
 plugins/identity/   odd-identity: team profiles (name, initial, colour, email) used by the others (.people/)
-relay/              Node service (Hono): plugin registry now; share site + presence next
-shared/             TS types/helpers shared by plugins and relay (lock file, registry)
+plugins/share/      odd-share: share pages/files/folders through a secret link on the relay (.shares/)
+relay/              Node service (Hono): plugin registry, vault clones, share site; presence next
+shared/             TS types/helpers shared by plugins and relay (lock file, registry, shares, markdown)
 vault-template/     .gitignore, .gitattributes (LFS), shared .obsidian settings for the vault
 install.sh          the one-liner installer (Odd Manager + vault-template/), served from GitHub
 scripts/            build-plugins.mjs (one esbuild build for every plugin), check-installer.mjs
@@ -174,6 +175,7 @@ pnpm build-relay-image    # same image CI builds
 | `GET /api/vaults/:vault`              | vault bearer | vault status: served commit, last pull, error |
 | `POST /api/vaults/:vault/sync`        | vault bearer | "Publish now": pull, then status              |
 | `POST /api/vaults/:vault/webhook`     | Gitea HMAC   | push to the branch → pull in background       |
+| `GET /:vault/s/:slug-:token/…`        | the link     | share site (`?raw=1`, `&download=1`)          |
 
 **Vaults.** One relay serves several vaults (design + roadmap: [SHARE-SITE.md](SHARE-SITE.md)).
 `VAULTS_FILE` points at `{"vaults": [{"name", "repo", "branch"?}]}` (dev: `dev/vaults.json`);
@@ -182,9 +184,11 @@ opens the registry), `VAULT_<NAME>_GIT_TOKEN` (read-only git token), and
 `VAULT_<NAME>_WEBHOOK_SECRET`. The relay keeps its own clone in `$DATA_DIR/vaults/<name>`.
 `TEAM_TOKEN` (global, registry only) becomes optional once vaults are configured.
 
-To test the manager against it: in the vault, Settings → Odd Manager → relay URL
-`http://localhost:8787` + team token. **Set it back to `https://oddsidian.blocco.studio`
-before pushing the vault**: the URL lives in the committed `data.json`.
+To test the plugins against it: in the vault, Settings → Odd Manager → **Relay**: turn on
+"Use relay features", relay URL `http://localhost:8787`, vault name `cembro`, team token.
+**Set the URL back to `https://oddsidian.blocco.studio` before pushing the vault**: URL and
+vault name live in the committed `data.json` (the token stays on the device). With relay
+features off, Odd Manager downloads plugins straight from GitHub releases.
 
 CI (`CI Build`) pushes `ghcr.io/bloccooo/oddsidian-relay:sha-xxxxxxx`; deploy by updating
 the image tag in `blocco-infra/kubernetes/oddsidian/relay-deployment.yaml`.
@@ -213,5 +217,6 @@ with `ODDSIDIAN_REF=my-branch`.
 - [x] One-liner installer
 - [x] Relay: registry + artifacts (runs locally; k8s manifests ready, not deployed)
 - [ ] Manager: third-party community plugins pinned in the lock file (no plugin drift)
-- [ ] Relay: webhook → share site, presence WebSocket, user auth
+- [x] Relay: vault clones + webhook, share site v1 (notes, files, folders), Odd Share plugin
+- [ ] Relay: share site phases 5–7 (rich file viewers, canvas/table, email access), presence
 - [ ] Quick wins (file info, html runner, code viewer, xlsx, gallery, figma, iconizer)…

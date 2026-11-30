@@ -5,6 +5,7 @@ import { HTTPException } from "hono/http-exception";
 import { logger } from "hono/logger";
 import { tokenMatches, webhookSignatureOk } from "./auth";
 import type { PluginRegistry } from "./registry";
+import { ShareSite } from "./site/site";
 import type { VaultMirror } from "./vault-mirror";
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -90,6 +91,9 @@ export function createApp(opts: {
     void vault.sync();
     return c.json({ accepted: true }, 202);
   });
+
+  // ---- Share site: /<vault>/s/<slug>-<token>/… (after /api and /health) ----
+  new ShareSite(vaults).register(app);
 
   app.onError((err, c) => {
     if (err instanceof HTTPException) return err.getResponse();

@@ -1,0 +1,9 @@
+{
+  "id": "odd-share",
+  "name": "Odd Share",
+  "version": "0.1.0",
+  "minAppVersion": "1.8.0",
+  "description": "Share pages, files and folders with people outside the team through a secret link on the relay.",
+  "author": "blocco",
+  "isDesktopOnly": false
+}

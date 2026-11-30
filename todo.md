@@ -1,5 +1,23 @@
 # To do (share site, picked up 2026-11-30)
 
+## Try Odd Share locally (built 2026-11-30)
+
+Needs the local relay to have a clone of cembro, so the Gitea token steps below first.
+
+- [ ] Commit + push oddsidian (CI releases odd-manager 0.2.0, odd-git-sync 0.2.7, odd-share 0.1.0).
+- [ ] `pnpm dev-relay`, then in cembro: Odd Manager → **Update manager**, reload Obsidian.
+- [ ] Settings → Odd Manager → **Relay**: "Use relay features" on, URL `http://localhost:8787`,
+      vault name `cembro`, team token = `TEAM_TOKEN` (same as `VAULT_CEMBRO_TOKEN` locally).
+      Click **Check**: expect "Connected ✓ … up to <commit>".
+- [ ] Team plugins table → tick **odd-share** (and Update all for git-sync 0.2.7).
+- [ ] Right-click a folder → **Share folder…** → New share. Expect: the share file is pushed,
+      "Publish" runs, the link is copied. Open it in a browser.
+- [ ] Try: a note with images / embeds / callouts / colours, a PDF, a sub-folder, a link to an
+      unshared page (plain text), the end date, "Make a new link" (old one → "no longer
+      shared"), Stop sharing, renaming a shared folder then Sync.
+- [ ] Before pushing cembro: relay URL back to `https://oddsidian.blocco.studio` (the vault
+      name `cembro` can stay).
+
 Context: [SHARE-SITE.md](SHARE-SITE.md) (design + roadmap). Phases 1–2 (multi-vault relay +
 vault pull pipeline) are coded and tested, not yet run against the real Gitea.
 

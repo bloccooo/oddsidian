@@ -1,5 +1,5 @@
 import { identityApi } from "@oddsidian/shared/identity";
-import { singleLeaf } from "@oddsidian/shared/obsidian";
+import { callPlugins, singleLeaf } from "@oddsidian/shared/obsidian";
 import { FileSystemAdapter, Notice, Plugin, TFile, debounce } from "obsidian";
 import { suggestCommitMessage } from "./commit-message";
 import { askCommitMessage, confirmModal } from "./commit-modal";
@@ -172,6 +172,21 @@ export default class GitSyncPlugin extends Plugin {
     await this.exclusive("Pushing", () => this.repo.pushFile(path, msg));
   }
 
+  // ------------------------------------------------------------------ public API (other Odd plugins)
+
+  /**
+   * Pushes only these files, without asking for a message (e.g. Odd Share pushes a share file
+   * as soon as it changes). Resolves true when they're on the server. Waits briefly if busy.
+   */
+  async oddPushFiles(paths: string[], message: string): Promise<boolean> {
+    for (let i = 0; this.busy && i < 60; i++) await sleep(500);
+    if (this.busy) {
+      this.notBusy();
+      return false;
+    }
+    return this.exclusive("Pushing", () => this.repo.pushFiles(paths, message));
+  }
+
   async discard(change: FileChange) {
     if (this.busy) return this.notBusy();
     const name = change.path.split("/").pop();
@@ -216,20 +231,30 @@ export default class GitSyncPlugin extends Plugin {
     new Notice(`Git sync is busy (${this.busy?.toLowerCase()}). Try again in a moment.`);
   }
 
-  /** Run one git operation at a time; show results in plain language. */
-  private async exclusive(label: string, op: () => Promise<OpResult>) {
-    if (this.busy) return this.notBusy();
+  /**
+   * Run one git operation at a time; show results in plain language. Resolves true when it
+   * worked. After a push, tells the other plugins (`oddPushed`, e.g. Odd Share asks the relay
+   * to publish right away).
+   */
+  private async exclusive(label: string, op: () => Promise<OpResult>): Promise<boolean> {
+    if (this.busy) {
+      this.notBusy();
+      return false;
+    }
     this.busy = label;
     this.lastError = null;
     this.render();
     try {
       const result = await op();
       new Notice(result.summary);
+      if (result.pushed > 0) callPlugins(this.app, "oddPushed");
+      return true;
     } catch (e) {
       this.lastError =
         e instanceof GitSyncError ? e : new GitSyncError(String(e), e instanceof Error ? (e.stack ?? "") : "");
       new Notice(`Git sync: ${this.lastError.message}`, 15_000);
       console.error("[odd-git-sync]", this.lastError.message, this.lastError.details);
+      return false;
     } finally {
       this.busy = null;
       await this.refresh();
@@ -305,4 +330,8 @@ export default class GitSyncPlugin extends Plugin {
     await this.app.workspace.revealLeaf(leaf);
     this.render();
   }
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }

@@ -1,0 +1,60 @@
+// The relay connection shared by every Odd plugin that talks to the relay (Odd Manager's
+// registry, Odd Share, later Odd Presence). Odd Manager owns the settings (Settings → Odd
+// Manager → Relay) and answers `oddRelay()`; plugins ask through `relayConnection(app)` in
+// "@oddsidian/shared/obsidian". Pure: no Obsidian imports.
+
+import { isValidVaultName } from "./vaults";
+
+export interface RelayConnection {
+  /** Base URL without trailing slash, e.g. `https://oddsidian.blocco.studio`. */
+  url: string;
+  /** This vault's name on the relay, e.g. `cembro`. */
+  vault: string;
+  /** The vault's team token (personal to the device). */
+  token: string;
+}
+
+/** Name of the public method Odd Manager exposes; returns `RelayConnection | null`. */
+export const RELAY_METHOD = "oddRelay";
+
+/**
+ * Name of the public method Odd Manager calls on every plugin when the relay settings change
+ * (turned on/off, URL, vault or token edited). Implement it to reconnect or redraw.
+ */
+export const RELAY_CHANGED = "oddRelayChanged";
+
+/** Trims and drops trailing slashes: `https://x.com/ ` → `https://x.com`. */
+export function normalizeRelayUrl(url: string): string {
+  return url.trim().replace(/\/+$/, "");
+}
+
+/** What's missing before relay features can work, in plain language; null when complete. */
+export function relayProblem(c: { url: string; vault: string; token: string }): string | null {
+  if (!/^https?:\/\/[^/]+/.test(normalizeRelayUrl(c.url))) return "Set the relay URL.";
+  if (!isValidVaultName(c.vault.trim())) return "Set the vault name (lowercase letters, digits and dashes).";
+  if (!c.token.trim()) return "Paste the team token.";
+  return null;
+}
+
+export const VAULT_API_PATHS = {
+  status: (vault: string) => `/api/vaults/${encodeURIComponent(vault)}`,
+  sync: (vault: string) => `/api/vaults/${encodeURIComponent(vault)}/sync`
+} as const;
+
+/** Status of the relay's copy of a vault (`GET /api/vaults/:vault`). */
+export interface VaultStatus {
+  name: string;
+  branch: string;
+  /** Commit the relay currently serves, null before the first successful clone. */
+  head: string | null;
+  /** ISO time of the last successful pull. */
+  pulledAt: string | null;
+  /** Message of the last failed pull, null when the last pull worked. */
+  error: string | null;
+  syncing: boolean;
+}
+
+/** First 7 characters of a commit hash, like git shows it. */
+export function shortCommit(hash: string): string {
+  return hash.slice(0, 7);
+}

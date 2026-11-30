@@ -1,19 +1,10 @@
+import type { VaultStatus } from "@oddsidian/shared";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { VaultConfig } from "./config";
 
-export interface VaultStatus {
-  name: string;
-  branch: string;
-  /** Commit the relay currently serves, null before the first successful clone. */
-  head: string | null;
-  /** ISO time of the last successful pull. */
-  pulledAt: string | null;
-  /** Message of the last failed pull, null when the last pull worked. */
-  error: string | null;
-  syncing: boolean;
-}
+export type { VaultStatus };
 
 type Git = (args: string[], cwd?: string) => Promise<string>;
 
@@ -58,6 +49,13 @@ export class VaultMirror {
     this.dir = path.join(vaultsDir, config.name);
     this.git = git;
     this.state = { name: config.name, branch: config.branch, head: null, pulledAt: null, error: null };
+  }
+
+  /** Paths of every file of the served commit (tracked files of the clone), or null before the first clone. */
+  async listFiles(): Promise<string[] | null> {
+    if (!this.state.head) return null;
+    const out = await this.git(["ls-files", "-z"], this.dir);
+    return out.split("\0").filter(Boolean);
   }
 
   status(): VaultStatus {

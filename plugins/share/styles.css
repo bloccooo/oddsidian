@@ -1,0 +1,115 @@
+.odd-share-view {
+  padding: var(--size-4-2) var(--size-4-3);
+  font-size: var(--font-ui-small);
+}
+.odd-share-top {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+  margin-bottom: var(--size-4-2);
+}
+.odd-share-title {
+  flex: 1;
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-medium);
+}
+.odd-share-relay {
+  color: var(--text-muted);
+  margin-bottom: var(--size-4-3);
+}
+.odd-share-relay.mod-warning {
+  color: var(--text-error);
+}
+.odd-share-empty,
+.odd-share-muted {
+  color: var(--text-muted);
+}
+.odd-share-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-2) var(--size-4-3);
+  margin-bottom: var(--size-4-3);
+}
+.odd-share-card.is-focused {
+  border-color: var(--interactive-accent);
+}
+.odd-share-card-head,
+.odd-share-link,
+.odd-share-item {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+}
+.odd-share-name {
+  flex: 1;
+  font-weight: var(--font-semibold);
+}
+.odd-share-pill {
+  font-size: var(--font-ui-smaller);
+  padding: 0 var(--size-4-1);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-error);
+  color: var(--text-on-accent);
+}
+.odd-share-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.odd-share-expiry {
+  margin: var(--size-2-2) 0;
+  color: var(--text-muted);
+}
+.odd-share-expiry input {
+  font-size: var(--font-ui-smaller);
+  height: auto;
+  padding: 0 var(--size-2-2);
+}
+.odd-share-items {
+  margin-top: var(--size-2-2);
+}
+.odd-share-item-icon {
+  display: inline-flex;
+  color: var(--text-faint);
+}
+.odd-share-item-icon svg {
+  width: 14px;
+  height: 14px;
+}
+.odd-share-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.odd-share-item-name:hover {
+  color: var(--text-accent);
+}
+.odd-share-item.is-missing .odd-share-item-name {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+.odd-share-item .odd-share-icon-btn {
+  opacity: 0;
+}
+.odd-share-item:hover .odd-share-icon-btn {
+  opacity: 1;
+}
+.odd-share-icon-btn {
+  padding: var(--size-2-1);
+}
+.odd-share-add {
+  margin-top: var(--size-2-2);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.odd-share-add:hover {
+  color: var(--text-accent);
+}

@@ -2,10 +2,10 @@ import {
   type PluginFile,
   REQUIRED_PLUGIN_FILES,
   type Registry,
-  compareVersions,
   isValidPluginId,
   isValidVersion,
   parseReleaseTag,
+  registryFromTags,
   releaseTag
 } from "@oddsidian/shared";
 import fs from "node:fs/promises";
@@ -48,17 +48,7 @@ export class PluginRegistry {
 
   async registry(): Promise<Registry> {
     await this.refresh();
-    const versions = new Map<string, string[]>();
-    for (const tag of this.releases.keys()) {
-      const { id, version } = parseReleaseTag(tag)!;
-      versions.set(id, [...(versions.get(id) ?? []), version]);
-    }
-    const plugins: Registry["plugins"] = {};
-    for (const [id, list] of [...versions].sort(([a], [b]) => a.localeCompare(b))) {
-      list.sort((a, b) => compareVersions(b, a));
-      plugins[id] = { id, versions: list, latest: list[0]! };
-    }
-    return { plugins };
+    return registryFromTags(this.releases.keys());
   }
 
   /** Returns the file contents, or null if that plugin version/file doesn't exist. */
