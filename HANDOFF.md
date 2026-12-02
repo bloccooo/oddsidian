@@ -17,9 +17,10 @@ What's already built, conventions and decisions: [README.md](README.md) and each
 4. The smaller items in todo.md ("Backlog").
 5. **git-sync conflict resolution UI** (§2).
 6. Backlog designs in §3: odd-doctor, big file warning, odd-activity, mentions.
-7. Manager: third-party community plugins pinned in the lock file and installed by the manager;
+7. **Odd Claude**: Claude Code chat panel (§4).
+8. Manager: third-party community plugins pinned in the lock file and installed by the manager;
    anything unlisted gets disabled ("no plugin drift").
-8. **Deploy the relay** (todo.md "Deploy") once the v1 of the suite is done. blocco-infra
+9. **Deploy the relay** (todo.md "Deploy") once the v1 of the suite is done. blocco-infra
    manifests are written but uncommitted.
 
 Not picked for now: page history/restore, tasks, board view, templates, chat notifications,
@@ -77,3 +78,63 @@ as `mentions: [id]`, shown as a coloured name pill. A mention is **open for you*
 in that thread or **check it** (✓, undoable; `checkedBy: [id]` per message, so it syncs).
 Resolving the thread clears its mentions. **Left ribbon "@" icon with a count, only while you have
 open mentions** → comments panel filtered to "For you".
+
+---
+
+## 4. Odd Claude `odd-claude`: Claude Code chat panel (agreed 2026-12-02)
+
+A Zed-style chat with Claude Code in the right sidebar. Medium: core in a few days, the rest
+~1–2 weeks.
+
+**Engine**
+- **Claude Code only**, through the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`), pointed
+  at the user's installed `claude` binary (`pathToClaudeCodeExecutable`; find it with the same
+  PATH fix as `git-sync/src/git/exec.ts`). cwd = vault root. **Desktop only** (`isDesktopOnly`).
+- First check: the SDK bundles into our single `main.js` when pointed at an external `claude`.
+- Each teammate logs in to Claude Code themselves; the login lives outside the vault. If `claude`
+  is missing, too old (minimum version check) or logged out → plain-language **setup card**
+  ("Open Terminal, type `claude`, follow the login") with **Check again**.
+- Usage limits → readable message with the reset time.
+
+**Permissions**
+- Edits, reads, searches: **auto-accepted** (no accept/reject of edits, no undo/checkpoints:
+  people use git for that).
+- Shell commands: approval card **Allow once / Always allow (this computer) / Deny**, with an
+  optional reason sent back to Claude.
+- Git: `git status|diff|log|show` allowed without asking; **every other git command denied
+  outright** with a message ("git is read-only here; syncing is the Sync button"). Same rule
+  written in the vault `CLAUDE.md`. Also deny edits inside `.git/` and `.obsidian/`.
+
+**Settings**
+- Model, fast mode, thinking, "always allow" choices are **personal → Obsidian localStorage**,
+  never the plugin's `data.json` (that one is committed). Shared deny rules live in code.
+
+**UI**
+- `@` mentions of files. **Paste / drag-and-drop → reference chips** like Zed: dropping a file
+  (explorer, tab) gives a file chip; pasting text copied from a note gives a `note.md:12–18`
+  chip (remember file + lines on editor copy, match on paste), otherwise plain text.
+- Tool calls as short one-line rows in plain language ("Edited *Meeting notes.md*"), expandable.
+- Summarized thinking as a collapsed row (`display: "summarized"`).
+- Pickers for model / fast mode / thinking. **Context size tracker** in tokens (used / window),
+  no price.
+- Stop button (Esc); typing while Claude works queues the next message.
+- Answers rendered with Obsidian's `MarkdownRenderer` (wikilinks work); files Claude touched are
+  clickable; a short **"Changed in this chat"** list at the end of each turn.
+- **History popup** from the chat title at the top of the panel: list of chats, click to switch,
+  × to delete (no confirm, a few seconds of "Undo" notice). Each row shows its state:
+  never sent (draft) / running / waiting for approval / new answer (unread) / idle. Chats keep
+  running in the background when you switch away. History = Claude Code's own session store
+  (outside the vault, per person) + small per-chat metadata in localStorage.
+
+**Vault**: a committed `CLAUDE.md` in cembro that explains the vault and the Odd file formats
+(tables, comments, galleries, figma links…) and the read-only git rule. The user reviews and
+commits it.
+
+**Not wanted**: accepting edits, undo/checkpoints, "send selection to Claude" actions, agent
+activity tracking, images / threads / branches as context, pausing git-sync (it's manual pull).
+Not now: slash commands/skills, MCP servers, editing/retrying old messages.
+
+**Build order**: (1) core: plugin + `claude` lookup, streaming chat, tool rows, command approval
++ git rules, stop/queue, setup card, limit messages; (2) input: `@`, chips, pickers + local
+settings; (3) chats: history popup + states, context tracker, thinking rows, changed-files list;
+(4) cembro `CLAUDE.md`.
