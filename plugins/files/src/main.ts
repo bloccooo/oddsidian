@@ -3,10 +3,10 @@ import type { NewFileKind } from "@oddsidian/shared/obsidian";
 import { CODE_VIEW_TYPE, CodeView } from "./code/view";
 import { RESERVED_EXTENSIONS } from "./code/languages";
 import { nameFromFigmaUrl, safeFileName, serializeFigmaFile } from "./figma/file";
-import { registerFigmaEmbed } from "./figma/embed";
 import { FIGMA_VIEW_TYPE, FigmaLinkModal, FigmaView } from "./figma/view";
 import { HTML_VIEW_TYPE, HtmlView } from "./html/view";
 import { Backdrops } from "./backdrop";
+import { registerPreviews } from "./embed/previews";
 import { MODEL_EXTENSIONS } from "./model/formats";
 import { MODEL_VIEW_TYPE, ModelView } from "./model/view";
 import { SHEET_EXTENSIONS, SHEET_VIEW_TYPE, SheetView } from "./sheet/view";
@@ -61,8 +61,10 @@ export default class OddFilesPlugin extends Plugin {
       });
     }
 
-    const unregisterEmbed = registerFigmaEmbed(this.app);
-    if (unregisterEmbed) this.register(unregisterEmbed);
+    // Previews of our file types on canvas cards, in link hover popups and in ![[x]] embeds.
+    const unregisterPreviews = registerPreviews(this.app, this.settings.codeExtensions);
+    if (unregisterPreviews) this.register(unregisterPreviews);
+    else console.warn("[odd-files] Couldn't add file previews; canvas cards and hovers show the file name only.");
 
     this.addCommand({
       id: "new-figma-link",

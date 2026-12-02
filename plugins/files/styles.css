@@ -479,3 +479,175 @@
   width: var(--icon-s);
   height: var(--icon-s);
 }
+
+/* ---- Previews: canvas cards, link hover popups, ![[x]] in notes (src/embed/previews.ts) ---- */
+.odd-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  max-height: 100%;
+  overflow: hidden;
+  padding: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  font-size: var(--font-ui-small);
+}
+/* Canvas cards and hover popups already have a frame. */
+.canvas-node-content .odd-preview,
+.hover-popover .odd-preview {
+  height: 100%;
+  border: none;
+  border-radius: 0;
+}
+.odd-preview-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  flex: none;
+}
+.odd-preview-icon {
+  display: flex;
+  color: var(--text-muted);
+}
+.odd-preview-icon svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+.odd-preview-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+  text-decoration: none;
+}
+.odd-preview-name:hover {
+  text-decoration: underline;
+}
+.odd-preview-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-2-2);
+  flex: none;
+  font-size: var(--font-ui-smaller);
+  padding: var(--size-2-1) var(--size-4-2);
+  height: auto;
+}
+.odd-preview-button-icon {
+  display: flex;
+}
+.odd-preview-button-icon svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+.odd-preview-message {
+  color: var(--text-muted);
+  padding: var(--size-4-2) 0;
+}
+.odd-preview-body {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Tables: plain read-only text cells. */
+.odd-preview-table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+}
+.odd-preview-table th,
+.odd-preview-table td {
+  border: 1px solid var(--background-modifier-border);
+  padding: var(--size-2-1) var(--size-4-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  user-select: text;
+}
+.odd-preview-table th {
+  background: var(--background-secondary);
+  font-weight: var(--font-semibold);
+}
+
+/* Code: the first lines. */
+.odd-preview-code {
+  margin: 0;
+  padding: 0;
+  background: none;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.5;
+  user-select: text;
+}
+.odd-preview-line {
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* "There's more": faint placeholder rows fading out, then the count and Open. */
+.odd-preview-more {
+  flex: none;
+}
+.odd-preview-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-2);
+  padding: var(--size-2-2) 0;
+  mask-image: linear-gradient(to bottom, black, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, black, transparent);
+}
+.odd-preview-skeleton-row {
+  display: flex;
+  gap: var(--size-2-2);
+}
+.odd-preview-skeleton-bar {
+  flex: 1;
+  height: 0.8em;
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-border);
+}
+.odd-preview-skeleton.is-line .odd-preview-skeleton-row:nth-child(1) .odd-preview-skeleton-bar {
+  flex: 0 0 70%;
+}
+.odd-preview-skeleton.is-line .odd-preview-skeleton-row:nth-child(2) .odd-preview-skeleton-bar {
+  flex: 0 0 45%;
+}
+.odd-preview-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* 3D models: a fixed card. */
+.odd-preview.odd-preview-card {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-4);
+}
+.odd-preview-card-icon {
+  display: flex;
+  color: var(--text-faint);
+}
+.odd-preview-card-icon svg {
+  width: 56px;
+  height: 56px;
+  stroke-width: 1.25;
+}
+.odd-preview-card-name {
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-medium);
+  overflow-wrap: anywhere;
+}
+.odd-preview-card-meta {
+  color: var(--text-muted);
+}

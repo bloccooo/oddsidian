@@ -1,34 +1,9 @@
 // ![[Design.figma]] inside a note: a small card (name, Open in Figma) and Figma's live preview,
-// loaded only when asked (it's heavy). Registered through Obsidian's private embed registry.
+// loaded only when asked (it's heavy). Registered with the other previews in ../embed/previews.ts.
 import { ButtonComponent, Component, type App, TFile } from "obsidian";
 import { figmaEmbedUrl, isFigmaUrl, parseFigmaFile } from "./file";
 
-interface EmbedContext {
-  app: App;
-  containerEl: HTMLElement;
-}
-
-type EmbedCreator = (ctx: EmbedContext, file: TFile, subpath: string) => Component;
-
-interface EmbedRegistry {
-  registerExtension?: (ext: string, creator: EmbedCreator) => void;
-  unregisterExtension?: (ext: string) => void;
-}
-
-/** Makes ![[x.figma]] show a preview card. Returns the cleanup, or null if Obsidian's registry isn't there. */
-export function registerFigmaEmbed(app: App): (() => void) | null {
-  const registry = (app as unknown as { embedRegistry?: EmbedRegistry }).embedRegistry;
-  if (!registry?.registerExtension || !registry.unregisterExtension) return null;
-  try {
-    registry.registerExtension("figma", (ctx, file) => new FigmaEmbed(ctx.app ?? app, ctx.containerEl, file));
-  } catch {
-    console.warn("[odd-files] .figma embeds are already handled by another plugin; skipping.");
-    return null;
-  }
-  return () => registry.unregisterExtension?.("figma");
-}
-
-class FigmaEmbed extends Component {
+export class FigmaEmbed extends Component {
   private loaded = false;
 
   constructor(

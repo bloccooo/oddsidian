@@ -1,6 +1,6 @@
 // Small UI pieces shared by the table view and its popovers.
 import { type App, Modal } from "obsidian";
-import type { ColumnType, TagOption } from "./model";
+import type { ColumnType, TagOption } from "@oddsidian/shared/table";
 
 export const TYPE_LABELS: Record<ColumnType, string> = {
   text: "Text",

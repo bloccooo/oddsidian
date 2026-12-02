@@ -1,7 +1,7 @@
 import { type NewFileKind } from "@oddsidian/shared/obsidian";
 import { type TAbstractFile, TFile, TFolder, Notice, Plugin, Vault, normalizePath } from "obsidian";
 import { linkPointsTo, rewriteTableLinks } from "./links";
-import { type Table, newTable, parseTable, serializeTable } from "./model";
+import { type Table, newTable, parseTable, serializeTable } from "@oddsidian/shared/table";
 import { TABLE_EXTENSION, TABLE_VIEW_TYPE, TableView } from "./view";
 
 export default class TablePlugin extends Plugin {

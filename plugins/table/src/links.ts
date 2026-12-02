@@ -1,6 +1,6 @@
 // Keeping links in tables right when files are renamed. Obsidian only rewrites links in notes and
 // canvases, never in other file types, so the plugin does it for .table files. Pure, unit-tested.
-import type { Table } from "./model";
+import type { Table } from "@oddsidian/shared/table";
 
 const WIKILINK = /\[\[([^\]|#^\n]*)([#^][^\]|\n]*)?(\|[^\]\n]*)?\]\]/g;
 const MD_LINK = /(\[[^\]\n]*\]\()([^)\s]+)(\))/g;

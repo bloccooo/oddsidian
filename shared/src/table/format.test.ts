@@ -14,7 +14,7 @@ import {
   parseTable,
   serializeTable,
   updateColumn
-} from "../src/model";
+} from "./format";
 
 function sample(): Table {
   return parseTable(

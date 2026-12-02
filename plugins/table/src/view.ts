@@ -19,7 +19,7 @@ import {
 } from "obsidian";
 import { pluginMethod } from "@oddsidian/shared/obsidian";
 import { openColumnPopover } from "./column-popover";
-import { type Inline, parseInline, plainText } from "./inline";
+import { type Inline, parseInline, plainText } from "@oddsidian/shared/table";
 import {
   type CellValue,
   type Column,
@@ -46,7 +46,7 @@ import {
   parseTable,
   serializeTable,
   setCell
-} from "./model";
+} from "@oddsidian/shared/table";
 import { Popover, closePopover, justClosed } from "./popover";
 import { type Arranged, OP_LABELS, type RowGroup, VALUELESS_OPS, arrange, defaultOp } from "./query";
 import { LinkSuggest } from "./suggest";

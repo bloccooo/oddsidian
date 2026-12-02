@@ -12,7 +12,7 @@ import {
   newOptionId,
   nextTagColor,
   updateColumn
-} from "./model";
+} from "@oddsidian/shared/table";
 import { Popover } from "./popover";
 import { TYPE_ICONS, TYPE_LABELS, confirmDialog } from "./ui";
 

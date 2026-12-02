@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseInline, plainText } from "../src/inline";
+import { parseInline, plainText } from "./inline";
 
 describe("parseInline", () => {
   it("reads bold, italic and links", () => {

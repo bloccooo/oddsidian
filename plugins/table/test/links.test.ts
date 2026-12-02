@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { linkPointsTo, rewriteLinks, rewriteTableLinks } from "../src/links";
-import { parseTable } from "../src/model";
+import { parseTable } from "@oddsidian/shared/table";
 
 describe("rewriteLinks", () => {
   const fn = (p: string) => (p === "Old" || p === "Folder/Old note.md" ? "New" : null);

@@ -1,5 +1,5 @@
 // Sort, filter and group: which rows the view shows, in which order. Pure, unit-tested.
-import { plainText } from "./inline";
+import { plainText } from "@oddsidian/shared/table";
 import {
   type CellValue,
   type Column,
@@ -12,7 +12,7 @@ import {
   type TagColor,
   findColumn,
   isEmptyValue
-} from "./model";
+} from "@oddsidian/shared/table";
 
 export const OP_LABELS: Record<FilterOp, string> = {
   contains: "contains",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTable } from "../src/model";
+import { parseTable } from "@oddsidian/shared/table";
 import { arrange, filterRows, sortRows } from "../src/query";
 
 const t = () =>

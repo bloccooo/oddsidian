@@ -106,3 +106,11 @@ export function gridToTsv(grid: Grid): string {
 export function columnName(index: number): string {
   return xlsx().utils.encode_col(index);
 }
+
+/** Rows and columns of a sheet, counted from A1. Uses the real size when only the first rows were read. */
+export function sheetSize(ws: WorkSheet): { rows: number; cols: number } {
+  const ref = (ws["!fullref"] as string | undefined) ?? ws["!ref"];
+  if (!ref) return { rows: 0, cols: 0 };
+  const range = xlsx().utils.decode_range(ref);
+  return { rows: range.e.r + 1, cols: range.e.c + 1 };
+}

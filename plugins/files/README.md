@@ -106,6 +106,25 @@ and **Load preview** (Odd Edits inserts it from the `/` menu: _Figma preview_). 
 private embed registry (`app.embedRegistry.registerExtension`, guarded): if a future Obsidian
 drops it, the link just shows as a plain embed.
 
+## Previews on canvas, in hovers and in notes
+
+Wherever Obsidian shows a file inside something else (a canvas card, the popup when you hover a
+link, `![[file]]` in a note), our file types show a small read-only preview instead of a bare name
+(`src/embed/previews.ts`):
+
+- **Tables** (`.table`, CSV/TSV, xlsx/xls/ods): the first 8 rows and 8 columns as plain text
+  cells. `.table` files are read with Odd Tables' format code, which lives in
+  `@oddsidian/shared/table` (`previewTableFile`). Spreadsheets only read their first rows
+  (SheetJS `sheetRows`), so big files stay fast; past 10 MB only the name shows.
+- **Code and text**: the first 12 lines, coloured. **HTML** also gets a **Run** button that opens
+  the page; clicking its name opens the code.
+- **3D models**: a fixed card (cube icon, name, format, size) with **Open 3D view**. Nothing 3D
+  runs in previews.
+- Longer files end with faint placeholder rows and "120 more rows · Open".
+
+Pictures, audio, video and PDFs use Obsidian's own previews. Same private registry as Figma
+links (guarded). Changing the list of code file types needs a restart here too.
+
 ## File info
 
 A **File info** tab in the right sidebar describing the open file: type, size, folder, dates;
