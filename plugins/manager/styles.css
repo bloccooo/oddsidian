@@ -12,3 +12,10 @@
 .odd-manager-outdated {
   color: var(--text-accent);
 }
+.odd-manager-retired td {
+  color: var(--text-muted);
+}
+.odd-manager-retired-note {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}

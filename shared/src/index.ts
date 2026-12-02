@@ -10,3 +10,4 @@ export * from "./links";
 export * from "./filetypes";
 export * from "./explorer-badges";
 export * from "./presence";
+export * from "./retired";

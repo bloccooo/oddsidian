@@ -1,5 +1,16 @@
 # To do (share site, picked up 2026-11-30)
 
+## Odd Manager 0.2.1: retired plugins (done 2026-12-02)
+
+Retired plugins (`shared/src/retired.ts`, today only `odd-xlsx`) are hidden in Odd Manager unless
+they're still pinned or installed; then a **Remove** button cleans them up. No need to delete the
+odd-xlsx GitHub releases.
+
+- [ ] Commit + push oddsidian (CI releases odd-manager 0.2.1).
+- [ ] In cembro: Odd Manager → **Update manager**, reload Obsidian. The table shows odd-xlsx
+      greyed out ("No longer used…") with **Remove** while its folder is still there. Click it:
+      the row goes away and `.obsidian/plugins/odd-xlsx/` is deleted. Push cembro (manager files).
+
 ## Ship Odd File Views 0.3.0: spreadsheets + SVG (done 2026-12-02)
 
 Odd Spreadsheet Preview (`odd-xlsx`) is now part of Odd File Views 0.3.0; SheetJS only runs the

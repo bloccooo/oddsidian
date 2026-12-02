@@ -199,6 +199,10 @@ export class ManagerSettingTab extends PluginSettingTab {
     for (const h of ["Plugin", "Pinned", "Installed", "Latest", "Use"]) head.createEl("th", { text: h });
     for (const r of rows) {
       const tr = table.createEl("tr");
+      if (r.retired !== undefined) {
+        this.retiredRow(tr, r.id, r.retired, r.locked, r.installed, el);
+        continue;
+      }
       tr.createEl("td", { text: r.id });
       tr.createEl("td", { text: r.locked ?? "–" });
       tr.createEl("td", { text: r.installed ?? "–" });
@@ -217,5 +221,33 @@ export class ManagerSettingTab extends PluginSettingTab {
       };
     }
     if (rows.length === 0) new Setting(el).setName("Team plugins").setDesc("No team plugins published yet.");
+  }
+
+  /** A plugin we stopped publishing that's still here: say why, and offer to remove it. */
+  private retiredRow(
+    tr: HTMLElement,
+    id: string,
+    reason: string,
+    locked: string | undefined,
+    installed: string | undefined,
+    el: HTMLElement
+  ) {
+    tr.addClass("odd-manager-retired");
+    const name = tr.createEl("td", { text: id });
+    name.createDiv({ cls: "odd-manager-retired-note", text: `No longer used. ${reason}` });
+    tr.createEl("td", { text: locked ?? "–" });
+    tr.createEl("td", { text: installed ?? "–" });
+    tr.createEl("td", { text: "–" });
+    const remove = tr.createEl("td").createEl("button", { text: "Remove" });
+    remove.setAttr("aria-label", "Turn it off and delete its files" + (locked ? ", and unpin it for the team" : ""));
+    remove.onclick = async () => {
+      remove.disabled = true;
+      try {
+        await this.plugin.removeRetired(id);
+      } catch (e) {
+        new Notice(e instanceof Error ? e.message : String(e));
+      }
+      await this.loadTable(el);
+    };
   }
 }

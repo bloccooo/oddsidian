@@ -12,6 +12,11 @@ every teammate runs the same plugins at the same versions.
 - Settings: a table of team plugins with pin/unpin, **Install now**, **Update all** (bump the
   lock to the latest releases, then install; push the vault so everyone gets them) and a
   self-update button for the manager itself.
+- **Retired plugins** (`RETIRED_PLUGINS` in `shared/src/retired.ts`, e.g. `odd-xlsx`, now part
+  of Odd File Views) are hidden from the table unless they're still pinned or installed on this
+  computer. Then the row says why and has a **Remove** button (unpin, turn off, delete its
+  folder). They're never installed again and get turned off on startup. When a plugin folder
+  leaves the repo, add it to that list.
 - Shows the tested Obsidian version (`TESTED_OBSIDIAN_VERSION` in `shared/`) at the top and
   warns when the running Obsidian differs. Tells mobile users about desktop-only plugins.
 
@@ -32,3 +37,5 @@ and are told about changes through `oddRelayChanged()`.
 
 - `app.plugins.enablePlugin` / `disablePlugin` (non-persistent enable, so
   `community-plugins.json` isn't rewritten on every machine).
+- `app.plugins.manifests` (installed plugins; an entry is deleted when **Remove** deletes a
+  retired plugin's folder, like Obsidian's own uninstall).

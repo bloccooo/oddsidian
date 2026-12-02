@@ -13,10 +13,12 @@ import {
   type VaultStatus,
   compareVersions,
   githubAssetUrl,
+  listedPluginIds,
   normalizeRelayUrl,
   parseLockfile,
   registryFromTags,
   relayProblem,
+  retiredReason,
   serializeLockfile
 } from "@oddsidian/shared";
 import { callPlugins } from "@oddsidian/shared/obsidian";
@@ -43,6 +45,8 @@ export interface PluginStatus {
   installed?: string;
   latest?: string;
   enabled: boolean;
+  /** Set for plugins we stopped publishing (why, in plain words): they can only be removed. */
+  retired?: string;
 }
 
 export default class ManagerPlugin extends Plugin {
@@ -219,16 +223,19 @@ export default class ManagerPlugin extends Plugin {
 
   async status(): Promise<PluginStatus[]> {
     const lock = (await this.readLockfile().catch(() => null)) ?? {};
-    const ids = new Set([...Object.keys(lock), ...Object.keys(this.registry?.plugins ?? {})]);
-    ids.delete(MANAGER_PLUGIN_ID);
+    const installed = Object.keys(this.plugins.manifests);
+    const ids = listedPluginIds(Object.keys(lock), Object.keys(this.registry?.plugins ?? {}), installed);
     const rows: PluginStatus[] = [];
-    for (const id of [...ids].sort()) {
+    for (const id of ids) {
+      if (id === MANAGER_PLUGIN_ID) continue;
+      const retired = retiredReason(id);
       rows.push({
         id,
         locked: lock[id],
         installed: await this.installedVersion(id),
-        latest: this.registry?.plugins[id]?.latest,
-        enabled: this.plugins.enabledPlugins.has(id)
+        latest: retired === undefined ? this.registry?.plugins[id]?.latest : undefined,
+        enabled: this.plugins.enabledPlugins.has(id),
+        retired
       });
     }
     return rows;
@@ -252,6 +259,8 @@ export default class ManagerPlugin extends Plugin {
 
       for (const [id, version] of Object.entries(lock)) {
         if (id === MANAGER_PLUGIN_ID || !id.startsWith(TEAM_PREFIX)) continue;
+        // Retired plugins are never installed again; the settings table offers to remove them.
+        if (retiredReason(id) !== undefined) continue;
         try {
           const installed = await this.installedVersion(id);
           const needsInstall = installed !== version;
@@ -273,9 +282,10 @@ export default class ManagerPlugin extends Plugin {
         }
       }
 
-      // Team plugins removed from the lock file get disabled (files are gitignored anyway).
+      // Team plugins removed from the lock file, or retired, get disabled (files are gitignored anyway).
       for (const id of Object.keys(this.plugins.manifests)) {
-        if (id.startsWith(TEAM_PREFIX) && id !== MANAGER_PLUGIN_ID && !(id in lock) && this.plugins.plugins[id]) {
+        const unwanted = !(id in lock) || retiredReason(id) !== undefined;
+        if (id.startsWith(TEAM_PREFIX) && id !== MANAGER_PLUGIN_ID && unwanted && this.plugins.plugins[id]) {
           await this.plugins.disablePlugin(id);
           changed.push(`${id} disabled`);
         }
@@ -340,6 +350,7 @@ export default class ManagerPlugin extends Plugin {
   /** Add/remove a plugin from the lock file (pinning the latest version when adding). */
   async setLocked(id: string, include: boolean) {
     const lock = (await this.readLockfile()) ?? {};
+    if (include && retiredReason(id) !== undefined) throw new Error(`${id} isn't used any more.`);
     if (include) {
       const latest = this.registry?.plugins[id]?.latest;
       if (!latest) throw new Error(`${id} isn't published on the relay.`);
@@ -349,6 +360,22 @@ export default class ManagerPlugin extends Plugin {
     }
     await this.writeLockfile(lock);
     await this.installFromLockfile(false);
+  }
+
+  /** A retired plugin: unpin it, turn it off and delete its files (they're gitignored). */
+  async removeRetired(id: string) {
+    if (retiredReason(id) === undefined || !id.startsWith(TEAM_PREFIX)) return;
+    const lock = await this.readLockfile();
+    const wasPinned = !!lock && id in lock;
+    if (lock && wasPinned) {
+      delete lock[id];
+      await this.writeLockfile(lock);
+    }
+    if (this.plugins.plugins[id] || this.plugins.enabledPlugins.has(id)) await this.plugins.disablePlugin(id);
+    const dir = this.pluginDir(id);
+    if (await this.app.vault.adapter.exists(dir)) await this.app.vault.adapter.rmdir(dir, true);
+    delete this.plugins.manifests[id];
+    new Notice(wasPinned ? `${id} removed. Push the vault so teammates lose it too.` : `${id} removed.`);
   }
 
   /** The manager is committed in the vault; updating it changes committed files. */

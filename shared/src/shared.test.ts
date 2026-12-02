@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { compareVersions, parseLockfile, parseReleaseTag, serializeLockfile } from "./index";
+import {
+  compareVersions,
+  listedPluginIds,
+  parseLockfile,
+  parseReleaseTag,
+  retiredReason,
+  serializeLockfile
+} from "./index";
 
 describe("lockfile", () => {
   it("parses and serialises stably", () => {
@@ -25,5 +32,22 @@ describe("compareVersions", () => {
     expect(compareVersions("1.10.0", "1.9.9")).toBeGreaterThan(0);
     expect(compareVersions("1.0.0", "1.0.0")).toBe(0);
     expect(compareVersions("0.1.0", "0.2.0")).toBeLessThan(0);
+  });
+});
+
+describe("retired plugins", () => {
+  it("hides retired plugins nobody here has", () => {
+    expect(listedPluginIds([], ["odd-xlsx", "odd-table"], [])).toEqual(["odd-table"]);
+  });
+
+  it("lists retired plugins that are still pinned or installed", () => {
+    expect(listedPluginIds(["odd-xlsx"], ["odd-table"], [])).toEqual(["odd-table", "odd-xlsx"]);
+    expect(listedPluginIds([], [], ["odd-xlsx"])).toEqual(["odd-xlsx"]);
+  });
+
+  it("knows why a plugin was retired", () => {
+    expect(retiredReason("odd-xlsx")).toMatch(/File Views/);
+    expect(retiredReason("odd-table")).toBeUndefined();
+    expect(retiredReason("constructor")).toBeUndefined();
   });
 });
