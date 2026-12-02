@@ -33,7 +33,8 @@ when the file is renamed.
 Select text (mouse or keyboard) and a toolbar appears above it: **Turn into ▾**, bold, italic,
 strikethrough, code, **Colour ▾**, link to a file (the selection becomes the link's text),
 footnote. Bold/italic/… toggle: pressing again removes them. Over several lines, each line is
-done separately (list and heading markers left alone).
+done separately (list and heading markers left alone). Not on canvas cards: there it
+couldn't be placed next to the text (it ended up in the window's corner).
 
 **Turn into**: normal text, headings 1–3, bulleted / numbered list, checkbox, quote, callout,
 code block. The rule:
