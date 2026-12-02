@@ -106,6 +106,38 @@ const BUTTONS: Button[] = [
   }
 ];
 
+interface Rect {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/** A position that sits horizontally within the editor (bogus ones come back as 0,0 or far off). */
+function inside(r: Rect | null, box: DOMRect): boolean {
+  if (!r) return false;
+  const slack = 8;
+  return r.left >= box.left - slack && r.left <= box.right + slack && !(r.left === 0 && r.top === 0);
+}
+
+/** The browser's own selection, when it's inside this editor. */
+function selectionRange(view: EditorView): Range | null {
+  const sel = view.dom.ownerDocument.getSelection();
+  if (!sel || sel.rangeCount === 0) return null;
+  const range = sel.getRangeAt(0);
+  return view.contentDOM.contains(range.commonAncestorContainer) ? range : null;
+}
+
+function firstRect(range: Range): Rect | null {
+  const rects = range.getClientRects();
+  return rects.length ? rects[0]! : null;
+}
+
+function lastRect(range: Range): Rect | null {
+  const rects = range.getClientRects();
+  return rects.length ? rects[rects.length - 1]! : null;
+}
+
 export function toolbarExtension(plugin: EditsPlugin): Extension {
   return ViewPlugin.fromClass(
     class {
@@ -132,6 +164,7 @@ export function toolbarExtension(plugin: EditsPlugin): Extension {
       }
 
       update(u: ViewUpdate) {
+        if (u.selectionSet) this.retries = 0;
         if (u.selectionSet || u.docChanged || u.focusChanged || u.geometryChanged) {
           if (!this.pointerDown) this.sync();
         }
@@ -145,28 +178,56 @@ export function toolbarExtension(plugin: EditsPlugin): Extension {
         }
         this.view.requestMeasure({
           read: (view) => {
-            const start = view.coordsAtPos(sel.from, 1);
-            const end = view.coordsAtPos(sel.to, -1);
             const box = view.scrollDOM.getBoundingClientRect();
+            // Canvas cards can report an empty editor box (or bogus coordinates) while they're
+            // being laid out: everything would land in the top-left corner of the window.
+            if (box.width === 0 && box.height === 0) return null;
+            let start: Rect | null = view.coordsAtPos(sel.from, 1);
+            let end: Rect | null = view.coordsAtPos(sel.to, -1);
+            if (!inside(start, box) || !inside(end, box)) {
+              const range = selectionRange(view);
+              start = range ? firstRect(range) : null;
+              end = range ? lastRect(range) : null;
+            }
             return { start, end, box };
           },
-          write: ({ start, end, box }) => {
+          write: (m) => {
+            if (!m) {
+              this.hide();
+              this.retrySoon();
+              return;
+            }
+            const { start, end, box } = m;
             // Hidden when the selection start has scrolled out of the editor.
             if (!start || !end || start.top < box.top || start.top > box.bottom) {
               this.hide();
               return;
             }
+            this.retries = 0;
             const el = this.show();
             const w = el.offsetWidth;
             const h = el.offsetHeight;
             const win = this.doc.defaultView ?? window;
             let top = start.top - h - 8;
-            if (top < box.top) top = end.bottom + 8;
+            if (top < Math.max(box.top, 0)) top = end.bottom + 8;
+            top = Math.max(8, Math.min(top, win.innerHeight - h - 8));
             const left = Math.max(8, Math.min(start.left, win.innerWidth - w - 8));
             el.style.top = `${Math.round(top)}px`;
             el.style.left = `${Math.round(left)}px`;
           }
         });
+      }
+
+      private retries = 0;
+      private retryTimer = 0;
+
+      /** The editor wasn't laid out yet: measure again shortly (a few times at most). */
+      private retrySoon() {
+        if (this.retries >= 5) return;
+        this.retries++;
+        const win = this.doc.defaultView ?? window;
+        win.clearTimeout(this.retryTimer);
+        this.retryTimer = win.setTimeout(() => this.sync(), 60);
       }
 
       private show(): HTMLElement {
@@ -200,6 +261,7 @@ export function toolbarExtension(plugin: EditsPlugin): Extension {
       }
 
       destroy() {
+        (this.doc.defaultView ?? window).clearTimeout(this.retryTimer);
         this.hide();
         this.doc.removeEventListener("mousedown", this.onDown, true);
         this.doc.removeEventListener("mouseup", this.onUp, true);
