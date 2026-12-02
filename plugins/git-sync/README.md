@@ -32,6 +32,11 @@ Always works on `main` / `origin`: no branches, nothing to choose.
 - Author name/email: from the Odd Identity profile when it has an email, else from settings
   (stored on this device). Passed as `-c user.*` to **every** git call (rebases need it too).
 - "Get changes" refuses if teammates changed files you're editing (use Sync instead).
+- **Very big files**: before Sync or Push only this file, files over **50 MB** not stored with
+  Git LFS (`git check-attr filter`) get a warning suggesting the `*.ext` line to add to
+  `.gitattributes`; files over **500 MB** (LFS or not) get a "probably doesn't belong in the
+  vault" warning. Push anyway / Cancel. Setting _Warn before sharing very big files_ (shared,
+  on by default). `oddPushFiles` (other plugins) isn't checked. Rules in `src/large-files.ts`.
 - Real conflicts: the rebase is aborted cleanly, a plain-language message lists the files,
   nothing is lost. A resolution UI is planned (HANDOFF.md).
 

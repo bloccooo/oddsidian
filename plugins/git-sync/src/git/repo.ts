@@ -1,7 +1,9 @@
 import { existsSync, realpathSync, rmSync } from "node:fs";
+import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { GitSyncError, explainGitFailure } from "./errors";
 import { type GitResult, runGit } from "./exec";
+import type { SizedFile } from "../large-files";
 import { type FileChange, parsePorcelainZ } from "./status";
 
 /** The team always works on one branch of one remote. No branches, by design. */
@@ -252,6 +254,32 @@ export class GitRepo {
       : ["ls-tree", "-r", "--name-only", "-z", "HEAD"];
     const out = await this.must("list unpushed files", args);
     return new Set(out.split("\0").filter(Boolean));
+  }
+
+  /**
+   * Size on disk of these files (vault-relative; missing ones and folders skipped) and whether
+   * git stores them with LFS. LFS is only looked up for files over `lfsAbove` bytes.
+   */
+  async sizes(paths: string[], lfsAbove = 0): Promise<SizedFile[]> {
+    const out: SizedFile[] = [];
+    for (const p of new Set(paths)) {
+      try {
+        const st = await stat(resolve(this.cwd, p));
+        if (st.isFile()) out.push({ path: p, size: st.size, lfs: false });
+      } catch {
+        // Deleted or unreadable: nothing to upload.
+      }
+    }
+    const check = out.filter((f) => f.size > lfsAbove);
+    if (check.length) {
+      // `-z` output: path NUL attribute NUL value NUL, repeated.
+      const r = await this.run(["check-attr", "-z", "filter", "--", ...check.map((f) => f.path)]);
+      const parts = r.stdout.split("\0");
+      const lfs = new Set<string>();
+      for (let i = 0; i + 2 < parts.length; i += 3) if (parts[i + 2] === "lfs") lfs.add(parts[i]!);
+      for (const f of check) f.lfs = lfs.has(f.path);
+    }
+    return out;
   }
 
   async fetch(): Promise<void> {

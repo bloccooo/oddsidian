@@ -9,13 +9,16 @@ export interface GitSyncSettings {
   gitPath: string;
   /** Background fetch interval in minutes (0 = off). Only updates the "behind" count. */
   fetchIntervalMinutes: number;
+  /** Ask before pushing files over 50 MB not stored with LFS, or over 500 MB. Shared with the team. */
+  warnLargeFiles: boolean;
 }
 
 export const DEFAULT_SETTINGS: GitSyncSettings = {
   authorName: "",
   authorEmail: "",
   gitPath: "",
-  fetchIntervalMinutes: 5
+  fetchIntervalMinutes: 5,
+  warnLargeFiles: true
 };
 
 // Identity is personal: kept in this device's local storage, NOT in data.json
@@ -35,7 +38,7 @@ export async function loadSettings(plugin: GitSyncPlugin): Promise<GitSyncSettin
 
 export async function saveSettings(plugin: GitSyncPlugin, s: GitSyncSettings): Promise<void> {
   for (const key of LOCAL_KEYS) plugin.app.saveLocalStorage(`odd-git-sync:${key}`, s[key]);
-  await plugin.saveData({ fetchIntervalMinutes: s.fetchIntervalMinutes });
+  await plugin.saveData({ fetchIntervalMinutes: s.fetchIntervalMinutes, warnLargeFiles: s.warnLargeFiles });
 }
 
 export class GitSyncSettingTab extends PluginSettingTab {
@@ -102,6 +105,18 @@ export class GitSyncSettingTab extends PluginSettingTab {
             await this.plugin.persistSettings();
             this.plugin.restartFetchTimer();
           }
+        })
+      );
+    new Setting(containerEl)
+      .setName("Warn before sharing very big files")
+      .setDesc(
+        "Asks before pushing a file over 50 MB that isn't stored as a big file (Git LFS), or any file " +
+          "over 500 MB. Shared with the team."
+      )
+      .addToggle((t) =>
+        t.setValue(s.warnLargeFiles).onChange(async (v) => {
+          s.warnLargeFiles = v;
+          await this.plugin.persistSettings();
         })
       );
   }

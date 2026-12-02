@@ -3,11 +3,12 @@ import { identityApi } from "@oddsidian/shared/identity";
 import { callPlugins, singleLeaf } from "@oddsidian/shared/obsidian";
 import { FileSystemAdapter, Notice, Plugin, TFile, debounce } from "obsidian";
 import { suggestCommitMessage } from "./commit-message";
-import { askCommitMessage, confirmModal } from "./commit-modal";
+import { askCommitMessage, confirmLargeFiles, confirmModal } from "./commit-modal";
 import { gitDecorations } from "./explorer";
 import { FILE_STATE_LABEL, type FileSyncState, fileSyncState, localUnsynced } from "./file-state";
 import { GitSyncError } from "./git/errors";
 import { GitRepo, type OpResult, type RepoState } from "./git/repo";
+import { type LargeFile, LFS_SUGGEST_BYTES, largeFileProblems } from "./large-files";
 import type { FileChange } from "./git/status";
 import { DEFAULT_SETTINGS, type GitSyncSettings, GitSyncSettingTab, loadSettings, saveSettings } from "./settings";
 import { GitSyncView, VIEW_TYPE } from "./view";
@@ -149,6 +150,7 @@ export default class GitSyncPlugin extends Plugin {
     await this.refresh();
     let message = "";
     if (this.state?.changes.length) {
+      if (!(await this.okToShare(this.state.changes, "Sync anyway"))) return;
       const msg = await askCommitMessage(
         this.app,
         "Sync: describe your changes",
@@ -168,6 +170,7 @@ export default class GitSyncPlugin extends Plugin {
     if (this.busy) return this.notBusy();
     await this.refresh();
     const own = this.state?.changes.filter((c) => c.path === path) ?? [];
+    if (!(await this.okToShare(own, "Push anyway"))) return;
     const suggestion = own.length ? suggestCommitMessage(own) : `Edit ${path.split("/").pop()?.replace(/\.md$/, "")}`;
     const msg = await askCommitMessage(this.app, `Push “${path.split("/").pop()}”`, suggestion);
     if (msg === null) return;
@@ -242,6 +245,20 @@ export default class GitSyncPlugin extends Plugin {
   }
 
   // ------------------------------------------------------------------ internals
+
+  /** Warns about very big files among these changes; true when there are none or you go ahead. */
+  private async okToShare(changes: FileChange[], cta: string): Promise<boolean> {
+    if (!this.settings.warnLargeFiles) return true;
+    let big: LargeFile[];
+    try {
+      const paths = changes.filter((c) => c.kind !== "deleted").map((c) => c.path);
+      big = largeFileProblems(await this.repo.sizes(paths, LFS_SUGGEST_BYTES));
+    } catch (e) {
+      console.warn("[odd-git-sync] checking file sizes failed", e);
+      return true;
+    }
+    return big.length === 0 || confirmLargeFiles(this.app, big, cta);
+  }
 
   private notBusy() {
     new Notice(`Git sync is busy (${this.busy?.toLowerCase()}). Try again in a moment.`);

@@ -245,3 +245,21 @@ describe("repair", () => {
     expect(read(bob, "note.md")).toBe("line 1\nline 2 (bob)\nline 3\n");
   });
 });
+
+describe("sizes", () => {
+  it("reports sizes, and LFS only for big files covered by .gitattributes", async () => {
+    write(alice, ".gitattributes", "*.mov filter=lfs diff=lfs merge=lfs -text\n");
+    write(alice, "small.mov", "x");
+    // Sparse files: big on paper, nothing written to disk.
+    write(alice, "big.mov", "");
+    fs.truncateSync(path.join(alice.cwd, "big.mov"), 60 * 1024 * 1024);
+    write(alice, "Art/big.bin", "");
+    fs.truncateSync(path.join(alice.cwd, "Art/big.bin"), 60 * 1024 * 1024);
+    const out = await alice.sizes(["small.mov", "big.mov", "Art/big.bin", "gone.md", "Art"], 1024);
+    expect(out).toEqual([
+      { path: "small.mov", size: 1, lfs: false },
+      { path: "big.mov", size: 60 * 1024 * 1024, lfs: true },
+      { path: "Art/big.bin", size: 60 * 1024 * 1024, lfs: false }
+    ]);
+  });
+});
