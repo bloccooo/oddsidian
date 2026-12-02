@@ -7,6 +7,7 @@ import { PageIcons } from "./icons/controller";
 import { ClickToOpen } from "./open/controller";
 import { TidyButtons } from "./tidy/controller";
 import { PasteFiles } from "./paste/controller";
+import { RibbonController, type RibbonHideSetting } from "./ribbon/controller";
 import { EnterToRename } from "./rename/controller";
 
 /** Shared with the team (data.json is committed). Whether hidden files are shown is personal. */
@@ -17,12 +18,18 @@ interface ExplorerSettings {
   minimalProperties: boolean;
   /** Hide the Canvas plugin's icon in the left bar (the New… menu makes canvases). */
   hideCanvasRibbon: boolean;
+  /** Hide Obsidian's quick switcher icon in the left bar (⌘O does the same). */
+  hideSwitcherRibbon: boolean;
+  /** Hide Obsidian's command palette icon in the left bar (⌘P does the same). */
+  hideCommandPaletteRibbon: boolean;
 }
 
 const DEFAULT_SETTINGS: ExplorerSettings = {
   hiddenPatterns: DEFAULT_HIDDEN_PATTERNS,
   minimalProperties: true,
-  hideCanvasRibbon: true
+  hideCanvasRibbon: true,
+  hideSwitcherRibbon: true,
+  hideCommandPaletteRibbon: true
 };
 
 export default class ExplorerPlugin extends Plugin {
@@ -31,6 +38,7 @@ export default class ExplorerPlugin extends Plugin {
   private icons: PageIcons | null = null;
   private newFiles: NewFileMenu | null = null;
   private badges: ExplorerBadges | null = null;
+  private ribbon: RibbonController | null = null;
   tidy: TidyButtons | null = null;
 
   override async onload() {
@@ -41,6 +49,8 @@ export default class ExplorerPlugin extends Plugin {
     this.icons.load();
     this.badges = new ExplorerBadges(this);
     this.badges.load();
+    this.ribbon = new RibbonController(this);
+    this.ribbon.load();
     this.newFiles = new NewFileMenu(this);
     this.newFiles.load();
     this.tidy = new TidyButtons(this);
@@ -59,6 +69,7 @@ export default class ExplorerPlugin extends Plugin {
     this.hidden?.unload();
     this.icons?.unload();
     this.badges?.unload();
+    this.ribbon?.unload();
     this.newFiles?.unload();
     this.tidy?.unload();
     document.body.removeClass("odd-minimal-properties");
@@ -69,11 +80,22 @@ export default class ExplorerPlugin extends Plugin {
     this.badges?.collectSoon();
   }
 
+  /** Public: another Odd plugin's left bar buttons changed (see shared/ribbon). */
+  oddRibbonChanged() {
+    this.ribbon?.collectSoon();
+  }
+
+  /** Public: whether Odd Explorer draws the other plugins' left bar buttons (see shared/ribbon). */
+  oddRibbonHost(): boolean {
+    return this.ribbon?.hosting ?? false;
+  }
+
   async persistSettings() {
     await this.saveData(this.settings);
     this.applyBodyClasses();
     this.hidden?.rescanSoon();
     this.tidy?.apply();
+    this.ribbon?.apply();
   }
 
   private applyBodyClasses() {
@@ -121,16 +143,35 @@ class ExplorerSettingTab extends PluginSettingTab {
           "other kinds of files: a canvas, a Figma link, or a text or code file with the extension you choose. " +
           "New files, and New note / New folder (buttons and ⌘N), go next to the file or folder you last clicked or opened."
       );
-    new Setting(containerEl)
-      .setName("Hide the canvas icon in the left bar")
-      .setDesc("Obsidian's “Create new canvas” icon isn't needed: the menu above makes canvases. Shared with the team.")
-      .addToggle((t) =>
-        t.setValue(this.plugin.settings.hideCanvasRibbon).onChange(async (v) => {
-          this.plugin.settings.hideCanvasRibbon = v;
-          await this.plugin.persistSettings();
-        })
-      );
 
+    new Setting(containerEl).setName("Left bar").setHeading();
+    new Setting(containerEl)
+      .setName("How it works")
+      .setDesc(
+        "Odd Explorer tidies the bar of icons on the far left, and places the buttons of the other Odd " +
+          "plugins at its bottom (your profile and who's around, from Odd Identity). These choices are shared with the team."
+      );
+    const hideToggle = (key: RibbonHideSetting, name: string, desc: string) =>
+      new Setting(containerEl)
+        .setName(name)
+        .setDesc(desc)
+        .addToggle((t) =>
+          t.setValue(this.plugin.settings[key]).onChange(async (v) => {
+            this.plugin.settings[key] = v;
+            await this.plugin.persistSettings();
+          })
+        );
+    hideToggle(
+      "hideCanvasRibbon",
+      "Hide “Create new canvas”",
+      "The New… button at the top of the file list makes canvases."
+    );
+    hideToggle(
+      "hideSwitcherRibbon",
+      "Hide “Open quick switcher”",
+      "⌘O / Ctrl+O does the same: type part of a page name to open it."
+    );
+    hideToggle("hideCommandPaletteRibbon", "Hide “Open command palette”", "⌘P / Ctrl+P does the same.");
     new Setting(containerEl).setName("Opening files").setHeading();
     new Setting(containerEl)
       .setName("How it works")

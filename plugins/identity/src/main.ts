@@ -1,6 +1,7 @@
 import { type Person, PEOPLE_DIR, colorFor } from "@oddsidian/shared";
+import { RIBBON_CHANGED, RIBBON_HOST_METHOD, type RibbonItem } from "@oddsidian/shared/ribbon";
 import { IDENTITY_CHANGED, type IdentityApi } from "@oddsidian/shared/identity";
-import { callPlugins, loadLocal } from "@oddsidian/shared/obsidian";
+import { callPlugins, loadLocal, pluginMethod } from "@oddsidian/shared/obsidian";
 import { type App, type EventRef, Notice, Plugin, PluginSettingTab, Setting, debounce } from "obsidian";
 import { type Draft, personName, renderProfileForm } from "./form";
 import { PeopleButton } from "./people-button";
@@ -31,18 +32,15 @@ export default class IdentityPlugin extends Plugin {
     );
     this.ribbon.addClass("odd-identity-missing");
     this.ribbon.hide();
-    // The real button lives at the bottom of the ribbon; the icon above is the fallback.
-    this.button = new PeopleButton(
-      {
-        app: this.app,
-        me: () => this.me(),
-        people: () => this.store.all(),
-        ready: () => this.ready,
-        setUp: () => void this.setUp(),
-        openSettings: () => (this.me() ? this.openSettings() : void this.setUp())
-      },
-      this.ribbon
-    );
+    // The real button is drawn by Odd Explorer at the bottom of the left bar (oddRibbonItems);
+    // the icon above is the fallback without it, for setup only.
+    this.button = new PeopleButton({
+      app: this.app,
+      me: () => this.me(),
+      people: () => this.store.all(),
+      setUp: () => void this.setUp(),
+      openSettings: () => (this.me() ? this.openSettings() : void this.setUp())
+    });
     this.registerEvent(this.app.workspace.on("layout-change", () => this.updateRibbon()));
 
     this.addCommand({
@@ -79,7 +77,8 @@ export default class IdentityPlugin extends Plugin {
   }
 
   override onunload() {
-    this.button?.destroy();
+    // Odd Explorer asks again: this plugin is gone from the list by then.
+    window.setTimeout(() => callPlugins(this.app, RIBBON_CHANGED), 0);
   }
 
   // ------------------------------------------------------------ public API (see shared/identity)
@@ -87,6 +86,11 @@ export default class IdentityPlugin extends Plugin {
   /** Odd Presence has news: redraw the people button. */
   oddPresenceChanged() {
     this.updateRibbon();
+  }
+
+  /** The people button, drawn by Odd Explorer (see shared/ribbon). Hidden until the first scan. */
+  oddRibbonItems(): RibbonItem[] {
+    return this.ready ? [this.button.item()] : [];
   }
 
   oddIdentity(): IdentityApi {
@@ -167,8 +171,10 @@ export default class IdentityPlugin extends Plugin {
   }
 
   private updateRibbon() {
+    callPlugins(this.app, RIBBON_CHANGED);
     // Hidden until the first scan, so it doesn't flash on startup.
-    this.button.render();
+    const hosted = pluginMethod<() => boolean>(this.app, RIBBON_HOST_METHOD)?.() ?? false;
+    this.ribbon.toggle(!hosted && this.ready && !this.me());
   }
 }
 

@@ -26,8 +26,18 @@ link still follow Obsidian's _Default location for new notes_ setting.
 Other plugins can add entries: a public `newFileKinds(): NewFileKind[]` method on the plugin
 (type in `@oddsidian/shared/obsidian`) is picked up each time the menu opens.
 
-Obsidian's own **Create new canvas** icon in the left bar is hidden, since the menu does the same
-(setting, shared with the team).
+## Left bar
+
+Odd Explorer is the only plugin that changes the bar of icons on the far left (beyond adding a
+normal icon). It hides Obsidian's own **Create new canvas** (the New… menu does it), **Open quick
+switcher** (⌘O) and **Open command palette** (⌘P) icons: three settings, shared with the team.
+
+It also places the other Odd plugins' custom buttons in the bottom group, above vault switcher /
+help / settings: Odd Identity's people button (your avatar, who's around). For plugins: a public
+`oddRibbonItems(): RibbonItem[]` method (`{ id, order, render(el), onClick(e) }`) and
+`callPlugins(app, "oddRibbonChanged")` when it changes (`@oddsidian/shared/ribbon`).
+`oddRibbonHost()` tells them whether Odd Explorer is drawing them, so they can fall back to a
+normal icon.
 
 ## Show the open file
 
@@ -81,7 +91,7 @@ properties block at all: _Settings → Editor → Properties in document → Hid
 
 Showing hidden files uses a private Obsidian function (`vault.onChange`); placing new files (a short-lived
 swap of `fileManager.getNewFileParent` and the private `fileManager.createNewFolder` on button clicks and the core New note / New folder
-commands, via `app.commands.executeCommand`), hiding the canvas icon and the
+commands, via `app.commands.executeCommand`), hiding left bar icons, placing the bottom left bar buttons (`.side-dock-settings`) and hiding the
 auto-reveal button reads Obsidian's left bar and file list internals; the click handling,
 Enter-to-rename (the file list's private `startRenameFile`), icon placement, paste target and badges read the file list's internal HTML (`data-path`,
 `.nav-folder.is-collapsed`; badges are re-applied with a MutationObserver). They're guarded and fail

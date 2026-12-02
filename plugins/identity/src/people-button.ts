@@ -1,5 +1,6 @@
 import type { Person } from "@oddsidian/shared";
 import { displayFor, initialOf } from "@oddsidian/shared";
+import { RIBBON_ORDER, type RibbonItem } from "@oddsidian/shared/ribbon";
 import { PRESENCE_PEOPLE_METHOD, type PersonStatus, type PresencePeople } from "@oddsidian/shared/identity";
 import { openPluginSettings, pluginMethod } from "@oddsidian/shared/obsidian";
 import { type App, Menu, setIcon } from "obsidian";
@@ -10,51 +11,36 @@ interface Host {
   app: App;
   me(): Person | null;
   people(): Person[];
-  ready(): boolean;
   setUp(): void;
   openSettings(): void;
 }
 
 /**
- * The people button at the bottom of the left ribbon (above vault switcher / help / settings):
+ * The people button at the bottom of the left bar (above vault switcher / help / settings):
  * - no profile yet → warning icon, opens "Who are you?";
  * - else your avatar, stacked with the teammates Odd Presence reports (idle faded, offline grey);
  * - click → who's where (click a line to open their file), edit profile, presence settings.
  *
- * Private DOM: `.side-dock-settings` of the left ribbon (guarded). When it can't be found
- * (mobile, or Obsidian changed), `fallback` is used: the normal ribbon icon, for setup only.
+ * Odd Explorer places it in the left bar (`oddRibbonItems()`, see shared/ribbon): this only
+ * draws its content.
  */
 export class PeopleButton {
-  private el: HTMLElement | null = null;
+  constructor(private readonly host: Host) {}
 
-  constructor(
-    private readonly host: Host,
-    private readonly fallback: HTMLElement
-  ) {}
-
-  destroy() {
-    this.el?.remove();
-    this.el = null;
+  item(): RibbonItem {
+    return {
+      id: "odd-identity:people",
+      order: RIBBON_ORDER.people,
+      render: (el) => this.render(el),
+      onClick: (e) => this.onClick(e)
+    };
   }
 
-  render() {
+  private render(el: HTMLElement) {
     const { host } = this;
     const me = host.me();
-    const slot = this.slot();
-    this.fallback.toggle(!slot && host.ready() && !me);
-    if (!slot || !host.ready()) {
-      this.el?.remove();
-      this.el = null;
-      return;
-    }
-    if (!this.el || this.el.parentElement !== slot) {
-      this.el?.remove();
-      this.el = createDiv({ cls: "side-dock-ribbon-action clickable-icon odd-people-button" });
-      this.el.onclick = (e) => this.onClick(e);
-      slot.prepend(this.el);
-    }
-    const el = this.el;
     el.empty();
+    el.addClass("odd-people-button");
     el.toggleClass("odd-identity-missing", !me);
     if (!me) {
       setIcon(el, "user-x");
@@ -134,12 +120,6 @@ export class PeopleButton {
     } catch {
       return null;
     }
-  }
-
-  /** The bottom group of the left ribbon (private DOM, guarded). */
-  private slot(): HTMLElement | null {
-    const ribbon = (this.host.app.workspace as unknown as { leftRibbon?: { containerEl?: HTMLElement } }).leftRibbon;
-    return ribbon?.containerEl?.querySelector<HTMLElement>(".side-dock-settings") ?? null;
   }
 }
 

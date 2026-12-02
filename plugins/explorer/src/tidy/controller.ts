@@ -5,17 +5,10 @@ import type ExplorerPlugin from "../main";
 const AUTO_REVEAL_KEY = "odd-explorer:autoReveal";
 const HIDDEN_CLS = "odd-tidy-hidden";
 
-/** Obsidian's private left-bar registry. Item ids look like "canvas:Create new canvas". */
-interface RibbonItem {
-  id?: string;
-  buttonEl?: HTMLElement;
-}
-
 /**
- * Small clean-ups of Obsidian's own buttons. Everything here reads private Obsidian internals:
- * guarded, and if an update changes them the buttons simply show again.
- *  - hides the Canvas plugin's "Create new canvas" icon in the left bar (the New… menu has it);
- *  - turns "Auto-reveal current file" from a file list button into a personal setting.
+ * Turns Obsidian's "Auto-reveal current file" from a file list button into a personal setting.
+ * Reads private Obsidian internals: guarded, and if an update changes them the button simply
+ * shows again. (The left bar's own buttons are tidied by ribbon/controller.)
  */
 export class TidyButtons {
   constructor(private readonly plugin: ExplorerPlugin) {}
@@ -42,18 +35,9 @@ export class TidyButtons {
 
   apply() {
     try {
-      this.applyCanvasRibbon();
       this.applyAutoReveal();
     } catch (e) {
       console.warn("[odd-explorer] tidying Obsidian's buttons failed", e);
-    }
-  }
-
-  private applyCanvasRibbon() {
-    const hide = this.plugin.settings.hideCanvasRibbon;
-    const ribbon = (this.plugin.app.workspace as unknown as { leftRibbon?: { items?: RibbonItem[] } }).leftRibbon;
-    for (const item of ribbon?.items ?? []) {
-      if (item.id?.startsWith("canvas:")) item.buttonEl?.toggleClass(HIDDEN_CLS, hide);
     }
   }
 

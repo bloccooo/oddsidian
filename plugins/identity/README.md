@@ -13,7 +13,7 @@ changes) and, later, presence (who has which page open).
   The id never changes (renaming yourself keeps your old comments linked to you).
 - **Which profile is me** is remembered on each computer (local storage `odd-identity:me`),
   never in the vault.
-- **People button** at the bottom of the left ribbon: your avatar, stacked with the teammates
+- **People button** at the bottom of the left bar (placed there by Odd Explorer): your avatar, stacked with the teammates
   Odd Presence sees (idle ones faded, offline ones grey). Click → who's on which page (click a
   line to open it), Edit my profile, Presence settings. Without Odd Presence it just shows you.
 - **No profile yet** → the people button is a warning (person with a cross) and opens
@@ -34,6 +34,9 @@ changes) and, later, presence (who has which page open).
 - People button: Odd Presence answers `oddPresencePeople(): PresencePeople` and calls
   `oddPresenceChanged()` on every plugin when it changes.
 
-Private APIs used: the vault `raw` event, the left ribbon's `.side-dock-settings` (people button;
-if missing, a normal ribbon icon for setup only), `app.setting.open/openTabById` (guarded),
+The people button is published to Odd Explorer (`oddRibbonItems()`, `@oddsidian/shared/ribbon`),
+which owns the left bar. Without Odd Explorer (or when it can't draw it), a normal left bar icon
+shows instead, only while you have no profile, for setup.
+
+Private APIs used: the vault `raw` event, `app.setting.open/openTabById` (guarded),
 the plugin registry through `pluginMethod`/`callPlugins`.

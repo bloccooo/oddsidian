@@ -6,7 +6,8 @@
     ".": "./src/index.ts",
     "./obsidian": "./src/obsidian.ts",
     "./identity": "./src/identity.ts",
-    "./markdown": "./src/markdown.ts"
+    "./markdown": "./src/markdown.ts",
+    "./ribbon": "./src/ribbon.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

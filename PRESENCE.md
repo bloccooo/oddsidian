@@ -72,7 +72,7 @@ interface Peer { client: string; person: string; online: boolean; state: Presenc
 | Protocol, validation, file summary | `shared/src/presence.ts`                                                               |
 | Hub + route                        | `relay/src/presence.ts`, `relay/src/app.ts`                                            |
 | **File list badges for everyone**  | **Odd Explorer** (only plugin touching the file list), `shared/src/explorer-badges.ts` |
-| People button (bottom of ribbon)   | **Odd Identity**; Odd Presence feeds it                                                |
+| People button (bottom of ribbon)   | **Odd Identity** draws it, Odd Explorer places it, Odd Presence feeds it               |
 | Unsynced files                     | Odd Git Sync `oddUnsyncedFiles()` + `oddSyncStateChanged` callback                     |
 | Plugin `odd-presence`              | connection, tracking, page title avatars, warnings, settings                           |
 
@@ -93,8 +93,10 @@ Odd Explorer is the only plugin touching the file list's DOM. Other plugins publ
 
 ### Odd Identity: people button
 
-- One button at the **bottom of the left ribbon** (above the vault/help/settings icons; private
-  DOM `.side-dock-settings`, guarded; fallback: normal ribbon icon at the top).
+- One button at the **bottom of the left ribbon** (above the vault/help/settings icons). Odd
+  Explorer owns the left bar: Odd Identity publishes `oddRibbonItems()` and calls
+  `oddRibbonChanged()` (`shared/src/ribbon.ts`); Odd Explorer puts it in the private
+  `.side-dock-settings` (guarded). Fallback when `oddRibbonHost()` is false: normal ribbon icon at the top.
 - No profile → the warning icon (as before, now at the bottom). Profile → your avatar.
   Odd Presence present and teammates online → stacked avatars (you first, max 4 + "+N"),
   idle faded, offline-with-unsynced greyed with a dot.
