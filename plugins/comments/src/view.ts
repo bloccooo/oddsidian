@@ -406,11 +406,8 @@ export class CommentsView extends ItemView {
     const mine = open.filter((t) => this.waitingForMe(t)).sort((a, b) => lastAt(b).localeCompare(lastAt(a)));
     if (mine.length) {
       const group = root.createDiv({ cls: "odd-comments-group odd-comments-group-mine" });
-      const title = group.createDiv({ cls: "odd-comments-group-title" });
-      title.createSpan({ text: "Mentioning you" });
-      title.createSpan({ cls: "odd-comments-group-count", text: String(mine.length) });
       for (const t of mine) {
-        this.fileTitle(group.createDiv({ cls: "odd-comments-mine-file" }), t.path);
+        this.groupTitle(group, t.path);
         this.card(group, t, t.path === this.filePath ? this.fileText : null);
       }
     }
@@ -421,16 +418,21 @@ export class CommentsView extends ItemView {
     }
     for (const path of [...byFile.keys()].sort((a, b) => a.localeCompare(b))) {
       const threads = byFile.get(path)!.sort((a, b) => a.created.localeCompare(b.created));
-      const file = this.app.vault.getFileByPath(path);
       const group = root.createDiv({ cls: "odd-comments-group" });
-      const title = group.createDiv({ cls: "odd-comments-group-title" });
-      this.fileTitle(title, path);
-      const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
-      if (folder) title.createSpan({ cls: "odd-comments-group-folder", text: folder });
-      if (!file) title.createSpan({ cls: "odd-comments-group-folder", text: "(file missing)" });
-      title.createSpan({ cls: "odd-comments-group-count", text: String(threads.length) });
+      this.groupTitle(group, path);
       // Same cards as "This page". Only the shown page's text is at hand for the "mark removed" hint.
       for (const t of threads) this.card(group, t, path === this.filePath ? this.fileText : null);
+    }
+  }
+
+  /** A file's heading in "all open": its name (a link), then its folder, faint. */
+  private groupTitle(group: HTMLElement, path: string) {
+    const title = group.createDiv({ cls: "odd-comments-group-title" });
+    this.fileTitle(title, path);
+    const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+    if (folder) title.createSpan({ cls: "odd-comments-group-folder", text: folder });
+    if (!this.app.vault.getFileByPath(path)) {
+      title.createSpan({ cls: "odd-comments-group-folder", text: "(file missing)" });
     }
   }
 }
