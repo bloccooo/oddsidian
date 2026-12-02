@@ -1,5 +1,6 @@
 // The setup card (Claude Code missing, too old, logged out) and the approval card (run a command?).
 import { Platform, setIcon } from "obsidian";
+import { addOnTool, inputFields } from "../chat/describe";
 import type { Approval } from "../chat/session";
 import type { ClaudeStatus } from "../claude/find";
 import { MIN_VERSION } from "../claude/find";
@@ -88,12 +89,36 @@ export function renderSetupCard(parent: HTMLElement, status: ClaudeStatus, check
 
 export function renderApprovalCard(parent: HTMLElement, approval: Approval) {
   const card = parent.createDiv({ cls: "odd-agent-card odd-agent-approval" });
-  const title = approval.command
-    ? "Claude wants to run a command"
-    : approval.title || `Claude wants to use ${approval.toolName}`;
-  card.createDiv({ cls: "odd-agent-card-title", text: title });
-  if (approval.description) card.createDiv({ cls: "odd-agent-approval-why", text: approval.description });
-  if (approval.command) card.createEl("pre", { cls: "odd-agent-command", text: approval.command });
+  const addOn = approval.command ? null : addOnTool(approval.toolName);
+  if (addOn) {
+    // Add-ons can do anything: show only facts (which add-on, which action, what it gets), plus
+    // the one thing that's always true. The details stay folded so the card reads at a glance.
+    const title = card.createDiv({ cls: "odd-agent-card-title", text: "Claude wants to use " });
+    title.createEl("strong", { text: addOn.addOn });
+    title.appendText(`: ${addOn.action}`);
+    card.createDiv({
+      cls: "odd-agent-approval-note",
+      text: "An add-on you connected. It isn't limited to this vault."
+    });
+    if (approval.description) card.createDiv({ cls: "odd-agent-approval-why", text: approval.description });
+    const fields = inputFields(approval.input);
+    if (fields.length > 0) {
+      const details = card.createEl("details", { cls: "odd-agent-approval-details" });
+      details.createEl("summary", { text: "What it sends" });
+      const list = details.createEl("dl");
+      for (const [label, value] of fields) {
+        list.createEl("dt", { text: label });
+        list.createEl("dd").createEl("pre", { text: value });
+      }
+    }
+  } else {
+    const title = approval.command
+      ? "Claude wants to run a command"
+      : approval.title || `Claude wants to use ${approval.toolName}`;
+    card.createDiv({ cls: "odd-agent-card-title", text: title });
+    if (approval.description) card.createDiv({ cls: "odd-agent-approval-why", text: approval.description });
+    if (approval.command) card.createEl("pre", { cls: "odd-agent-command", text: approval.command });
+  }
 
   const reason = card.createEl("input", {
     type: "text",

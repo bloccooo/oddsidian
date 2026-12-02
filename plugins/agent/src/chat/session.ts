@@ -30,6 +30,8 @@ export interface Approval {
   title: string;
   /** What Claude said the command is for. */
   description: string;
+  /** What Claude wants to pass to the tool. */
+  input: Record<string, unknown>;
   answer(a: ApprovalAnswer): void;
 }
 
@@ -210,6 +212,7 @@ export class ChatSession {
         command,
         title: options.title ?? "",
         description: typeof input.description === "string" ? input.description : (options.description ?? ""),
+        input,
         answer: finish
       };
       this.approval = approval;

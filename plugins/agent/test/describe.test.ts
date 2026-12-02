@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changedFile, describeTool, shorten } from "../src/chat/describe";
+import { addOnTool, changedFile, describeTool, inputFields, shorten } from "../src/chat/describe";
 import { errorMessage, limitMessage, resetDate, whenResets } from "../src/chat/limits";
 
 describe("describeTool", () => {
@@ -21,7 +21,7 @@ describe("describeTool", () => {
     expect(describeTool("Bash", { command: "ls -la" }, "/vault").detail).toBe("ls -la");
   });
   it("falls back for unknown tools", () => {
-    expect(describeTool("mcp__figma__get_file", {}, "/vault").verb).toBe("Used figma › get_file");
+    expect(describeTool("mcp__figma__get_file", {}, "/vault").verb).toBe("Used Figma: get file");
   });
 });
 
@@ -59,5 +59,24 @@ describe("limits", () => {
     expect(limitMessage(new Date(2026, 11, 2, 15, 40).getTime() / 1000, now)).toContain("comes back at 15:40");
     expect(limitMessage(undefined, now)).toContain("a bit later");
     expect(errorMessage("authentication_failed")).toContain("isn't logged in");
+  });
+});
+
+describe("add-on tools", () => {
+  it("reads the add-on and action from the tool name", () => {
+    expect(addOnTool("mcp__claude_ai_Google_Drive__search_files")).toEqual({
+      addOn: "Google Drive",
+      action: "search files"
+    });
+    expect(addOnTool("mcp__slack__send-message")).toEqual({ addOn: "Slack", action: "send message" });
+    expect(addOnTool("Bash")).toBeNull();
+  });
+  it("lists the input as readable fields", () => {
+    expect(inputFields({ channel_id: "#general", text: "Hi", limit: 5, empty: "", opts: { a: 1 } })).toEqual([
+      ["channel id", "#general"],
+      ["text", "Hi"],
+      ["limit", "5"],
+      ["opts", '{\n  "a": 1\n}']
+    ]);
   });
 });

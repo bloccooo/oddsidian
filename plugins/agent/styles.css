@@ -192,6 +192,33 @@
 .odd-agent-approval-why {
   color: var(--text-muted);
 }
+.odd-agent-approval-note {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+.odd-agent-approval-details summary {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  cursor: var(--cursor);
+}
+.odd-agent-approval-details dl {
+  margin: var(--size-4-1) 0 0;
+  max-height: 200px;
+  overflow: auto;
+}
+.odd-agent-approval-details dt {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.odd-agent-approval-details dd {
+  margin: 0 0 var(--size-4-1);
+}
+.odd-agent-approval-details pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: var(--font-ui-small);
+}
 .odd-agent-command {
   margin: 0;
   max-height: 160px;

@@ -14,7 +14,7 @@ Design: HANDOFF.md §4; details in `plugins/agent/README.md`.
       sandboxed commands get by default (curl to a site): may need `sandbox.network` settings.
 - [ ] Check `main.js` loads fine in Obsidian (SDK bundled, ~1.4 MB) and Claude Code starts from
       an Obsidian launched from the Dock (PATH).
-- [ ] Commit + push (CI releases odd-agent 0.1.0), cembro: Update all, tick **odd-agent**.
+- [ ] Commit + push (CI releases odd-agent 0.1.1), cembro: Update all, tick **odd-agent**.
 - [ ] Phases 2–4 (HANDOFF.md §4).
 
 ## Git sync 0.5.0: conflict mode, phase 1 (built 2026-12-02, untried in Obsidian)

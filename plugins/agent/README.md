@@ -34,7 +34,10 @@ bare `PATH`), then the login shell (`$SHELL -lic 'command -v claude'`, for nvm &
   `blockReadsOutsideWorkingDirectories` / `blockWritesOutsideWorkingDirectories`, and shell
   commands run in Claude Code's sandbox (`allowUnsandboxedCommands: false`; if the sandbox can't
   run, the chat won't start). Windows has no sandbox: no shell commands there.
-- Unknown tools (MCP…): approval card.
+- **Add-ons** (MCP tools the person connected to their own Claude Code): approval card. It only
+  shows facts, since an add-on can do anything: "Claude wants to use **Slack**: send message"
+  (read from the tool name), a fixed note "An add-on you connected. It isn't limited to this
+  vault.", and a folded **What it sends** with the input. Other unknown tools: approval card.
 
 ## The chat
 

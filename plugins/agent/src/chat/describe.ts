@@ -59,8 +59,10 @@ export function describeTool(name: string, input: Record<string, unknown>, vault
     case "Task":
     case "Agent":
       return { verb: "Asked a helper to", detail: shorten(str(input.description), 60).toLowerCase() };
-    default:
-      return { verb: `Used ${name.replace(/^mcp__/, "").replace(/__/g, " › ")}` };
+    default: {
+      const addOn = addOnTool(name);
+      return { verb: addOn ? `Used ${addOn.addOn}: ${addOn.action}` : `Used ${name}` };
+    }
   }
 }
 
@@ -69,4 +71,30 @@ export function changedFile(name: string, input: Record<string, unknown>, vaultR
   if (!["Edit", "MultiEdit", "Write", "NotebookEdit"].includes(name)) return null;
   const file = str(input.file_path) || str(input.notebook_path);
   return file ? vaultRelative(vaultRoot, file) : null;
+}
+
+/** Add-on (MCP) tools are named `mcp__<add-on>__<action>`. */
+export interface AddOnTool {
+  /** "Slack", "Google Drive" */
+  addOn: string;
+  /** "send message" */
+  action: string;
+}
+
+const words = (s: string) => s.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+
+/** "mcp__claude_ai_Google_Drive__search_files" → Google Drive / search files. Null when not an add-on. */
+export function addOnTool(name: string): AddOnTool | null {
+  const m = /^mcp__(.+?)__(.+)$/.exec(name);
+  if (!m) return null;
+  // Add-ons connected through claude.ai are prefixed with `claude_ai_`.
+  const addOn = words(m[1]!.replace(/^claude_ai_/, ""));
+  return { addOn: addOn.charAt(0).toUpperCase() + addOn.slice(1), action: words(m[2]!).toLowerCase() };
+}
+
+/** A tool's input as label/value pairs, for the card's details ("channel", "#general"). */
+export function inputFields(input: Record<string, unknown>): [string, string][] {
+  return Object.entries(input)
+    .filter(([, v]) => v !== undefined && v !== null && v !== "")
+    .map(([k, v]) => [words(k), typeof v === "string" ? v : JSON.stringify(v, null, 2)]);
 }
