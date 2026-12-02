@@ -12,9 +12,10 @@ import { suggestCommitMessage } from "./commit-message";
 import { askCommitMessage, confirmLargeFiles, confirmModal } from "./commit-modal";
 import { gitDecorations } from "./explorer";
 import { FILE_STATE_LABEL, type FileSyncState, fileSyncState, localUnsynced } from "./file-state";
-import { ConflictsFound } from "./git/conflicts";
+import { type ConflictedFile, ConflictsFound } from "./git/conflicts";
 import { GitSyncError } from "./git/errors";
 import { GitRepo, type OpResult, type RepoState } from "./git/repo";
+import type { TextVersions } from "./git/text-merge";
 import { type LargeFile, LFS_SUGGEST_BYTES, largeFileProblems } from "./large-files";
 import type { FileChange } from "./git/status";
 import { progressText } from "./resolve/labels";
@@ -274,6 +275,11 @@ export default class GitSyncPlugin extends Plugin {
   /** One version of a file, for the resolver's side-by-side preview. */
   readVersion(oid: string): Promise<string> {
     return this.repo.readBlob(oid);
+  }
+
+  /** Both combined versions of a conflicted text file, for the line-by-line view. */
+  textVersions(f: ConflictedFile): Promise<TextVersions | null> {
+    return this.repo.textVersions(f);
   }
 
   /**

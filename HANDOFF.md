@@ -31,7 +31,8 @@ merged into `app.json` by the manager.
 
 ## 2. git-sync conflict resolution UI
 
-Phase 1 built 2026-12-02 (git-sync 0.5.0), untried in Obsidian. Phases 2–3 to do.
+Phase 1 built 2026-12-02 (git-sync 0.5.0), phase 2 built 2026-12-02 (0.6.0); both untried in
+Obsidian. Phase 3 (canvas) to do.
 
 **Resolve outside git's conflict state.** No stopping mid-rebase, no `<<<<<<<` markers in
 notes: Obsidian and plugins keep writing files and people keep typing.
@@ -62,6 +63,14 @@ notes: Obsidian and plugins keep writing files and people keep typing.
   where non-clashing changes are already merged in both; show them with `@codemirror/merge`
   (teammate's read-only left, editable result right, starts as mine): the only differences are
   the real clashes, each with an arrow to take theirs; `--union` = keep both. Result = `custom`.
+  **Built** (`src/git/text-merge.ts`, `src/resolve/text-merge-view.ts`): above each clash in the
+  result a block widget "Use Ada's" / "Keep both" (keep both = their lines after mine, done
+  per clash instead of `--union`; "Add Ada's lines" / "Remove yours" when one side is empty).
+  The edited result is saved as the file's `draft` (device-local, survives a restart); it counts
+  only after **Use this version**, and any edit afterwards clears the choice. Whole-file choices
+  stay above it. Worked on with "\n", written back with the file's line breaks (CRLF kept).
+  Over 2 MB or not mergeable as text → the simple side-by-side preview. The view keeps the
+  editor across refreshes (only header/list/buttons are redrawn).
 - **Phase 3, canvas**: pure `mergeCanvas(base, ours, theirs)` by node/edge id: one-side changes
   and both sides' new nodes are taken automatically; ask only when the same id changed on both
   sides or was deleted on one and edited on the other. Many canvas conflicts then vanish.

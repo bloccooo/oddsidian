@@ -10,6 +10,11 @@ export interface SessionFile extends ConflictedFile {
    * edited it, or a "teammate" pushed again), or it's a "new" conflict found when finishing.
    */
   recheck?: "you" | "teammate" | "new";
+  /**
+   * The line-by-line result as edited so far (text files), kept across restarts. Only used once
+   * the user clicks "Use this version" (choice "custom").
+   */
+  draft?: string;
 }
 
 export interface SessionData {
@@ -81,7 +86,23 @@ export class ConflictSession {
     if (!f) return;
     f.choice = choice;
     delete f.recheck;
+    if (choice?.pick === "custom") f.draft = choice.content;
     this.changed();
+  }
+
+  /**
+   * The line-by-line result was edited. Saved right away; a choice made earlier no longer
+   * matches what's on screen, so the file needs a choice again. Listeners only hear about it
+   * when that happens (so the editor isn't redrawn on every keystroke).
+   */
+  setDraft(path: string, text: string): void {
+    const f = this.data?.files.find((x) => x.path === path);
+    if (!f || f.draft === text) return;
+    f.draft = text;
+    const unchose = f.choice !== null && !(f.choice.pick === "custom" && f.choice.content === text);
+    if (unchose) f.choice = null;
+    if (unchose) this.changed();
+    else this.storage.save(this.data);
   }
 
   /**
@@ -96,7 +117,13 @@ export class ConflictSession {
       const prev = before.get(d.path);
       if (!prev) return { ...d, choice: null, recheck: "new" };
       if (sameVersions(prev, d))
-        return { ...d, choice: prev.choice, ...(prev.recheck ? { recheck: prev.recheck } : {}) };
+        return {
+          ...d,
+          choice: prev.choice,
+          ...(prev.recheck ? { recheck: prev.recheck } : {}),
+          ...(prev.draft !== undefined ? { draft: prev.draft } : {})
+        };
+      // Versions changed: an edited line-by-line result was based on the old ones, so it's dropped.
       if (!prev.choice) return { ...d, choice: null, ...(prev.recheck ? { recheck: prev.recheck } : {}) };
       return { ...d, choice: null, recheck: prev.ours !== d.ours ? "you" : "teammate" };
     });

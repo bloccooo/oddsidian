@@ -11,6 +11,21 @@ Design: HANDOFF.md §2.
 - [ ] Cancel everything → confirm → nothing changed; reload Obsidian mid-resolution → choices kept.
 - [ ] Check the top bar doesn't hide tabs or the window drag area on macOS (private DOM).
 
+## Git sync 0.6.0: line by line for text files, phase 2 (built 2026-12-02, untried in Obsidian)
+
+- [ ] Commit + push (CI releases odd-git-sync 0.6.0) → cembro: Odd Manager → Update all.
+- [ ] Clash a note with a second, non-clashing change on each side (e.g. both edit paragraph 2,
+      only you edit the title, only the teammate edits the last line) → the resolver shows the
+      teammate's version left, the result right; only paragraph 2 is highlighted; the title and
+      last line are already combined on both sides.
+- [ ] Use Ada's / Keep both above a clash; type freely on the right (undo works: Cmd+Z);
+      Use this version → ✓; type again → the file is "Needs a look" again.
+- [ ] Reload Obsidian mid-edit → the edited result is still there.
+- [ ] Finish sync → the other clone gets exactly the result.
+- [ ] Light and dark theme: colours readable; long notes: unchanged parts collapsed.
+- [ ] Left and right stay lined up with the clash buttons in between (unverified: the
+      buttons are block widgets only on the right).
+
 ## Odd Comments 0.3.0: draw on pictures (built 2026-12-02, not tried in Obsidian yet)
 
 A comment thread on a picture can start with a drawing instead of (or as well as) text. It's a

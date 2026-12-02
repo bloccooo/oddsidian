@@ -41,7 +41,12 @@ Always works on `main` / `origin`: no branches, nothing to choose.
   **conflict mode**: an orange bar across the window, syncing paused (Sync / Get changes / Push /
   Discard blocked, background fetch paused, other plugins' pushes queued), and a **Resolve
   conflicts** tab: per file Keep mine / Keep Ada's / Keep both (Ada's saved as a
-  "(Ada's version)" copy), or Keep / Delete when one side deleted it. **Finish sync** combines
+  "(Ada's version)" copy), or Keep / Delete when one side deleted it. Text files changed on
+  both sides can also be **combined line by line**: Ada's version left, the result right
+  (editable, starts as yours, already has every change that doesn't clash); above each clash
+  _Use Ada's_ / _Keep both_; **Use this version** picks it (editing afterwards asks again).
+  Built with `@codemirror/merge` (bundled; CodeMirror itself comes from Obsidian); the two
+  versions come from `git merge-file --ours/--theirs` (`src/git/text-merge.ts`). **Finish sync** combines
   with a merge commit and pushes; files that changed meanwhile are asked again. **Cancel
   everything** forgets the choices; git was never touched. Choices are stored on this device
   and survive a restart. Design: HANDOFF.md §2. With older git: the rebase is aborted cleanly

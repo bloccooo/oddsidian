@@ -493,3 +493,125 @@ body.odd-conflict-mode .workspace::after {
 .odd-conflict-empty {
   color: var(--text-muted);
 }
+
+/* ---- Line-by-line view (text conflicts) ---- */
+.odd-conflict-detail-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+.odd-conflict-section-title {
+  margin-top: var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+.odd-conflict-use-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-3);
+}
+.odd-conflict-use {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+}
+.odd-conflict-use.is-picked {
+  box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
+.odd-conflict-use .odd-conflict-choice-check {
+  position: static;
+  display: flex;
+  order: -1;
+}
+.odd-conflict-use-hint {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.odd-conflict-merge {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+}
+.odd-conflict-merge .cm-mergeView {
+  font-family: var(--font-text);
+  font-size: var(--font-text-size);
+  color: var(--text-normal);
+}
+.odd-conflict-merge .cm-editor {
+  background: var(--background-primary);
+}
+.odd-conflict-merge .cm-editor.cm-focused {
+  outline: none;
+}
+.odd-conflict-merge .cm-merge-a {
+  background: var(--background-secondary);
+}
+.odd-conflict-merge .cm-merge-a .cm-content {
+  color: var(--text-muted);
+}
+.odd-conflict-merge .cm-mergeViewEditor:first-child {
+  border-right: 1px solid var(--background-modifier-border);
+}
+.odd-conflict-merge .cm-content {
+  padding: var(--size-4-2) 0;
+  caret-color: var(--caret-color);
+}
+.odd-conflict-merge .cm-line {
+  padding: 0 var(--size-4-2);
+}
+.odd-conflict-merge .cm-selectionBackground,
+.odd-conflict-merge .cm-focused .cm-selectionBackground {
+  background: var(--text-selection);
+}
+/* Teammate's side in blue, the result (yours) in the conflict accent, in light and dark. */
+.odd-conflict-merge .cm-merge-a .cm-changedLine,
+.odd-conflict-merge .cm-deletedChunk {
+  background: rgba(var(--color-blue-rgb), 0.12);
+}
+.odd-conflict-merge .cm-merge-b .cm-changedLine {
+  background: rgba(var(--color-orange-rgb), 0.12);
+}
+.odd-conflict-merge .cm-merge-a .cm-changedText {
+  background: rgba(var(--color-blue-rgb), 0.3);
+}
+.odd-conflict-merge .cm-merge-b .cm-changedText {
+  background: rgba(var(--color-orange-rgb), 0.3);
+}
+.odd-conflict-merge .cm-merge-a .cm-changedLineGutter {
+  background: var(--color-blue);
+}
+.odd-conflict-merge .cm-merge-b .cm-changedLineGutter {
+  background: var(--odd-conflict-accent);
+}
+.odd-conflict-merge .cm-gutters {
+  background: transparent;
+  border: none;
+}
+.odd-conflict-merge .cm-collapsedLines {
+  background: var(--background-secondary-alt);
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+}
+/* Buttons above each clash in the result */
+.odd-conflict-clash {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin: var(--size-2-2) var(--size-4-2) var(--size-2-1);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+}
+.odd-conflict-clash-label {
+  color: var(--odd-conflict-accent);
+  font-weight: 600;
+}
+.odd-conflict-clash-button {
+  height: auto;
+  padding: var(--size-2-1) var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+}

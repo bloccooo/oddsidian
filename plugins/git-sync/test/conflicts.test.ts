@@ -152,6 +152,31 @@ describe("per-file choices", () => {
     expect(onServer("note.md")).toBe("line 1\nline 2 (both)\nline 3\n");
   });
 
+  it("line by line: the combined result (with both sides' other changes) is pushed", async () => {
+    const base = "title\n\nintro\n\nbody\n\nend\n";
+    // Alice: changes the body and the end. Bob: changes the body and the title.
+    write(alice, "note.md", base);
+    await alice.syncAll("setup");
+    await bob.pull();
+    write(alice, "note.md", "title\n\nintro\n\nbody (alice)\n\nend (alice)\n");
+    await alice.syncAll("alice edits");
+    write(bob, "note.md", "title (bob)\n\nintro\n\nbody (bob)\n\nend\n");
+    const [f] = await enterConflictMode();
+    const v = (await bob.textVersions(f!))!;
+    expect(v.clashes).toBe(1);
+    // What the editor starts with, and the teammate's side: same except the clash.
+    expect(v.mine).toBe("title (bob)\n\nintro\n\nbody (bob)\n\nend (alice)\n");
+    expect(v.theirs).toBe("title (bob)\n\nintro\n\nbody (alice)\n\nend (alice)\n");
+    // "Keep both" on the clash, then "Use this version".
+    const result = "title (bob)\n\nintro\n\nbody (bob)\nbody (alice)\n\nend (alice)\n";
+    session.setDraft("note.md", result);
+    session.choose("note.md", { pick: "custom", content: result });
+    await finish();
+    expect(onServer("note.md")).toBe(result);
+    await alice.pull();
+    expect(read(alice, "note.md")).toBe(result);
+  });
+
   it("a teammate deleted the file I changed: delete it, or keep it", async () => {
     fs.rmSync(path.join(alice.cwd, "note.md"));
     await alice.syncAll("delete");

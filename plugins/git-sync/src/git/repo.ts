@@ -15,6 +15,7 @@ import { GitSyncError, explainGitFailure } from "./errors";
 import { type GitResult, runGit } from "./exec";
 import type { SizedFile } from "../large-files";
 import { type FileChange, parsePorcelainZ } from "./status";
+import { type TextVersions, mergeTexts } from "./text-merge";
 
 /** The team always works on one branch of one remote. No branches, by design. */
 export const REMOTE = "origin";
@@ -366,6 +367,20 @@ export class GitRepo {
   /** Content of one version of a file (text files; for showing them side by side). */
   async readBlob(oid: string): Promise<string> {
     return this.must("read a version of the file", ["cat-file", "blob", oid]);
+  }
+
+  /**
+   * The two combined versions of a text file for the line-by-line view (see text-merge.ts).
+   * Null when one side deleted the file or git can't merge it as text.
+   */
+  async textVersions(f: Pick<ConflictedFile, "base" | "ours" | "theirs">): Promise<TextVersions | null> {
+    if (!f.ours || !f.theirs) return null;
+    const [base, mine, theirs] = await Promise.all([
+      f.base ? this.readBlob(f.base) : Promise.resolve(""),
+      this.readBlob(f.ours),
+      this.readBlob(f.theirs)
+    ]);
+    return mergeTexts((args) => this.run(args), base, mine, theirs);
   }
 
   /** Which of these paths git stores with LFS (`.gitattributes`). */
