@@ -157,7 +157,7 @@ export class CommentsView extends ItemView {
       return;
     }
     const head = root.createDiv({ cls: "odd-comments-head" });
-    head.createDiv({ cls: "odd-comments-file", text: file ? file.basename : path });
+    this.fileTitle(head.createDiv({ cls: "odd-comments-file" }), path);
     if (file) {
       const add = head.createEl("button", { cls: "odd-comments-add" });
       setIcon(add.createSpan(), "message-square-plus");
@@ -194,6 +194,22 @@ export class CommentsView extends ItemView {
         for (const t of resolved) this.card(root, t, this.fileText);
       }
     }
+  }
+
+  /** The file's name with its extension; clicking it opens the file in a tab. */
+  private fileTitle(parent: HTMLElement, path: string) {
+    const name = path.split("/").pop() ?? path;
+    const file = this.app.vault.getFileByPath(path);
+    if (!file) {
+      parent.createSpan({ text: name });
+      return;
+    }
+    const a = parent.createEl("a", { cls: "odd-comments-file-link", text: name, href: "#" });
+    a.setAttr("aria-label", `Open ${path}`);
+    a.onclick = (e) => {
+      e.preventDefault();
+      void this.plugin.openFileInTab(file);
+    };
   }
 
   private targetLabel(t: Thread): string {
@@ -333,10 +349,9 @@ export class CommentsView extends ItemView {
     for (const { thread } of waiting) {
       if (seen.has(thread.id)) continue;
       seen.add(thread.id);
-      const file = this.app.vault.getFileByPath(thread.path);
       const group = root.createDiv({ cls: "odd-comments-group" });
       const title = group.createDiv({ cls: "odd-comments-group-title" });
-      title.createSpan({ text: file ? file.basename : (thread.path.split("/").pop() ?? thread.path) });
+      this.fileTitle(title, thread.path);
       const folder = thread.path.includes("/") ? thread.path.slice(0, thread.path.lastIndexOf("/")) : "";
       if (folder) title.createSpan({ cls: "odd-comments-group-folder", text: folder });
       this.card(group, thread, thread.path === this.filePath ? this.fileText : null);
@@ -358,7 +373,7 @@ export class CommentsView extends ItemView {
       const file = this.app.vault.getFileByPath(path);
       const group = root.createDiv({ cls: "odd-comments-group" });
       const title = group.createDiv({ cls: "odd-comments-group-title" });
-      title.createSpan({ text: file ? file.basename : (path.split("/").pop() ?? path) });
+      this.fileTitle(title, path);
       const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
       if (folder) title.createSpan({ cls: "odd-comments-group-folder", text: folder });
       if (!file) title.createSpan({ cls: "odd-comments-group-folder", text: "(file missing)" });

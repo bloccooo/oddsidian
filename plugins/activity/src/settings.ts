@@ -88,16 +88,17 @@ export class ActivitySettingTab extends PluginSettingTab {
     );
 
     new Setting(containerEl)
-      .setName("Read the history again")
+      .setName("Clear the activity cache")
       .setDesc(
-        "The tab keeps a small summary of recent history on this computer so it opens fast. Rebuilding it " +
-          "is safe; only the exact spots where you marked things as seen are forgotten."
+        "The tab keeps a small summary of recent history on this computer so it opens fast. Clearing it " +
+          "is safe: the history is read again right away. Only the exact spots where you marked things as " +
+          "seen are forgotten (what's new and what's seen stays roughly the same)."
       )
       .addButton((b) =>
-        b.setButtonText("Rebuild").onClick(async () => {
-          b.setDisabled(true).setButtonText("Rebuilding…");
+        b.setButtonText("Clear cache").onClick(async () => {
+          b.setDisabled(true).setButtonText("Clearing…");
           await this.plugin.rebuildCache();
-          b.setDisabled(false).setButtonText("Rebuild");
+          b.setDisabled(false).setButtonText("Clear cache");
         })
       );
 

@@ -9,7 +9,7 @@ import { History, type WindowOptions } from "./history";
 import type { Commit } from "./log";
 import { ActivitySettingTab, AMOUNT_BUDGET, MIN_DAYS, loadSettings, type ActivitySettings } from "./settings";
 import { buildTimeline, type Item, localDay } from "./timeline";
-import { ACTIVITY_VIEW_TYPE, ActivityView } from "./view";
+import { ACTIVITY_VIEW_TYPE, ActivityView, firstIcon } from "./view";
 
 const CHECK_MS = 60_000;
 
@@ -37,7 +37,7 @@ export default class ActivityPlugin extends Plugin {
 
     this.registerView(ACTIVITY_VIEW_TYPE, (leaf) => new ActivityView(leaf, this));
     this.addSettingTab(new ActivitySettingTab(this.app, this));
-    this.ribbon = this.addRibbonIcon("activity", "Activity: what happened", () => void this.openView());
+    this.ribbon = this.addRibbonIcon(firstIcon("house", "home"), "Activity: what happened", () => void this.openView());
     this.ribbon.addClass("odd-activity-ribbon");
 
     this.addCommand({ id: "open", name: "Open the activity tab", callback: () => void this.openView() });

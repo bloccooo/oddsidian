@@ -1,22 +1,24 @@
 # Odd Activity (`odd-activity`)
 
 A tab with what the team did, newest first. Opens when Obsidian starts (your choice), and from
-the **Activity** button in the left bar (a dot on it means something new). Desktop only.
+the **Activity** button (house icon) in the left bar (a dot on it means something new). Desktop only.
 
 ## What it shows
 
 - **Mentions for you**, pinned on top: every comment where someone @mentioned you and you haven't
   ticked ✓ yet (Odd Comments). _Mark as checked_ right there, or _Open_ the conversation.
 - Then **one timeline**, newest first, with a header per day:
-  - **Comments**: new conversations and replies, with the page they're on. A run of messages in
-    one conversation is one entry (a new entry after a ~7 h pause, or where you'd already seen it).
+  - **Comments**: "💬 on Combat: the text" (a reply icon for replies). Clicking the file name opens
+    it in a tab and the Comments panel on that conversation. A run of messages in one conversation
+    is one entry (a new entry after a ~7 h pause, or where you'd already seen it).
   - **Plugins & settings**: "updated the team plugins: Odd Table 0.3.0 → 0.4.0" (from the lock
     file / Odd Manager's own files), "changed shared settings: editor, links & files".
-  - **Files**, summed up per person and **work session**: "edited Combat, Level 2 · added 12
-    pictures in Art/Concepts". A session lasts until the person pauses for about 7 hours (so
-    11pm–4am is one), is cut by day when it runs longer than 24 hours, and is placed at its last
-    change. _Show files_ lists them; click one to open it in a new tab (deleted ones are struck
-    out).
+  - **Files**, summed up per person and **work session**, one line per kind of change (added,
+    deleted, edited, renamed), each with its icon: "edited Combat and Level 2". Each name opens
+    the file in a new tab (deleted ones are struck out). Long lists are cut short ("p0.png,
+    p1.png, p2.png and 9 other pictures"); clicking that opens the full list, one file per line.
+    A session lasts until the person pauses for about 7 hours (so 11pm–4am is one), is cut by day
+    when it runs longer than 24 hours, and is placed at its last change.
 - **Filters**: All · Comments & mentions · Plugins & settings · Files.
 - Left out: profile changes (`.people/`), shares, comment files themselves, plugin code, Git
   Sync's housekeeping.
@@ -46,7 +48,7 @@ this session.
 - **Cache** `.obsidian/plugins/odd-activity/cache.json` (gitignored like all plugin files except
   `data.json`): the parsed commits inside the window, plugin version changes, and where you marked
   things seen. Only new commits are read on refresh; older ones are dropped as they leave the
-  window. _Settings → Rebuild_ throws it away: safe, but the exact seen cut points are lost (the
+  window. _Settings → Clear cache_ throws it away and reads the history again: safe, but the exact seen cut points are lost (the
   last "seen" commit and the seen comment counts are in local storage and survive).
 - Refreshes after every Git Sync status update (sync, pull…), on window focus and every minute
   (a cheap `rev-parse HEAD` first).

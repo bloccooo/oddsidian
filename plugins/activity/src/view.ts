@@ -1,21 +1,24 @@
 // The Activity tab: open mentions pinned on top, then everything in time order, newest first.
 import { commentsApi, mentionIds, mentionsAsNames, type OpenMentionInfo } from "@oddsidian/shared/comments";
 import { personDisplay, renderAvatar } from "@oddsidian/shared/identity";
-import { ItemView, type WorkspaceLeaf, setIcon } from "obsidian";
+import { ItemView, type WorkspaceLeaf, getIcon, setIcon } from "obsidian";
 import { describeVersionChange } from "./log";
 import type ActivityPlugin from "./main";
 import {
+  type ChangeGroup,
   type CommentItem,
   type FilesItem,
   type Filter,
   type Item,
   type NetChange,
   type UpdateItem,
+  changeName,
   displayName,
   folderOf,
+  groupChanges,
   localDay,
   matchesFilter,
-  summarize
+  shortList
 } from "./timeline";
 
 export const ACTIVITY_VIEW_TYPE = "odd-activity";
@@ -26,8 +29,20 @@ const FILTERS: [Filter, string, string][] = [
   ["updates", "Plugins & settings", "package"],
   ["files", "Files", "file-text"]
 ];
-const STATUS_LABEL: Record<NetChange["status"], string> = { A: "Added", M: "Edited", R: "Renamed", D: "Deleted" };
+/** Per kind of file change, icon names to try (newer Lucide name first). */
+const STATUS_ICON: Record<NetChange["status"], string[]> = {
+  A: ["file-plus"],
+  D: ["file-minus"],
+  M: ["file-pen", "file-edit"],
+  R: ["file-symlink"]
+};
 const MAX_MESSAGES = 3;
+const AVATAR = 20;
+
+/** The first icon this Obsidian knows (Lucide renamed a few over time). */
+export function firstIcon(...ids: string[]): string {
+  return ids.find((id) => getIcon(id)) ?? ids[0]!;
+}
 
 function time(ms: number): string {
   return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -67,7 +82,7 @@ export class ActivityView extends ItemView {
   }
 
   override getIcon() {
-    return "activity";
+    return firstIcon("house", "home");
   }
 
   override async onOpen() {
@@ -93,18 +108,15 @@ export class ActivityView extends ItemView {
     const head = page.createDiv({ cls: "odd-activity-head" });
     const titles = head.createDiv({ cls: "odd-activity-titles" });
     titles.createEl("h2", { text: "Activity" });
-    const status = titles.createDiv({ cls: "odd-activity-status" });
-    if (plugin.loading) status.setText("Reading the history…");
-    else if (plugin.error) {
-      status.addClass("is-error");
-      status.setText(plugin.error);
-    } else status.setText("What the team did, newest first.");
+    if (plugin.loading) titles.createDiv({ cls: "odd-activity-status", text: "Reading the history…" });
+    else if (plugin.error) titles.createDiv({ cls: "odd-activity-status is-error", text: plugin.error });
 
     const actions = head.createDiv({ cls: "odd-activity-actions" });
-    const fresh = plugin.items.filter((i) => i.isNew).length;
-    const mark = actions.createEl("button", { text: fresh ? `Mark all as seen (${fresh} new)` : "All seen" });
-    mark.disabled = fresh === 0;
-    if (fresh) mark.addClass("mod-cta");
+    const fresh = plugin.items.some((i) => i.isNew);
+    const mark = actions.createEl("button", { text: fresh ? "Mark all as seen" : "All seen" });
+    mark.disabled = !fresh;
+    mark.toggleClass("mod-cta", fresh);
+    mark.toggleClass("odd-activity-all-seen", !fresh);
     mark.onclick = () => void plugin.markAllSeen();
     const refresh = actions.createEl("button", { cls: "odd-activity-icon-button", attr: { "aria-label": "Refresh" } });
     setIcon(refresh, "refresh-cw");
@@ -147,12 +159,13 @@ export class ActivityView extends ItemView {
   ) {
     const row = box.createDiv({ cls: "odd-activity-mention" });
     const who = personDisplay(this.app, { id: m.message.authorId, name: m.message.author });
-    renderAvatar(row, who, 24).addClass("odd-activity-avatar");
+    renderAvatar(row, who, AVATAR).addClass("odd-activity-avatar");
     const body = row.createDiv({ cls: "odd-activity-body" });
     const line = body.createDiv({ cls: "odd-activity-line" });
-    line.createSpan({ cls: "odd-activity-name", text: who.name });
-    line.createSpan({ text: " mentioned you on " });
-    this.fileLink(line, m.thread.path);
+    const what = line.createSpan();
+    what.createSpan({ cls: "odd-activity-name", text: who.name });
+    what.appendText(" mentioned you on ");
+    this.threadLink(what, m.thread.path, m.thread.id);
     const when = Date.parse(m.message.at);
     if (Number.isFinite(when)) {
       line.createSpan({
@@ -195,7 +208,7 @@ export class ActivityView extends ItemView {
 
     const foot = page.createDiv({ cls: "odd-activity-foot" });
     if (plugin.history.start) {
-      foot.createSpan({
+      foot.createDiv({
         text: `Showing since ${new Date(plugin.history.start).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}.`
       });
     }
@@ -215,7 +228,7 @@ export class ActivityView extends ItemView {
     const avatars = row.createDiv({ cls: "odd-activity-avatars" });
     const authors = item.kind === "comment" ? item.authors : [item.author];
     for (const a of authors.slice(0, 3))
-      renderAvatar(avatars, this.plugin.display(a), 24).addClass("odd-activity-avatar");
+      renderAvatar(avatars, this.plugin.display(a), AVATAR).addClass("odd-activity-avatar");
 
     const body = row.createDiv({ cls: "odd-activity-body" });
     if (item.kind === "files") this.renderFiles(body, item);
@@ -240,27 +253,48 @@ export class ActivityView extends ItemView {
   private renderFiles(body: HTMLElement, item: FilesItem) {
     const when = item.start === item.at ? time(item.at) : `${time(item.start)} – ${time(item.at)}`;
     this.header(body, [item.author], when);
-    body.createDiv({ cls: "odd-activity-summary", text: summarize(item.changes).join(" · ") });
+    for (const group of groupChanges(item.changes)) this.renderGroup(body, item, group);
+  }
 
-    const open = this.expanded.has(item.key);
-    const toggle = body.createEl("button", { cls: "odd-activity-toggle" });
-    setIcon(toggle.createSpan(), open ? "chevron-down" : "chevron-right");
-    toggle.createSpan({
-      text: `${open ? "Hide" : "Show"} ${item.changes.length === 1 ? "the file" : `${item.changes.length} files`}`
-    });
-    toggle.onclick = () => {
-      if (open) this.expanded.delete(item.key);
-      else this.expanded.add(item.key);
+  /** "[icon] edited Combat, Level 2 and 3 other pages": a short list opens the full one. */
+  private renderGroup(body: HTMLElement, item: FilesItem, group: ChangeGroup) {
+    const line = body.createDiv({ cls: "odd-activity-summary" });
+    this.inlineIcon(line, ...STATUS_ICON[group.status]);
+    line.appendText(`${group.verb} `);
+    const list = shortList(group.changes);
+    if (!list.cut) {
+      group.changes.forEach((c, i) => {
+        if (i > 0) line.appendText(i === group.changes.length - 1 ? " and " : ", ");
+        this.changeLink(line, c);
+      });
+      return;
+    }
+    const key = `${item.key}:${group.status}`;
+    const open = this.expanded.has(key);
+    const toggle = line.createEl("a", { cls: "odd-activity-list-toggle", text: list.text, href: "#" });
+    toggle.setAttr("aria-label", open ? "Hide the list" : "Show every file");
+    toggle.toggleClass("is-open", open);
+    toggle.onclick = (e) => {
+      e.preventDefault();
+      if (open) this.expanded.delete(key);
+      else this.expanded.add(key);
       this.render();
     };
     if (!open) return;
-    const list = body.createDiv({ cls: "odd-activity-files" });
-    for (const c of item.changes) {
-      const li = list.createDiv({ cls: "odd-activity-file" });
-      li.createSpan({ cls: `odd-activity-file-status is-${c.status}`, text: STATUS_LABEL[c.status] });
-      if (c.status === "D") li.createSpan({ cls: "odd-activity-file-gone", text: c.path });
-      else this.fileLink(li, c.path, true);
-      if (c.status === "R" && c.from) li.createSpan({ cls: "odd-activity-file-from", text: `was ${c.from}` });
+    const files = body.createDiv({ cls: "odd-activity-files" });
+    for (const c of group.changes) this.changeLink(files.createDiv({ cls: "odd-activity-file" }), c, true);
+  }
+
+  /** One changed file: a link to it, or struck out once deleted. `full`: with its folder. */
+  private changeLink(parent: HTMLElement, c: NetChange, full = false) {
+    if (c.status === "D") {
+      parent.createSpan({ cls: "odd-activity-file-gone", text: full ? c.path : displayName(c.path) });
+      return;
+    }
+    const label = full ? c.path : changeName(c);
+    this.fileLink(parent, c.path, label);
+    if (full && c.status === "R" && c.from) {
+      parent.createSpan({ cls: "odd-activity-file-from", text: ` was ${c.from}` });
     }
   }
 
@@ -284,33 +318,38 @@ export class ActivityView extends ItemView {
     }
   }
 
+  /** "[icon] on Combat: the text". A run of several messages lists them under it. */
   private renderComment(body: HTMLElement, item: CommentItem) {
-    const line = this.header(body, item.authors, time(item.at));
-    const verb = line.createSpan({
-      cls: "odd-activity-verb",
-      text: item.startsThread ? "commented on " : "replied on "
-    });
-    line.insertBefore(verb, line.lastChild);
-    this.fileLink(verb, item.path);
-    if (item.resolved) line.insertBefore(createSpan({ cls: "odd-activity-tag", text: "resolved" }), line.lastChild);
-    if (item.quote) body.createDiv({ cls: "odd-activity-quote", text: item.quote });
+    const head = this.header(body, item.authors, time(item.at));
+    if (item.resolved) head.insertBefore(createSpan({ cls: "odd-activity-tag", text: "resolved" }), head.lastChild);
+
     const me = this.plugin.meId();
+    const many = item.authors.length > 1;
+    const message = (parent: HTMLElement, m: CommentItem["messages"][number], cls: string) => {
+      const el = parent.createSpan({ cls });
+      el.toggleClass("is-new", m.isNew);
+      el.toggleClass("mentions-me", me !== null && mentionIds(m.text).includes(me));
+      if (many) el.createSpan({ cls: "odd-activity-name", text: `${this.names([m.author])}: ` });
+      el.appendText(this.plain(m.text));
+    };
+
+    const line = body.createDiv({ cls: "odd-activity-summary" });
+    this.inlineIcon(line, item.startsThread ? "message-square" : "reply");
+    line.appendText("on ");
+    this.threadLink(line, item.path, item.threadId, item);
+    line.appendText(":");
+    if (item.quote) body.createDiv({ cls: "odd-activity-quote", text: item.quote });
+
     const shown = item.messages.slice(-MAX_MESSAGES);
+    if (item.messages.length === 1) {
+      line.appendText(" ");
+      message(line, item.messages[0]!, "odd-activity-message-inline");
+      return;
+    }
     if (shown.length < item.messages.length) {
       body.createDiv({ cls: "odd-activity-more", text: `${item.messages.length - shown.length} earlier…` });
     }
-    for (const m of shown) {
-      const msg = body.createDiv({ cls: "odd-activity-message" });
-      msg.toggleClass("is-new", m.isNew);
-      msg.toggleClass("mentions-me", me !== null && mentionIds(m.text).includes(me));
-      if (item.authors.length > 1) msg.createSpan({ cls: "odd-activity-name", text: `${this.names([m.author])}: ` });
-      msg.appendText(this.plain(m.text));
-    }
-    const open = body.createEl("button", { cls: "odd-activity-link-button", text: "Open the conversation" });
-    open.onclick = () => {
-      void this.plugin.markItemSeen(item);
-      commentsApi(this.app)?.openThread(item.threadId);
-    };
+    for (const m of shown) message(body, m, "odd-activity-message");
   }
 
   // ------------------------------------------------------------ helpers
@@ -319,10 +358,13 @@ export class ActivityView extends ItemView {
     return mentionsAsNames(text, (id) => personDisplay(this.app, { id }).name);
   }
 
+  private inlineIcon(parent: HTMLElement, ...ids: string[]) {
+    setIcon(parent.createSpan({ cls: "odd-activity-inline-icon" }), firstIcon(...ids));
+  }
+
   /** A clickable file name; opens in a new tab (this one stays). */
-  private fileLink(parent: HTMLElement, path: string, full = false) {
+  private fileLink(parent: HTMLElement, path: string, label = displayName(path)) {
     const file = this.app.vault.getFileByPath(path);
-    const label = full ? path : displayName(path);
     if (!file) {
       parent.createSpan({
         cls: "odd-activity-file-gone",
@@ -332,10 +374,36 @@ export class ActivityView extends ItemView {
       return;
     }
     const a = parent.createEl("a", { cls: "odd-activity-file-link", text: label, href: "#" });
-    if (!full && folderOf(path)) a.setAttr("aria-label", path);
+    if (label !== path && folderOf(path)) a.setAttr("aria-label", path);
     a.onclick = (e) => {
       e.preventDefault();
       void this.app.workspace.getLeaf("tab").openFile(file);
+    };
+  }
+
+  /** The commented file's name: opens it in a tab and the Comments panel on that conversation. */
+  private threadLink(parent: HTMLElement, path: string, threadId: string, item?: CommentItem) {
+    const file = this.app.vault.getFileByPath(path);
+    const label = displayName(path);
+    if (!file) {
+      parent.createSpan({
+        cls: "odd-activity-file-gone",
+        text: label,
+        attr: { "aria-label": "Not in the vault any more" }
+      });
+      return;
+    }
+    const a = parent.createEl("a", { cls: "odd-activity-file-link", text: label, href: "#" });
+    a.setAttr("aria-label", `Open ${path} and the conversation`);
+    a.onclick = (e) => {
+      e.preventDefault();
+      if (item) void this.plugin.markItemSeen(item);
+      const api = commentsApi(this.app);
+      if (api?.showThread) api.showThread(threadId);
+      else {
+        void this.app.workspace.getLeaf("tab").openFile(file);
+        api?.openThread(threadId);
+      }
     };
   }
 

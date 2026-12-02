@@ -93,6 +93,14 @@
   font-size: var(--font-ui-medium);
   word-break: break-word;
 }
+.odd-comments-file-link {
+  color: var(--text-normal);
+  text-decoration: none;
+}
+.odd-comments-file-link:hover {
+  color: var(--text-accent);
+  text-decoration: underline;
+}
 .odd-comments-add {
   display: flex;
   justify-content: flex-start;
@@ -295,7 +303,8 @@
 }
 .odd-mention-picker {
   position: fixed;
-  z-index: var(--layer-popover);
+  /* Above dialogs too: the new-comment box is a modal. */
+  z-index: var(--layer-menu);
 }
 .odd-mention-item {
   display: flex;

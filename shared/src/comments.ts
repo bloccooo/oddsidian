@@ -57,6 +57,11 @@ export interface CommentsApi {
   checkMention(threadId: string, index: number, checked: boolean): Promise<void>;
   /** Opens the Comments panel on that thread. */
   openThread(id: string): void;
+  /**
+   * Opens the thread's file (in a new tab, unless a tab already shows it), shows the commented
+   * spot, and the Comments panel on that thread. Odd Comments 0.2.2+.
+   */
+  showThread?(id: string): void;
 }
 
 /** Public method Odd Comments calls on every plugin when threads change. */

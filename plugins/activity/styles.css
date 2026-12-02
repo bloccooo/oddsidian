@@ -51,6 +51,12 @@
 .odd-activity-icon-button {
   padding: var(--size-4-1) var(--size-4-2);
 }
+.odd-activity-actions button.odd-activity-all-seen {
+  color: var(--text-faint);
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+  cursor: default;
+}
 
 /* ---------- filter chips */
 .odd-activity-chips {
@@ -62,16 +68,21 @@
 .odd-activity-chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--size-4-1);
+  gap: var(--size-4-2);
   border-radius: 999px;
-  padding: 2px 10px;
+  padding: var(--size-4-1) var(--size-4-3);
   height: auto;
   font-size: var(--font-ui-small);
   box-shadow: none;
-  background: var(--background-modifier-hover);
+  background: transparent;
   color: var(--text-muted);
 }
-.odd-activity-chip.is-active {
+.odd-activity-chip:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+.odd-activity-chip.is-active,
+.odd-activity-chip.is-active:hover {
   background: var(--interactive-accent);
   color: var(--text-on-accent);
 }
@@ -205,8 +216,16 @@
   white-space: nowrap;
 }
 .odd-activity-summary {
+  margin-top: 2px;
   color: var(--text-normal);
   word-break: break-word;
+}
+.odd-activity-list-toggle {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.odd-activity-list-toggle.is-open {
+  text-decoration-style: solid;
 }
 .odd-activity-inline-icon {
   display: inline-flex;
@@ -218,7 +237,6 @@
   width: var(--icon-xs);
   height: var(--icon-xs);
 }
-.odd-activity-toggle,
 .odd-activity-link-button {
   display: inline-flex;
   align-items: center;
@@ -231,17 +249,13 @@
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
-.odd-activity-toggle:hover,
 .odd-activity-link-button:hover {
   background: transparent;
   color: var(--text-normal);
 }
-.odd-activity-toggle svg {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
-}
 .odd-activity-files {
-  margin-top: var(--size-4-1);
+  margin: 2px 0 var(--size-4-1);
+  padding-left: calc(var(--icon-xs) + var(--size-4-1));
   font-size: var(--font-ui-small);
 }
 .odd-activity-file {
@@ -249,18 +263,6 @@
   gap: var(--size-4-2);
   align-items: baseline;
   padding: 1px 0;
-}
-.odd-activity-file-status {
-  flex-shrink: 0;
-  width: 5.5em;
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
-}
-.odd-activity-file-status.is-A {
-  color: var(--color-green);
-}
-.odd-activity-file-status.is-D {
-  color: var(--color-red);
 }
 .odd-activity-file-link {
   word-break: break-all;
@@ -298,14 +300,21 @@
   white-space: nowrap;
 }
 .odd-activity-message {
+  display: block;
   margin-top: 2px;
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--text-muted);
 }
-.odd-activity-message.is-new {
+.odd-activity-message-inline {
+  white-space: pre-wrap;
+  color: var(--text-muted);
+}
+.odd-activity-message.is-new,
+.odd-activity-message-inline.is-new {
   color: var(--text-normal);
 }
+.odd-activity-message-inline.mentions-me,
 .odd-activity-message.mentions-me {
   padding: 2px 6px;
   border-radius: var(--radius-s);
@@ -322,9 +331,10 @@
 }
 .odd-activity-foot {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: var(--size-4-3);
+  text-align: center;
+  gap: var(--size-4-2);
   margin-top: var(--size-4-6);
   color: var(--text-faint);
   font-size: var(--font-ui-small);

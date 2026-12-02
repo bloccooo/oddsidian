@@ -146,6 +146,14 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     void this.openPanel({ thread: id });
   }
 
+  /** The thread's file in a tab (a new one unless it's already open), then the panel on it. */
+  async showThread(id: string) {
+    const t = this.store.get(id);
+    if (!t) return;
+    await this.jumpTo(t, true);
+    await this.openPanel({ thread: id });
+  }
+
   authorName(m: CommentMessage): string {
     return personDisplay(this.app, { id: m.authorId, name: m.author }).name;
   }
@@ -181,7 +189,8 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
       threads: () => this.store.all(),
       myOpenMentions: () => this.myOpenMentions(),
       checkMention: (threadId, index, checked) => this.checkMention(threadId, index, checked),
-      openThread: (id) => this.openThread(id)
+      openThread: (id) => this.openThread(id),
+      showThread: (id) => void this.showThread(id)
     };
   }
 
@@ -521,8 +530,19 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     return found;
   }
 
-  /** Opens the thread's file and shows the commented spot. */
-  async jumpTo(t: Thread) {
+  /** Shows a file: the tab already showing it, or a new tab. */
+  async openFileInTab(file: TFile) {
+    let leaf = this.leafShowing(file);
+    if (!leaf) {
+      leaf = this.app.workspace.getLeaf("tab");
+      await leaf.openFile(file);
+    }
+    this.app.workspace.setActiveLeaf(leaf, { focus: true });
+    await this.app.workspace.revealLeaf(leaf);
+  }
+
+  /** Opens the thread's file and shows the commented spot. `newTab`: not in the current tab. */
+  async jumpTo(t: Thread, newTab = false) {
     const file = this.app.vault.getFileByPath(t.path);
     if (!file) {
       new Notice("This file isn't in the vault any more (or isn't synced yet).");
@@ -530,7 +550,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     }
     let leaf = this.leafShowing(file);
     if (!leaf) {
-      leaf = this.app.workspace.getLeaf(false);
+      leaf = this.app.workspace.getLeaf(newTab ? "tab" : false);
       await leaf.openFile(file);
     }
     this.app.workspace.setActiveLeaf(leaf, { focus: true });

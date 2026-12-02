@@ -8,8 +8,9 @@ import {
   type TimelineInput,
   type UpdateItem,
   buildTimeline,
+  groupChanges,
   netChanges,
-  summarize,
+  shortList,
   windowStart
 } from "../src/timeline";
 
@@ -66,27 +67,39 @@ describe("netChanges", () => {
   });
 });
 
-describe("summarize", () => {
-  it("names a few files and counts many", () => {
-    const pics = Array.from({ length: 12 }, (_, i) => ({ status: "A" as const, path: `Art/Concepts/p${i}.png` }));
-    expect(
-      summarize([
-        ...pics,
-        { status: "M", path: "Combat.md" },
-        { status: "M", path: "Levels/Level 2.md" },
-        { status: "R", path: "Final Boss.md", from: "Boss.md" },
-        { status: "R", path: "Lore/Hero.md", from: "Hero.md" },
-        { status: "D", path: "a/x.txt" },
-        { status: "D", path: "b/y.md" },
-        { status: "D", path: "c/z.md" },
-        { status: "D", path: "d/w.md" }
-      ])
-    ).toEqual([
-      "added 12 pictures in Art/Concepts",
-      "edited Combat, Level 2",
-      "renamed Boss → Final Boss, Hero (moved to Lore)",
-      "deleted 4 files in 4 folders"
+describe("groupChanges / shortList", () => {
+  const pics = Array.from({ length: 12 }, (_, i) => ({ status: "A" as const, path: `Art/Concepts/p${i}.png` }));
+  const changes = [
+    ...pics,
+    { status: "M" as const, path: "Combat.md" },
+    { status: "M" as const, path: "Levels/Level 2.md" },
+    { status: "R" as const, path: "Final Boss.md", from: "Boss.md" },
+    { status: "R" as const, path: "Lore/Hero.md", from: "Hero.md" },
+    { status: "D" as const, path: "a/x.txt" },
+    { status: "D" as const, path: "b/y.md" },
+    { status: "D" as const, path: "c/z.md" },
+    { status: "D" as const, path: "d/w.md" }
+  ];
+
+  it("groups by kind: added, deleted, edited, renamed", () => {
+    expect(groupChanges(changes).map((g) => [g.verb, g.changes.length])).toEqual([
+      ["added", 12],
+      ["deleted", 4],
+      ["edited", 2],
+      ["renamed", 2]
     ]);
+  });
+
+  it("names a few files and cuts long lists short", () => {
+    const [added, deleted, edited, renamed] = groupChanges(changes);
+    expect(shortList(added!.changes)).toEqual({ text: "p0.png, p1.png, p2.png and 9 other pictures", cut: true });
+    expect(shortList(deleted!.changes)).toEqual({ text: "x.txt, y, z and 1 other page", cut: true });
+    expect(shortList(edited!.changes)).toEqual({ text: "Combat and Level 2", cut: false });
+    expect(shortList(renamed!.changes)).toEqual({ text: "Boss → Final Boss and Hero (moved to Lore)", cut: false });
+    expect(shortList([...edited!.changes, { status: "M", path: "c.md" }])).toEqual({
+      text: "Combat, Level 2 and c",
+      cut: false
+    });
   });
 });
 

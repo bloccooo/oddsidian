@@ -146,22 +146,17 @@ function noun(paths: string[]): [string, string] {
   return ["file", "files"];
 }
 
-function foldersPhrase(paths: string[]): string {
-  const folders = [...new Set(paths.map(folderOf))];
-  if (folders.length === 1) return folders[0] ? ` in ${folders[0]}` : "";
-  if (folders.length === 2) return ` in ${folders.map((f) => f || "the top folder").join(", ")}`;
-  return ` in ${folders.length} folders`;
-}
-
+/** In the order the feed lists them: added, deleted, edited, renamed. */
 const VERBS: [NetChange["status"], string][] = [
   ["A", "added"],
+  ["D", "deleted"],
   ["M", "edited"],
-  ["R", "renamed"],
-  ["D", "deleted"]
+  ["R", "renamed"]
 ];
-const MAX_NAMED = 3;
+export const MAX_NAMED = 3;
 
-function renameText(c: NetChange): string {
+/** "Hero" (same name, moved: "Hero (moved to Lore)"), or "Boss → Final Boss". */
+export function renameText(c: NetChange): string {
   const from = c.from ?? c.path;
   if (displayName(from) === displayName(c.path)) {
     const to = folderOf(c.path);
@@ -170,20 +165,38 @@ function renameText(c: NetChange): string {
   return `${displayName(from)} → ${displayName(c.path)}`;
 }
 
-/** One phrase per kind of change: "edited Combat, Level 2", "added 12 pictures in Art/Concepts". */
-export function summarize(changes: NetChange[]): string[] {
-  const out: string[] = [];
-  for (const [status, verb] of VERBS) {
-    const group = changes.filter((c) => c.status === status);
-    if (!group.length) continue;
-    if (group.length <= MAX_NAMED) {
-      out.push(`${verb} ${group.map((c) => (status === "R" ? renameText(c) : displayName(c.path))).join(", ")}`);
-    } else {
-      const paths = group.map((c) => c.path);
-      out.push(`${verb} ${group.length} ${noun(paths)[1]}${foldersPhrase(paths)}`);
-    }
+/** The name a change is listed under. */
+export function changeName(c: NetChange): string {
+  return c.status === "R" ? renameText(c) : displayName(c.path);
+}
+
+export interface ChangeGroup {
+  status: NetChange["status"];
+  verb: string;
+  changes: NetChange[];
+}
+
+/** One group per kind of change, in feed order; empty kinds left out. */
+export function groupChanges(changes: NetChange[]): ChangeGroup[] {
+  return VERBS.map(([status, verb]) => ({ status, verb, changes: changes.filter((c) => c.status === status) })).filter(
+    (g) => g.changes.length
+  );
+}
+
+/**
+ * A group's names, cut short when long: "Combat, Level 2 and Boss", or
+ * "p0.png, p1.png, p2.png and 9 other pictures". `cut` tells whether some were left out.
+ */
+export function shortList(changes: NetChange[], max = MAX_NAMED): { text: string; cut: boolean } {
+  const names = changes.map(changeName);
+  if (names.length <= max) {
+    const text = names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+    return { text, cut: false };
   }
-  return out;
+  const rest = changes.slice(max);
+  const [one, many] = noun(rest.map((c) => c.path));
+  const other = rest.length === 1 ? `1 other ${one}` : `${rest.length} other ${many}`;
+  return { text: `${names.slice(0, max).join(", ")} and ${other}`, cut: true };
 }
 
 // ---------------------------------------------------------------- how far back
