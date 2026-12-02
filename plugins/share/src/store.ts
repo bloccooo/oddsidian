@@ -129,7 +129,7 @@ export class ShareStore {
     return file;
   }
 
-  async create(name: string, paths: string[], createdBy: string): Promise<Share> {
+  async create(name: string, paths: string[], createdBy: string, expires: string | null = null): Promise<Share> {
     await this.scan(); // don't reuse a slug a teammate just took
     const share: Share = {
       slug: newShareSlug(name, (slug) => this.shares.has(slug)),
@@ -137,7 +137,7 @@ export class ShareStore {
       token: newShareToken(),
       access: "link",
       paths: paths.reduce<string[]>((acc, p) => addPath(acc, p), []),
-      expires: null,
+      expires,
       createdBy,
       createdAt: this.now().toISOString()
     };

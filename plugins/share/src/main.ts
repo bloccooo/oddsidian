@@ -4,9 +4,9 @@ import {
   SHARES_DIR,
   type Share,
   type VaultStatus,
-  addPath,
   isHiddenPath,
   newShareToken,
+  sharePath,
   shareUrl
 } from "@oddsidian/shared";
 import { identityApi } from "@oddsidian/shared/identity";
@@ -14,7 +14,7 @@ import { openPluginSettings, pluginMethod, relayConnection, singleLeaf } from "@
 import {
   type EventRef,
   FileView,
-  Menu,
+  type Menu,
   Notice,
   Plugin,
   type TAbstractFile,
@@ -23,7 +23,7 @@ import {
   setIcon
 } from "obsidian";
 import { ExplorerBadges } from "./explorer";
-import { NEW_SHARE, askText, confirmModal, pickShare } from "./modals";
+import { confirmModal, editShareDialog } from "./modals";
 import { publishNow, relayStatus } from "./relay";
 import { DEFAULT_SETTINGS, type ShareSettings, ShareSettingTab } from "./settings";
 import { type Adapter, ShareStore } from "./store";
@@ -37,7 +37,7 @@ type PushFiles = (paths: string[], message: string) => Promise<boolean>;
 export default class SharePlugin extends Plugin {
   override settings: ShareSettings = DEFAULT_SETTINGS;
   store!: ShareStore;
-  /** Last answer of the relay about this vault (shown in the panel), null until asked. */
+  /** Last answer of the relay about this vault (shown in the settings), null until asked. */
   relayState: { status: VaultStatus | null; error: string | null; checkedAt: number } | null = null;
   private badges!: ExplorerBadges;
   private headerActions = new Map<FileView, HTMLElement>();
@@ -49,7 +49,7 @@ export default class SharePlugin extends Plugin {
     this.addSettingTab(new ShareSettingTab(this.app, this));
     this.registerView(SHARES_VIEW_TYPE, (leaf) => new SharesView(leaf, this));
 
-    this.addRibbonIcon("globe", "Shares", () => void this.openPanel());
+    this.addRibbonIcon("cloud", "Shares", () => void this.openPanel());
     this.addCommand({ id: "open-panel", name: "Show shares", callback: () => void this.openPanel() });
     this.addCommand({
       id: "share-file",
@@ -61,7 +61,6 @@ export default class SharePlugin extends Plugin {
         return true;
       }
     });
-    this.addCommand({ id: "publish-now", name: "Publish shares now", callback: () => void this.publishNow(true) });
 
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu, file) => {
@@ -76,7 +75,7 @@ export default class SharePlugin extends Plugin {
         menu.addItem((item) =>
           item
             .setTitle(`Share ${paths.length} items…`)
-            .setIcon("globe")
+            .setIcon("share-2")
             .onClick(() => void this.shareItems(paths))
         );
       })
@@ -214,69 +213,39 @@ export default class SharePlugin extends Plugin {
     return identityApi(this.app)?.me()?.id ?? "";
   }
 
-  /** "Share…": add these paths to an existing share or a new one, then push and copy the link. */
+  /** "Share…": the share dialog with these items; then push, copy the link, show it in the panel. */
   async shareItems(paths: string[]) {
-    await this.store.scan();
-    const what = paths.length === 1 ? `“${paths[0]!.split("/").pop()}”` : `${paths.length} items`;
-    const choice = await pickShare(this.app, this.store.all(), what);
-    if (!choice) return;
-    let share: Share;
-    if (choice === NEW_SHARE) {
-      const suggested = paths.length === 1 ? paths[0]!.split("/").pop()!.replace(/\.md$/, "") : "";
-      const name = await askText(this.app, "New share", "Name", suggested, "Share");
-      if (!name) return;
-      share = await this.store.create(name, paths, this.me());
-      await this.push([`${SHARES_DIR}/${share.slug}.json`], `Share ${share.name}`);
-    } else {
-      const res = await this.store.update(choice.slug, (s) => ({
-        ...s,
-        paths: paths.reduce((acc, p) => addPath(acc, p), s.paths)
-      }));
-      if (!res) return;
-      share = res.share;
-      await this.push([res.file], `Share ${what} in ${share.name}`);
-    }
+    const name = paths.length === 1 ? paths[0]!.split("/").pop()!.replace(/\.md$/, "") : "";
+    const draft = await editShareDialog(this.app, null, { name, paths });
+    if (!draft) return;
+    const share = await this.store.create(draft.name, draft.paths, this.me(), draft.expires);
     if (this.linkFor(share)) await this.copyLink(share);
-    void this.openPanel(share.slug);
+    void this.openPanel([share.slug]);
+    await this.push([sharePath(share.slug)], `Share ${share.name}`);
   }
 
-  async removePath(slug: string, path: string) {
-    const res = await this.store.update(slug, (s) => ({ ...s, paths: s.paths.filter((p) => p !== path) }));
-    if (res) await this.push([res.file], `Stop sharing ${path.split("/").pop()} in ${res.share.name}`);
-  }
-
-  async rename(share: Share) {
-    const name = await askText(this.app, "Rename share", "Name", share.name, "Rename");
-    if (!name || name === share.name) return;
-    const res = await this.store.update(share.slug, (s) => ({ ...s, name }));
-    if (res) await this.push([res.file], `Rename share ${share.name} to ${name}`);
-  }
-
-  async setExpiry(share: Share, expires: string | null) {
-    const res = await this.store.update(share.slug, (s) => ({ ...s, expires }));
-    if (res) await this.push([res.file], `Share ${share.name}: ${expires ? `until ${expires}` : "no end date"}`);
-  }
-
-  async resetLink(share: Share) {
-    const ok = await confirmModal(
-      this.app,
-      `New link for “${share.name}”?`,
-      "The current link stops working. Send the new one to the people who should still see it.",
-      "Make a new link"
-    );
-    if (!ok) return;
-    const res = await this.store.update(share.slug, (s) => ({ ...s, token: newShareToken() }));
+  /** "Settings" of a share in the panel: same dialog, plus "New link". */
+  async editShare(share: Share) {
+    const draft = await editShareDialog(this.app, share);
+    if (!draft) return;
+    const res = await this.store.update(share.slug, (s) => ({
+      ...s,
+      name: draft.name,
+      paths: draft.paths,
+      expires: draft.expires,
+      token: draft.newLink ? newShareToken() : s.token
+    }));
     if (!res) return;
-    await this.push([res.file], `New link for ${share.name}`);
-    await this.copyLink(res.share);
+    if (draft.newLink) await this.copyLink(res.share);
+    await this.push([res.file], `Update share ${res.share.name}`);
   }
 
   async deleteShare(share: Share) {
     const ok = await confirmModal(
       this.app,
-      `Stop sharing “${share.name}”?`,
+      `Delete “${share.name}”?`,
       "The link stops working. The files themselves stay in the vault.",
-      "Stop sharing"
+      "Delete"
     );
     if (!ok) return;
     const file = await this.store.delete(share.slug);
@@ -286,43 +255,45 @@ export default class SharePlugin extends Plugin {
   // ------------------------------------------------------------ UI
 
   private fileMenu(menu: Menu, file: TAbstractFile) {
-    const kind = file instanceof TFolder ? "folder" : "file";
-    menu.addItem((item) =>
-      item
-        .setTitle(`Share ${kind}…`)
-        .setIcon("globe")
-        .setSection("action")
-        .onClick(() => void this.shareItems([file.path]))
-    );
-    for (const { share, via } of this.store.containing(file.path)) {
+    const shares = this.store.containing(file.path);
+    if (shares.length === 0) {
+      const kind = file instanceof TFolder ? "folder" : "file";
       menu.addItem((item) =>
         item
-          .setTitle(`Copy link: ${share.name}`)
+          .setTitle(`Share ${kind}…`)
+          .setIcon("share-2")
+          .setSection("action")
+          .onClick(() => void this.shareItems([file.path]))
+      );
+      return;
+    }
+    menu.addItem((item) =>
+      item
+        .setTitle("Show share")
+        .setIcon("cloud")
+        .setSection("action")
+        .onClick(() => void this.openPanel(shares.map((s) => s.share.slug)))
+    );
+    for (const { share } of shares) {
+      menu.addItem((item) =>
+        item
+          .setTitle(shares.length === 1 ? "Copy share link" : `Copy link: ${share.name}`)
           .setIcon("link")
           .setSection("action")
           .onClick(() => void this.copyLink(share))
       );
-      if (via === file.path) {
-        menu.addItem((item) =>
-          item
-            .setTitle(`Stop sharing in “${share.name}”`)
-            .setIcon("globe-lock")
-            .setSection("action")
-            .onClick(() => void this.removePath(share.slug, file.path))
-        );
-      }
     }
   }
 
-  async openPanel(focusSlug?: string) {
+  /** Opens the Shares panel; `highlight` shares are scrolled to and flashed. */
+  async openPanel(highlight: string[] = []) {
     const leaf = await singleLeaf(this.app, SHARES_VIEW_TYPE);
     if (!leaf) return;
     await this.app.workspace.revealLeaf(leaf);
     if (leaf.view instanceof SharesView) {
-      if (focusSlug) leaf.view.focus(focusSlug);
       leaf.view.render();
+      leaf.view.highlight(highlight);
     }
-    void this.checkRelay();
   }
 
   refreshUi() {
@@ -333,28 +304,34 @@ export default class SharePlugin extends Plugin {
     }
   }
 
-  /** A globe in the header of pages that are shared: click → copy the link(s). */
+  /**
+   * A button in the header of every page: "Share this page", or once shared, a solid cloud
+   * that opens the Shares panel on its share(s).
+   */
   private renderHeaderActions() {
     const alive = new Set<FileView>();
     this.app.workspace.iterateAllLeaves((leaf) => {
       const view = leaf.view;
       if (!(view instanceof FileView) || view.getViewType() === SHARES_VIEW_TYPE) return;
       alive.add(view);
-      const shares = view.file ? this.store.containing(view.file.path) : [];
       let el = this.headerActions.get(view);
-      if (!shares.length) {
-        el?.remove();
-        this.headerActions.delete(view);
-        return;
-      }
       if (!el) {
-        el = view.addAction("globe", "Shared", (e) => this.headerMenu(view, e));
+        el = view.addAction("share-2", "Share this page", () => this.onHeaderAction(view));
         el.addClass("odd-share-header-action");
         this.headerActions.set(view, el);
       }
-      setIcon(el, "globe");
-      const names = shares.map((s) => `“${s.share.name}”`).join(", ");
-      el.setAttr("aria-label", `Shared in ${names}. Click to copy the link.`);
+      el.toggle(Boolean(view.file));
+      const shares = view.file ? this.store.containing(view.file.path) : [];
+      const shared = shares.length > 0;
+      if (el.hasClass("is-shared") !== shared || !el.firstChild) {
+        el.empty();
+        setIcon(el, shared ? "cloud" : "share-2");
+      }
+      el.toggleClass("is-shared", shared);
+      el.setAttr(
+        "aria-label",
+        shared ? `Shared in ${shares.map((s) => `“${s.share.name}”`).join(", ")}` : "Share this page"
+      );
     });
     for (const [view, el] of [...this.headerActions]) {
       if (!alive.has(view)) {
@@ -364,29 +341,11 @@ export default class SharePlugin extends Plugin {
     }
   }
 
-  private headerMenu(view: FileView, e: MouseEvent) {
+  private onHeaderAction(view: FileView) {
     const file = view.file;
     if (!file) return;
     const shares = this.store.containing(file.path);
-    if (shares.length === 1) {
-      void this.copyLink(shares[0]!.share);
-      return;
-    }
-    const menu = new Menu();
-    for (const { share } of shares) {
-      menu.addItem((item) =>
-        item
-          .setTitle(`Copy link: ${share.name}`)
-          .setIcon("link")
-          .onClick(() => void this.copyLink(share))
-      );
-    }
-    menu.addItem((item) =>
-      item
-        .setTitle("Show shares")
-        .setIcon("globe")
-        .onClick(() => void this.openPanel())
-    );
-    menu.showAtMouseEvent(e);
+    if (shares.length) void this.openPanel(shares.map((s) => s.share.slug));
+    else void this.shareItems([file.path]);
   }
 }

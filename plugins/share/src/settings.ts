@@ -1,3 +1,4 @@
+import { shortCommit } from "@oddsidian/shared";
 import { type App, PluginSettingTab, Setting } from "obsidian";
 import type SharePlugin from "./main";
 
@@ -56,5 +57,35 @@ export class ShareSettingTab extends PluginSettingTab {
           : "Relay features are off or not set up: shares are saved, but there are no links yet."
       )
       .addButton((b) => b.setButtonText("Open Odd Manager settings").onClick(() => this.plugin.openRelaySettings()));
+
+    if (!c) return;
+    const status = new Setting(containerEl)
+      .setName("Published version")
+      .setDesc("Checking…")
+      .addButton((b) =>
+        b.setButtonText("Publish now").onClick(async () => {
+          status.setDesc("Publishing…");
+          await this.plugin.publishNow(false);
+          this.showStatus(status);
+        })
+      );
+    void this.plugin.checkRelay().then(() => this.showStatus(status));
+  }
+
+  /** What the relay serves. Shares publish by themselves after every sync; this is for checking. */
+  private showStatus(row: Setting) {
+    const st = this.plugin.relayState;
+    row.descEl.removeClass("mod-warning");
+    if (!st) row.setDesc("Unknown.");
+    else if (st.error) {
+      row.setDesc(`Problem: ${st.error}`);
+      row.descEl.addClass("mod-warning");
+    } else if (st.status?.head) {
+      const when = st.status.pulledAt ? new Date(st.status.pulledAt).toLocaleString() : "?";
+      row.setDesc(
+        `Shared pages show the vault as of commit ${shortCommit(st.status.head)} (fetched ${when}). ` +
+          "This updates by itself after every sync."
+      );
+    } else row.setDesc("The relay is still getting a first copy of the vault.");
   }
 }

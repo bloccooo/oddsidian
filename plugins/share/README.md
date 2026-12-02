@@ -8,21 +8,23 @@ through a secret link on the relay. Design: [SHARE-SITE.md](../../SHARE-SITE.md)
 - **A share is a named bundle with one link**, saved as one small file in the hidden
   `.shares/` folder: `.shares/<slug>.json` (name, token, paths, optional end date, who made
   it). Synced with git like everything else, so every teammate sees and edits the same shares.
-- **Share…** in the right-click menu of a page, file or folder (or several selected items, or
-  the command "Share this file…"): pick an existing share or make a new one. The share file is
-  **pushed right away** (only that file, through Odd Git Sync), the relay is asked to publish,
-  and the link is copied.
-- **What visitors see is what's pushed to `main`.** Edit a shared page, then Sync: the relay
-  publishes after every push (Odd Git Sync tells Odd Share, which calls "Publish now"; on the
-  server the Gitea webhook does it too).
+- **Share this page**: the share button at the top right of every page (or right-click a file,
+  folder or several items → Share…) opens the share dialog: page name (defaults to the file
+  name), content (add/remove pages and folders), access ("Anyone with the link", the only
+  option for now), temporary share + "Link valid until". Then the share file is **pushed right
+  away** (only that file, through Odd Git Sync), the relay publishes, the link is copied.
+- **Once shared**, the page's button becomes a solid accent cloud: click → the Shares panel,
+  scrolled to that share, which flashes. Shared files and folders get the same cloud in the
+  file explorer.
+- **What visitors see is what's synced.** Publishing is automatic: after every push (Odd Git
+  Sync tells Odd Share, which asks the relay to fetch; on the server the Gitea webhook does it
+  too). No manual "Publish" in the panel.
 - Folders are shared with everything inside, including what's added later. Hidden files and
   folders (`.comments`, `.people`, `.obsidian`…) never are. Pictures, PDFs and notes embedded
   by a shared page are shown inside it, but can't be browsed on their own.
-- **Shares panel** (globe in the left ribbon): every share with its link (copy, open), end
-  date, items (× to remove), "Add" for the current page, and ⋯ → Rename / Make a new link
-  (the old one stops working) / Stop sharing. Top: "Publish now" and what the relay serves.
-- Shared files and folders get a small globe in the file explorer; shared pages a globe in the
-  header (click: copy the link).
+- **Shares panel** (cloud in the left ribbon): each share with its link (copy, open), "Link
+  works until …" when temporary, and its content (click to open). ⋯ → **Settings** (the same
+  dialog, plus **New link**: the current one stops working) or **Delete**.
 - Moving or renaming a shared file or folder on this computer updates the shares (pushed with
   the next Sync).
 
@@ -31,6 +33,8 @@ through a secret link on the relay. Design: [SHARE-SITE.md](../../SHARE-SITE.md)
 - **Relay URL, vault name, team token**: in _Settings → Odd Manager → Relay_ (shared by every
   Odd plugin that uses the relay). Without them, shares are still saved but have no link.
 - **Site name** (_Settings → Odd Share_, committed): shown at the top of shared pages.
+- **Published version** (_Settings → Odd Share_): which commit the relay serves, with a
+  "Publish now" button for troubleshooting.
 
 ## For other plugins
 

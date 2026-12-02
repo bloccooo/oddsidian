@@ -1,99 +1,216 @@
-import type { Share } from "@oddsidian/shared";
-import { type App, Modal, Setting, SuggestModal } from "obsidian";
+import { type Share, addPath, isHiddenPath, isoDay } from "@oddsidian/shared";
+import { type App, FuzzySuggestModal, Modal, Setting, type TAbstractFile, TFolder } from "obsidian";
 
-const NEW = "new" as const;
-type Choice = Share | typeof NEW;
+/** What the share dialog returns. */
+export interface ShareDraft {
+  name: string;
+  paths: string[];
+  /** Last day the link works (`YYYY-MM-DD`), or null for no end. */
+  expires: string | null;
+  /** Edit only: make a new link (the current one stops working). */
+  newLink: boolean;
+}
 
-/** "Share…": pick an existing share to add the items to, or make a new one. */
-class PickShareModal extends SuggestModal<Choice> {
-  private chosen: Choice | null = null;
+const DEFAULT_DAYS = 30;
+
+function inDays(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return isoDay(d);
+}
+
+/**
+ * The share dialog: create a share (`existing` null) or change one ("Settings" in the panel).
+ * All text in Setting rows, like every Odd settings screen.
+ */
+class ShareModal extends Modal {
+  private draft: ShareDraft;
+  private temporary: boolean;
+  private done = false;
 
   constructor(
     app: App,
-    private readonly shares: Share[],
-    what: string,
-    private readonly done: (c: Choice | null) => void
+    private readonly existing: Share | null,
+    initial: { name: string; paths: string[] },
+    private readonly resolve: (d: ShareDraft | null) => void
   ) {
     super(app);
-    this.setPlaceholder(`Share ${what} in…`);
-    this.setInstructions([
-      { command: "↵", purpose: "choose" },
-      { command: "esc", purpose: "cancel" }
-    ]);
+    this.draft = {
+      name: existing?.name ?? initial.name,
+      paths: existing ? [...existing.paths] : initial.paths.reduce<string[]>((acc, p) => addPath(acc, p), []),
+      expires: existing?.expires ?? null,
+      newLink: false
+    };
+    this.temporary = this.draft.expires !== null;
   }
 
-  getSuggestions(query: string): Choice[] {
-    const q = query.trim().toLowerCase();
-    return [NEW, ...this.shares.filter((s) => !q || s.name.toLowerCase().includes(q))];
+  override onOpen() {
+    this.setTitle(this.existing ? `Share settings: ${this.existing.name}` : "Share");
+    this.modalEl.addClass("odd-share-modal");
+    this.render();
   }
 
-  renderSuggestion(c: Choice, el: HTMLElement) {
-    if (c === NEW) {
-      el.createDiv({ text: "New share…" });
-      el.createEl("small", { text: "A new link for these items only", cls: "odd-share-muted" });
-      return;
+  private render() {
+    const el = this.contentEl;
+    el.empty();
+
+    if (!this.existing) {
+      new Setting(el).setDesc(
+        "This makes a web page with what you pick below. It follows the vault: when changes are " +
+          "synced, the page shows them. Anyone with the link can see it."
+      );
     }
-    el.createDiv({ text: c.name });
-    const n = c.paths.length;
-    el.createEl("small", { text: `${n} item${n === 1 ? "" : "s"}`, cls: "odd-share-muted" });
+
+    new Setting(el)
+      .setName("Page name")
+      .setDesc("The title visitors see.")
+      .addText((t) => {
+        t.setValue(this.draft.name).onChange((v) => (this.draft.name = v));
+        if (!this.existing) window.setTimeout(() => t.inputEl.select(), 0);
+      });
+
+    new Setting(el).setName("Content").setHeading();
+    if (this.draft.paths.length === 0) {
+      new Setting(el).setDesc("Nothing yet: add a page or a folder.");
+    }
+    for (const path of this.draft.paths) {
+      const file = this.app.vault.getAbstractFileByPath(path);
+      const row = new Setting(el)
+        .setName(path)
+        .setDesc(!file ? "Not in the vault anymore" : file instanceof TFolder ? "Folder, with everything inside" : "")
+        .addExtraButton((b) =>
+          b
+            .setIcon("x")
+            .setTooltip("Remove from the share")
+            .onClick(() => {
+              this.draft.paths = this.draft.paths.filter((p) => p !== path);
+              this.render();
+            })
+        );
+      row.settingEl.addClass("odd-share-modal-item");
+    }
+    new Setting(el).addButton((b) =>
+      b.setButtonText("Add a page or folder…").onClick(async () => {
+        const picked = await pickPath(this.app, this.draft.paths);
+        if (!picked) return;
+        this.draft.paths = addPath(this.draft.paths, picked);
+        this.render();
+      })
+    );
+
+    new Setting(el).setName("Access").setHeading();
+    new Setting(el)
+      .setName("Who can see it")
+      .addDropdown((d) => d.addOption("link", "Anyone with the link").setValue("link").setDisabled(true));
+
+    new Setting(el)
+      .setName("Temporary share")
+      .setDesc("The link stops working after a date.")
+      .addToggle((t) =>
+        t.setValue(this.temporary).onChange((v) => {
+          this.temporary = v;
+          if (v && !this.draft.expires) this.draft.expires = inDays(DEFAULT_DAYS);
+          this.render();
+        })
+      );
+    if (this.temporary) {
+      new Setting(el)
+        .setName("Link valid until")
+        .setDesc("Including that day.")
+        .addText((t) => {
+          t.inputEl.type = "date";
+          t.inputEl.min = isoDay(new Date());
+          t.setValue(this.draft.expires ?? "").onChange((v) => (this.draft.expires = v || null));
+        });
+    }
+
+    if (this.existing) {
+      const reset = new Setting(el)
+        .setName("New link")
+        .setDesc(
+          this.draft.newLink
+            ? "A new link will be made when you save. The current one will stop working."
+            : "Makes a new link. The current one stops working: send the new one to whoever should still see it."
+        )
+        .addButton((b) => {
+          b.setButtonText(this.draft.newLink ? "Keep the current link" : "Make a new link").onClick(() => {
+            this.draft.newLink = !this.draft.newLink;
+            this.render();
+          });
+          if (!this.draft.newLink) b.setWarning();
+        });
+      if (this.draft.newLink) reset.descEl.addClass("mod-warning");
+    }
+
+    new Setting(el)
+      .addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
+      .addButton((b) =>
+        b
+          .setButtonText(this.existing ? "Save" : "Share")
+          .setCta()
+          .setDisabled(this.draft.paths.length === 0)
+          .onClick(() => {
+            if (!this.draft.name.trim() || this.draft.paths.length === 0) return;
+            this.done = true;
+            this.close();
+          })
+      );
   }
 
-  onChooseSuggestion(c: Choice) {
-    this.chosen = c;
+  override onClose() {
+    this.contentEl.empty();
+    const expires = this.temporary ? this.draft.expires : null;
+    this.resolve(this.done ? { ...this.draft, name: this.draft.name.trim(), expires } : null);
+  }
+}
+
+/** Opens the share dialog; resolves with the choices, or null when cancelled. */
+export function editShareDialog(
+  app: App,
+  existing: Share | null,
+  initial: { name: string; paths: string[] } = { name: "", paths: [] }
+): Promise<ShareDraft | null> {
+  return new Promise((resolve) => new ShareModal(app, existing, initial, resolve).open());
+}
+
+class PathPicker extends FuzzySuggestModal<TAbstractFile> {
+  private chosen: TAbstractFile | null = null;
+
+  constructor(
+    app: App,
+    private readonly exclude: string[],
+    private readonly done: (path: string | null) => void
+  ) {
+    super(app);
+    this.setPlaceholder("Page, file or folder to add…");
+  }
+
+  getItems(): TAbstractFile[] {
+    return this.app.vault
+      .getAllLoadedFiles()
+      .filter((f) => f.path !== "/" && !isHiddenPath(f.path) && !this.exclude.includes(f.path));
+  }
+
+  getItemText(f: TAbstractFile): string {
+    return f instanceof TFolder ? `${f.path}/` : f.path;
+  }
+
+  onChooseItem(f: TAbstractFile) {
+    this.chosen = f;
   }
 
   override onClose() {
     super.onClose();
-    // onChooseSuggestion runs before onClose; defer so the choice is in.
-    window.setTimeout(() => this.done(this.chosen), 0);
+    // onChooseItem runs after onClose: wait for it.
+    window.setTimeout(() => this.done(this.chosen?.path ?? null), 0);
   }
 }
 
-export function pickShare(app: App, shares: Share[], what: string): Promise<Choice | null> {
-  return new Promise((resolve) => new PickShareModal(app, shares, what, resolve).open());
+function pickPath(app: App, exclude: string[]): Promise<string | null> {
+  return new Promise((resolve) => new PathPicker(app, exclude, resolve).open());
 }
 
-export { NEW as NEW_SHARE };
-
-/** A one-line text prompt; Enter confirms. Resolves null when cancelled. */
-export function askText(app: App, title: string, label: string, initial: string, cta: string): Promise<string | null> {
-  return new Promise((resolve) => {
-    const modal = new Modal(app);
-    let value = initial;
-    let ok = false;
-    modal.setTitle(title);
-    new Setting(modal.contentEl).setName(label).addText((t) => {
-      t.setValue(initial).onChange((v) => (value = v));
-      t.inputEl.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && value.trim()) {
-          e.preventDefault();
-          ok = true;
-          modal.close();
-        }
-      });
-      window.setTimeout(() => {
-        t.inputEl.focus();
-        t.inputEl.select();
-      }, 0);
-    });
-    new Setting(modal.contentEl)
-      .addButton((b) => b.setButtonText("Cancel").onClick(() => modal.close()))
-      .addButton((b) =>
-        b
-          .setButtonText(cta)
-          .setCta()
-          .onClick(() => {
-            if (!value.trim()) return;
-            ok = true;
-            modal.close();
-          })
-      );
-    modal.onClose = () => resolve(ok ? value.trim() : null);
-    modal.open();
-  });
-}
-
-export function confirmModal(app: App, title: string, body: string, cta: string, warning = true): Promise<boolean> {
+export function confirmModal(app: App, title: string, body: string, cta: string): Promise<boolean> {
   return new Promise((resolve) => {
     const modal = new Modal(app);
     let ok = false;
@@ -101,14 +218,15 @@ export function confirmModal(app: App, title: string, body: string, cta: string,
     new Setting(modal.contentEl).setDesc(body);
     new Setting(modal.contentEl)
       .addButton((b) => b.setButtonText("Cancel").onClick(() => modal.close()))
-      .addButton((b) => {
-        b.setButtonText(cta).onClick(() => {
-          ok = true;
-          modal.close();
-        });
-        if (warning) b.setWarning();
-        else b.setCta();
-      });
+      .addButton((b) =>
+        b
+          .setButtonText(cta)
+          .setWarning()
+          .onClick(() => {
+            ok = true;
+            modal.close();
+          })
+      );
     modal.onClose = () => resolve(ok);
     modal.open();
   });

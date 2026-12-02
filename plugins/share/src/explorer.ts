@@ -1,5 +1,5 @@
 /**
- * A small globe after the name of shared files and folders in the file explorer. One generated
+ * A small solid cloud after the name of shared files and folders in the file explorer. One generated
  * <style> keyed on the explorer's `data-path` attributes (private DOM, like Odd Git Sync's
  * highlighting): survives re-renders, and if Obsidian renames the attribute the badge just
  * disappears. Uses the name's `::after` (git sync uses the row's, Odd Explorer the row's `::before`).
@@ -33,21 +33,20 @@ function attr(value: string): string {
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\a ")}"`;
 }
 
-// Lucide "globe".
-const GLOBE =
+// Lucide "cloud", filled.
+const CLOUD =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" ' +
-      'stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/>' +
-      '<path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>'
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black" stroke="black" stroke-width="2" ' +
+      'stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>'
   );
 
 const BADGE = `  content: "";
   display: inline-block;
-  width: 0.8em;
-  height: 0.8em;
-  margin-left: 0.35em;
-  vertical-align: -0.05em;
-  background-color: var(--text-accent);
-  -webkit-mask: url("${GLOBE}") center / contain no-repeat;
-  mask: url("${GLOBE}") center / contain no-repeat;`;
+  width: 0.9em;
+  height: 0.9em;
+  margin-left: 0.4em;
+  vertical-align: -0.1em;
+  background-color: var(--interactive-accent);
+  -webkit-mask: url("${CLOUD}") center / contain no-repeat;
+  mask: url("${CLOUD}") center / contain no-repeat;`;

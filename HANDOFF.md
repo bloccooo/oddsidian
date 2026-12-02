@@ -173,6 +173,11 @@ How-to (dev commands, releasing, installer): see [README.md](README.md).
     images/PDF/video/audio/text/other, folders (+ folder note, picture grid), sidebar tree,
     downloads + byte ranges. No scripts; strict CSP; raw SVG/HTML/text served sandboxed;
     symlinks refused; `Referrer-Policy: no-referrer` (the token is in the URL).
+  - **odd-share 0.1.1** (user feedback 2026-12-02): no relay status in the panel (moved to Odd
+    Share settings), "Nothing shared yet.", share button on every page header (share-2 → solid
+    accent cloud once shared → opens the panel and flashes the share; same cloud in the
+    explorer), one share dialog (name, content, access, temporary + valid until; Settings adds
+    "New link"), panel ⋯ = Settings / Delete only, no manual Publish (automatic after pushes).
   - Not done (SHARE-SITE.md phase 4 leftovers): zip downloads, render cache, code highlighting.
 
 ### Lessons / conventions (learned the hard way, keep following them)
