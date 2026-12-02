@@ -4,6 +4,7 @@ import type { RepoState } from "./git/repo";
 import type { ChangeKind, FileChange } from "./git/status";
 import { isSettingsPath, settingsLabel } from "./file-state";
 import type GitSyncPlugin from "./main";
+import { choiceSummary, progressText } from "./resolve/labels";
 
 export const VIEW_TYPE = "odd-git-sync-view";
 
@@ -54,6 +55,10 @@ export class GitSyncView extends ItemView {
     const root = this.contentEl;
     root.empty();
     root.addClass("odd-git-sync-view");
+    if (this.plugin.session.active) {
+      this.renderConflictPanel(root);
+      return;
+    }
 
     // ---- actions
     const actions = root.createDiv({ cls: "odd-git-sync-actions" });
@@ -140,6 +145,37 @@ export class GitSyncView extends ItemView {
     if (incoming.length) {
       const list = this.oddSection(root, "From teammates", "Sync or Get changes will bring these in.");
       for (const p of incoming) this.simpleRow(list, p, "↓", "is-incoming");
+    }
+  }
+
+  /** Conflict mode replaces the whole panel: the conflict, its files, and the two ways out. */
+  private renderConflictPanel(root: HTMLElement) {
+    const session = this.plugin.session;
+    const box = root.createDiv({ cls: "odd-conflict-panel" });
+    const title = box.createDiv({ cls: "odd-conflict-panel-title" });
+    setIcon(title.createSpan(), "alert-triangle");
+    title.createSpan({ text: "Resolving conflicts" });
+    box.createDiv({
+      text: `You and ${session.teammates} changed the same files. Syncing is paused until you finish or cancel.`
+    });
+    box.createDiv({
+      cls: "odd-conflict-panel-progress",
+      text: this.busyLabel ? `${this.busyLabel}…` : progressText(session.left, session.files.length)
+    });
+    const actions = box.createDiv({ cls: "odd-git-sync-actions" });
+    const open = actions.createEl("button", { text: session.done ? "Finish" : "Continue", cls: "mod-cta" });
+    open.onclick = () => void this.plugin.openResolver();
+    const cancel = actions.createEl("button", { text: "Cancel everything" });
+    cancel.disabled = this.busyLabel !== null;
+    cancel.onclick = () => void this.plugin.cancelConflicts();
+
+    const list = this.oddSection(root, "Files to choose", "Click a file to choose which version to keep.");
+    for (const f of session.files) {
+      const row = list.createDiv({ cls: `odd-git-sync-row ${f.choice ? "is-chosen" : "is-conflicted"}` });
+      row.createSpan({ cls: "odd-git-sync-kind", text: f.choice ? "✓" : "!" });
+      this.pathLabel(row, f.path);
+      row.createSpan({ cls: "odd-conflict-panel-status", text: choiceSummary(f) });
+      row.onclick = () => void this.plugin.openResolver();
     }
   }
 

@@ -15,7 +15,7 @@ What's already built, conventions and decisions: [README.md](README.md) and each
 3. **Presence**: built 2026-12-02 (P0–P4 + Odd Explorer badge API), untried in Obsidian: the
    user tries it (todo.md "Try Odd Presence"), then fix feedback. Design: [PRESENCE.md](PRESENCE.md).
 4. The smaller items in todo.md ("Backlog").
-5. **git-sync conflict resolution UI** (§2).
+5. **git-sync conflict resolution UI** (§2): phase 1 built, user tries it; then phases 2–3.
 6. Backlog designs in §3: odd-doctor, big file warning. (Mentions and odd-activity are built, untried.)
 7. **Odd Claude**: Claude Code chat panel (§4).
 8. Manager: third-party community plugins pinned in the lock file and installed by the manager;
@@ -31,13 +31,66 @@ merged into `app.json` by the manager.
 
 ## 2. git-sync conflict resolution UI
 
-- A small view to **accept current/incoming per file or per line**, for md and canvas.
-  - md: line-level merge view (`@codemirror/merge`).
-  - canvas: `.canvas` is JSON Canvas. **Don't merge line by line**; merge by node/edge id (keep
-    both sides' new nodes; ask only when the same node or edge changed on both sides). Per-file
-    current/incoming still offered.
-  - Other/binary files: per-file current/incoming only.
-- Never leave the repo half-rebased; plain-language explanations.
+Phase 1 built 2026-12-02 (git-sync 0.5.0), untried in Obsidian. Phases 2–3 to do.
+
+**Resolve outside git's conflict state.** No stopping mid-rebase, no `<<<<<<<` markers in
+notes: Obsidian and plugins keep writing files and people keep typing.
+- **Pre-check**: `integrate()` first runs `git merge-tree --write-tree -z HEAD origin/main`
+  (git ≥ 2.38; in memory, touches nothing) → conflicted paths with base/ours/theirs blob ids.
+  Clean → rebase as before (or merge when local commits contain a merge, see below).
+  Conflicts → `ConflictsFound` → conflict mode. Old git → the previous abort path, whose
+  message says to update git. The abort path stays as fallback for a rebase-only conflict.
+- **Choices are kept in memory** (`ConflictSession`, device-local storage, survives a
+  restart); files on disk stay as mine until Finish.
+- **Finish sync** (seconds): fetch → commit everything (a sync) → pre-check again → any file
+  whose (base, ours, theirs) changed since its choice goes back to "needs another look"
+  ("you" edited it / teammate pushed again / new conflict) and nothing happens → else
+  `git merge --no-ff --no-commit origin/main`, write each choice (`checkout --ours/--theirs`
+  so LFS files are real files; `rm` for deletions), `add`, commit "Combine with teammates'
+  changes", push. Any failure → `merge --abort`: the repo is in merge state only for
+  milliseconds, never while waiting on the user. The session ends once the combine commit
+  exists (a failed push is then an ordinary sync error).
+- **Merge commit**, only after a real conflict; normal syncs stay linear. A later `integrate()`
+  with an unpushed merge commit merges instead of rebasing (a rebase would replay it and lose
+  the resolution).
+
+**Per-kind resolvers** (`Resolution` = ours | theirs | both | custom content):
+- All kinds (phase 1): Keep mine / Keep Ada's / Keep both ("Ada's" = last teammate who changed
+  it; both = theirs saved as `name (Ada's version).ext`). Deleted on one side: "Keep the file" /
+  "Delete it". Text files show both versions side by side.
+- **Phase 2, md/text line by line**: `git merge-file -p --ours` and `--theirs` give two versions
+  where non-clashing changes are already merged in both; show them with `@codemirror/merge`
+  (teammate's read-only left, editable result right, starts as mine): the only differences are
+  the real clashes, each with an arrow to take theirs; `--union` = keep both. Result = `custom`.
+- **Phase 3, canvas**: pure `mergeCanvas(base, ours, theirs)` by node/edge id: one-side changes
+  and both sides' new nodes are taken automatically; ask only when the same id changed on both
+  sides or was deleted on one and edited on the other. Many canvas conflicts then vanish.
+  Maybe the same for the other plugins' JSON stores (`.comments/`, `.people/`, `.shares/`,
+  tables): to decide.
+- Binary/LFS: per-file only.
+
+**Conflict mode UX** (orange accent `--odd-conflict-accent`):
+- Bar across the top of the window (private DOM: prepended to `.app-container`): "Combining your
+  changes with Ada's · 2 of 3 files left · syncing is paused [Continue] [Cancel everything]";
+  body class `odd-conflict-mode` = orange frame around the workspace.
+- Ribbon → orange warning icon (opens the resolver); status bar "⚠ Resolving conflicts (1/3)";
+  sync panel replaced by the conflict box + file list; explorer `!` on conflicted files; banner
+  on every open conflicted file ("Ada changed this file too… [Resolve it]").
+- Resolver tab (main area): orange header with progress, **Finish sync** (only when every file
+  has a choice) and **Cancel everything**; file list left, chosen file right.
+- **Blocked**: Sync, Get changes, Push this file, Discard (notice + opens the resolver). Background
+  fetch paused (Finish fetches). `oddPushFiles` from other plugins (Odd Share…) **queued** and
+  sent after Finish; after Cancel the conflict is still there, so a queued push is committed
+  locally and goes with the next Sync (no surprise conflict mode). `oddSyncPaused()` tells
+  other plugins.
+- **Cancel everything**: confirm ("Stop combining? Your changes stay on this computer…") →
+  forget the choices. Git was never touched. Next Sync finds the conflict again.
+- **Crash during Finish**: on startup with a session, an unfinished merge is aborted (repair)
+  and the session kept; a session with no conflict left (e.g. crashed after the combine commit)
+  is dropped.
+- Tests: `test/conflicts.test.ts` (two clones: each choice, delete/modify, binary keep both,
+  teammate pushes again, I edit after choosing, conflict gone, cancel, failure while combining,
+  push failure after combine, queued pushes) + `test/conflicts-unit.test.ts`.
 
 ---
 

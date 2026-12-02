@@ -37,12 +37,21 @@ Always works on `main` / `origin`: no branches, nothing to choose.
   `.gitattributes`; files over **500 MB** (LFS or not) get a "probably doesn't belong in the
   vault" warning. Push anyway / Cancel. Setting _Warn before sharing very big files_ (shared,
   on by default). `oddPushFiles` (other plugins) isn't checked. Rules in `src/large-files.ts`.
-- Real conflicts: the rebase is aborted cleanly, a plain-language message lists the files,
-  nothing is lost. A resolution UI is planned (HANDOFF.md).
+- Real conflicts are found **before** touching anything (`git merge-tree`, git ≥ 2.38) and open
+  **conflict mode**: an orange bar across the window, syncing paused (Sync / Get changes / Push /
+  Discard blocked, background fetch paused, other plugins' pushes queued), and a **Resolve
+  conflicts** tab: per file Keep mine / Keep Ada's / Keep both (Ada's saved as a
+  "(Ada's version)" copy), or Keep / Delete when one side deleted it. **Finish sync** combines
+  with a merge commit and pushes; files that changed meanwhile are asked again. **Cancel
+  everything** forgets the choices; git was never touched. Choices are stored on this device
+  and survive a restart. Design: HANDOFF.md §2. With older git: the rebase is aborted cleanly
+  and the message lists the files, as before.
 
 ## For other plugins
 
-- `oddPushFiles(paths, message)`: commit + push only these files, no prompt (waits if busy).
+- `oddPushFiles(paths, message)`: commit + push only these files, no prompt (waits if busy;
+  in conflict mode it waits until Finish or Cancel).
+- `oddSyncPaused()`: true while in conflict mode.
 - `oddGitRead(args)`: runs a read-only git command (`log`, `show`, `rev-parse`, `rev-list`,
   `merge-base`, `cat-file`, `config --get`) in the vault and returns `{code, stdout, stderr}`;
   anything else is refused. Odd Activity reads the history with it. See `shared/src/git-sync.ts`.
@@ -52,6 +61,7 @@ Always works on `main` / `origin`: no branches, nothing to choose.
 ## Private APIs
 
 - File list marks: through Odd Explorer (which owns the private file list DOM).
+- Conflict mode bar: prepended to `.app-container` (falls back to a fixed bar on `body`).
 
 ## Tests
 

@@ -39,7 +39,13 @@ export function askCommitMessage(app: App, title: string, initial = "edits"): Pr
 }
 
 /** Yes/no confirmation. Resolves true only when the (warning-styled) button is clicked. */
-export function confirmModal(app: App, title: string, body: string, cta: string): Promise<boolean> {
+export function confirmModal(
+  app: App,
+  title: string,
+  body: string,
+  cta: string,
+  cancelLabel = "Cancel"
+): Promise<boolean> {
   return new Promise((resolve) => {
     let confirmed = false;
     const modal = new (class extends Modal {
@@ -52,7 +58,9 @@ export function confirmModal(app: App, title: string, body: string, cta: string)
           confirmed = true;
           this.close();
         };
-        buttons.createEl("button", { text: "Cancel" }).onclick = () => this.close();
+        const cancel = buttons.createEl("button", { text: cancelLabel, cls: "mod-cta" });
+        cancel.onclick = () => this.close();
+        window.setTimeout(() => cancel.focus(), 0);
       }
       override onClose() {
         this.contentEl.empty();

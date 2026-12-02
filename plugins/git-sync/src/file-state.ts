@@ -5,6 +5,7 @@ export type FileSyncState = "conflicted" | "new" | "changed" | "unpushed" | "inc
 
 export function fileSyncState(state: RepoState | null, path: string): FileSyncState | null {
   if (!state) return null;
+  if (state.conflicts?.includes(path)) return "conflicted";
   const change = state.changes.find((c) => c.path === path);
   if (change) {
     if (change.kind === "conflicted") return "conflicted";
@@ -25,14 +26,18 @@ export const FILE_STATE_LABEL: Record<FileSyncState, string> = {
   synced: "✓ Synced"
 };
 
-/** Files the user still has to sync: uncommitted (not deleted) + committed but unpushed. */
+/**
+ * Files the user still has to sync: uncommitted (not deleted) + committed but unpushed, and
+ * files waiting for a choice in conflict mode.
+ */
 export function localUnsynced(state: RepoState): Map<string, FileSyncState> {
   const out = new Map<string, FileSyncState>();
-  for (const p of state.unpushed) out.set(p, "unpushed");
+  for (const p of state.unpushed) out.set(p, fileSyncState(state, p)!);
   for (const c of state.changes) {
     if (c.kind === "deleted") continue;
     out.set(c.path, fileSyncState(state, c.path)!);
   }
+  for (const p of state.conflicts ?? []) out.set(p, "conflicted");
   return out;
 }
 

@@ -1,5 +1,16 @@
 # To do (share site, picked up 2026-11-30)
 
+## Git sync 0.5.0: conflict mode, phase 1 (built 2026-12-02, untried in Obsidian)
+
+Design: HANDOFF.md §2.
+
+- [ ] Commit + push (CI releases odd-git-sync 0.5.0) → cembro: Odd Manager → Update all.
+- [ ] Try it with two clones of a test vault (not cembro): same line changed on both, Sync the
+      second → conflict mode opens (orange bar, frame, ribbon, status bar, panel, banner, `!`).
+- [ ] Sync / Get changes / Push / Discard say "paused"; Keep mine / theirs / both; Finish sync.
+- [ ] Cancel everything → confirm → nothing changed; reload Obsidian mid-resolution → choices kept.
+- [ ] Check the top bar doesn't hide tabs or the window drag area on macOS (private DOM).
+
 ## Odd Comments 0.3.0: draw on pictures (planned 2026-12-02)
 
 A comment thread on a picture can start with a drawing instead of (or as well as) text. It's a

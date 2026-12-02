@@ -7,17 +7,30 @@ import {
 } from "@oddsidian/shared";
 import { identityApi } from "@oddsidian/shared/identity";
 import { callPlugins, singleLeaf } from "@oddsidian/shared/obsidian";
-import { FileSystemAdapter, Notice, Plugin, TFile, debounce } from "obsidian";
+import { FileSystemAdapter, Notice, Plugin, TFile, debounce, setIcon } from "obsidian";
 import { suggestCommitMessage } from "./commit-message";
 import { askCommitMessage, confirmLargeFiles, confirmModal } from "./commit-modal";
 import { gitDecorations } from "./explorer";
 import { FILE_STATE_LABEL, type FileSyncState, fileSyncState, localUnsynced } from "./file-state";
+import { ConflictsFound } from "./git/conflicts";
 import { GitSyncError } from "./git/errors";
 import { GitRepo, type OpResult, type RepoState } from "./git/repo";
 import { type LargeFile, LFS_SUGGEST_BYTES, largeFileProblems } from "./large-files";
 import type { FileChange } from "./git/status";
+import { progressText } from "./resolve/labels";
+import { ConflictModeUi } from "./resolve/mode-ui";
+import { ConflictSession, PushQueue } from "./resolve/session";
+import { RESOLVE_VIEW_TYPE, ResolveView } from "./resolve/view";
 import { DEFAULT_SETTINGS, type GitSyncSettings, GitSyncSettingTab, loadSettings, saveSettings } from "./settings";
 import { GitSyncView, VIEW_TYPE } from "./view";
+
+/** Device-local storage key of the conflict session (never in the committed data.json). */
+const SESSION_KEY = "odd-git-sync:conflicts";
+
+interface ExclusiveOptions {
+  /** On conflicts: enter conflict mode (default) or only say the change is saved locally. */
+  enterConflictMode?: boolean;
+}
 
 export default class GitSyncPlugin extends Plugin {
   override settings: GitSyncSettings = DEFAULT_SETTINGS;
@@ -26,11 +39,17 @@ export default class GitSyncPlugin extends Plugin {
   private lastError: GitSyncError | null = null;
   private busy: string | null = null;
   private ribbon!: HTMLElement;
+  private ribbonIcon = "";
   private badge!: HTMLElement;
   private statusBar!: HTMLElement;
   /** Last unsynced list announced to the other plugins (to only announce changes). */
   private announced = "";
   private fetchTimer: number | null = null;
+  /** Conflict mode: files to resolve and the choices so far. Syncing is paused while active. */
+  session!: ConflictSession;
+  /** Other plugins' pushes asked for during conflict mode, sent after Finish or Cancel. */
+  private readonly queue = new PushQueue();
+  private modeUi!: ConflictModeUi;
 
   override async onload() {
     const adapter = this.app.vault.adapter;
@@ -45,18 +64,33 @@ export default class GitSyncPlugin extends Plugin {
       author: () => this.author()
     });
 
+    this.session = new ConflictSession({
+      load: () => this.app.loadLocalStorage(SESSION_KEY) as unknown,
+      save: (data) => this.app.saveLocalStorage(SESSION_KEY, data)
+    });
+    this.register(this.session.onChange(() => this.render()));
+    this.modeUi = new ConflictModeUi(this.app, {
+      open: () => void this.openResolver(),
+      cancel: () => void this.cancelConflicts()
+    });
+    this.register(() => this.modeUi.destroy());
+
     this.registerView(VIEW_TYPE, (leaf) => new GitSyncView(leaf, this));
+    this.registerView(RESOLVE_VIEW_TYPE, (leaf) => new ResolveView(leaf, this));
     this.addSettingTab(new GitSyncSettingTab(this.app, this));
 
-    // The one main button. Detailed controls live in the side panel.
-    this.ribbon = this.addRibbonIcon("refresh-cw", "Sync", () => void this.syncAll());
+    // The one main button (opens the resolver in conflict mode). Detailed controls live in the side panel.
+    this.ribbon = this.addRibbonIcon("refresh-cw", "Sync", () =>
+      this.session.active ? void this.openResolver() : void this.syncAll()
+    );
+    this.ribbonIcon = "refresh-cw";
     this.ribbon.addClass("odd-git-sync-ribbon");
     this.badge = this.ribbon.createSpan({ cls: "odd-git-sync-badge" });
 
     // Status bar: the *current file's* sync state (the bar is about the open file).
     this.statusBar = this.addStatusBarItem();
     this.statusBar.addClass("mod-clickable", "odd-git-sync-statusbar");
-    this.statusBar.onclick = () => void this.openView();
+    this.statusBar.onclick = () => (this.session.active ? void this.openResolver() : void this.openView());
 
     this.addCommand({
       id: "sync",
@@ -80,10 +114,38 @@ export default class GitSyncPlugin extends Plugin {
     });
     this.addCommand({ id: "open-view", name: "Show sync panel", callback: () => void this.openView() });
     this.addCommand({ id: "repair", name: "Repair unfinished sync", callback: () => void this.repair() });
+    this.addCommand({
+      id: "resolve-conflicts",
+      name: "Resolve conflicts",
+      checkCallback: (checking) => {
+        if (!this.session.active) return false;
+        if (!checking) void this.openResolver();
+        return true;
+      }
+    });
+    this.addCommand({
+      id: "cancel-conflicts",
+      name: "Cancel conflict resolution (back to before syncing)",
+      checkCallback: (checking) => {
+        if (!this.session.active) return false;
+        if (!checking) void this.cancelConflicts();
+        return true;
+      }
+    });
 
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu, file) => {
         if (!(file instanceof TFile)) return;
+        if (this.session.active) {
+          if (!this.session.has(file.path)) return;
+          menu.addItem((item) =>
+            item
+              .setTitle("Resolve conflict")
+              .setIcon("alert-triangle")
+              .onClick(() => void this.openResolver())
+          );
+          return;
+        }
         const change = this.state?.changes.find((c) => c.path === file.path);
         if (!change || change.kind === "conflicted") return;
         menu.addItem((item) =>
@@ -103,6 +165,8 @@ export default class GitSyncPlugin extends Plugin {
 
     this.registerEvent(this.app.workspace.on("file-open", () => this.renderStatusBar()));
     this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.renderStatusBar()));
+    // Banners on open conflicted files.
+    this.registerEvent(this.app.workspace.on("layout-change", () => this.modeUi.update(this.session, this.busy)));
 
     const refreshSoon = debounce(() => void this.refresh(), 1000, true);
     this.registerEvent(this.app.vault.on("modify", refreshSoon));
@@ -112,8 +176,10 @@ export default class GitSyncPlugin extends Plugin {
     this.registerDomEvent(window, "focus", refreshSoon);
 
     this.app.workspace.onLayoutReady(() => {
-      void this.refresh();
-      void this.backgroundFetch();
+      void this.recoverConflicts().then(async () => {
+        await this.refresh();
+        void this.backgroundFetch();
+      });
       this.restartFetchTimer();
     });
   }
@@ -148,10 +214,16 @@ export default class GitSyncPlugin extends Plugin {
     }
   }
 
+  /** What git sync is doing right now ("Syncing"…), or null. */
+  get busyLabel(): string | null {
+    return this.busy;
+  }
+
   // ------------------------------------------------------------------ actions
 
   /** The main button: save everything, get teammates' changes, push. */
   async syncAll() {
+    if (this.paused()) return;
     if (this.busy) return this.notBusy();
     await this.refresh();
     let message = "";
@@ -169,10 +241,12 @@ export default class GitSyncPlugin extends Plugin {
   }
 
   async pull() {
+    if (this.paused()) return;
     await this.exclusive("Getting changes", () => this.repo.pull());
   }
 
   async pushFile(path: string) {
+    if (this.paused()) return;
     if (this.busy) return this.notBusy();
     await this.refresh();
     const own = this.state?.changes.filter((c) => c.path === path) ?? [];
@@ -183,14 +257,136 @@ export default class GitSyncPlugin extends Plugin {
     await this.exclusive("Pushing", () => this.repo.pushFile(path, msg));
   }
 
+  // ------------------------------------------------------------------ conflict mode
+
+  /** Opens (or shows) the "Resolve conflicts" tab. */
+  async openResolver() {
+    const existing = this.app.workspace.getLeavesOfType(RESOLVE_VIEW_TYPE)[0];
+    const leaf = existing ?? this.app.workspace.getLeaf("tab");
+    if (!existing) await leaf.setViewState({ type: RESOLVE_VIEW_TYPE, active: true });
+    await this.app.workspace.revealLeaf(leaf);
+  }
+
+  private closeResolver() {
+    for (const leaf of this.app.workspace.getLeavesOfType(RESOLVE_VIEW_TYPE)) leaf.detach();
+  }
+
+  /** One version of a file, for the resolver's side-by-side preview. */
+  readVersion(oid: string): Promise<string> {
+    return this.repo.readBlob(oid);
+  }
+
+  /**
+   * "Finish sync": saves edits made meanwhile, checks the conflicts again, combines with the
+   * choices and pushes. Files that changed in the meantime come back for another look.
+   */
+  async finishConflicts() {
+    if (!this.session.done) return;
+    if (this.busy) return this.notBusy();
+    await this.refresh();
+    const changes = this.state?.changes ?? [];
+    if (changes.length && !(await this.okToShare(changes, "Finish anyway"))) return;
+    const message = changes.length ? suggestCommitMessage(changes) : "edits";
+    let needsLook = false;
+    await this.exclusive("Finishing", async () => {
+      const r = await this.repo.finishConflicts(
+        message,
+        (files) => this.session.reconcile(files),
+        () => this.session.end()
+      );
+      if (!r) needsLook = true;
+      return r;
+    });
+    if (needsLook) {
+      new Notice("Some files changed in the meantime. Please look at them again, then click Finish sync.", 10_000);
+      void this.openResolver();
+      return;
+    }
+    if (!this.session.active) {
+      this.closeResolver();
+      await this.sendQueued(true);
+    }
+  }
+
+  /**
+   * "Cancel everything": forget the choices and leave conflict mode. Git was never touched, so
+   * files and saved changes are exactly as before Sync.
+   */
+  async cancelConflicts() {
+    if (!this.session.active) return;
+    if (this.busy) return this.notBusy();
+    const ok = await confirmModal(
+      this.app,
+      "Stop combining?",
+      "Your changes stay on this computer, not synced yet. Teammates' changes won't be downloaded. " +
+        "The choices you made here are thrown away. The next Sync will ask you again.",
+      "Stop combining",
+      "Keep resolving"
+    );
+    if (!ok || !this.session.active) return;
+    this.session.end();
+    this.closeResolver();
+    new Notice("Stopped combining. Nothing was changed; your changes are still on this computer.");
+    await this.sendQueued(false);
+  }
+
+  /**
+   * After Finish (`resolved`) or Cancel: send what other plugins asked to push meanwhile. After
+   * Cancel the conflict is still there, so a push may hit it again: then the change stays saved
+   * on this computer and goes with the next Sync (no new conflict mode out of the blue).
+   */
+  private async sendQueued(resolved: boolean) {
+    if (!this.queue.size) return;
+    await this.queue.drain((paths, message) =>
+      this.exclusive("Pushing", () => this.repo.pushFiles(paths, message), { enterConflictMode: resolved })
+    );
+  }
+
+  /** In conflict mode, syncing is paused: say so and show the resolver. True when paused. */
+  private paused(): boolean {
+    if (!this.session.active) return false;
+    new Notice("Syncing is paused until the conflict is resolved: finish it or cancel it first.");
+    void this.openResolver();
+    return true;
+  }
+
+  private queuePush(paths: string[], message: string): Promise<boolean> {
+    new Notice("Syncing is paused while you resolve a conflict. This change is saved and will be sent afterwards.");
+    return this.queue.add(paths, message);
+  }
+
+  /**
+   * On startup with a conflict session: cancel a "Finish" that was interrupted (Obsidian closed
+   * in the middle), and drop the session if nothing clashes any more.
+   */
+  private async recoverConflicts() {
+    if (!this.session.active) return;
+    try {
+      if (await this.repo.isInterrupted()) {
+        await this.repo.repair();
+        new Notice(
+          "Git sync: finishing the conflict was interrupted. It was cancelled cleanly; your choices are kept."
+        );
+      }
+      const files = await this.repo.detectConflicts();
+      if (!files || files.length === 0) this.session.end();
+      else this.session.reconcile(files);
+    } catch (e) {
+      console.warn("[odd-git-sync] checking the conflict session failed", e);
+    }
+  }
+
   // ------------------------------------------------------------------ public API (other Odd plugins)
 
   /**
    * Pushes only these files, without asking for a message (e.g. Odd Share pushes a share file
    * as soon as it changes). Resolves true when they're on the server. Waits briefly if busy.
+   * In conflict mode the push waits until the conflict is finished or cancelled.
    */
   async oddPushFiles(paths: string[], message: string): Promise<boolean> {
+    if (this.session.active) return this.queuePush(paths, message);
     for (let i = 0; this.busy && i < 60; i++) await sleep(500);
+    if (this.session.active) return this.queuePush(paths, message);
     if (this.busy) {
       this.notBusy();
       return false;
@@ -200,8 +396,8 @@ export default class GitSyncPlugin extends Plugin {
 
   /**
    * Files with changes not on the server yet: not committed, or committed but not pushed
-   * (deleted files excluded). Odd Presence tells teammates. Called again after each
-   * `oddSyncStateChanged()` this plugin sends.
+   * (deleted files excluded), and files waiting in conflict mode. Odd Presence tells
+   * teammates. Called again after each `oddSyncStateChanged()` this plugin sends.
    */
   oddUnsyncedFiles(): string[] {
     return this.state ? [...localUnsynced(this.state).keys()].sort() : [];
@@ -217,12 +413,18 @@ export default class GitSyncPlugin extends Plugin {
     return { code: r.code, stdout: r.stdout, stderr: r.stderr };
   }
 
+  /** True while syncing is paused for conflict resolution. */
+  oddSyncPaused(): boolean {
+    return this.session.active;
+  }
+
   /** File list badges, drawn by Odd Explorer. */
   oddExplorerBadges(): ExplorerDecorations {
     return gitDecorations(this.state);
   }
 
   async discard(change: FileChange) {
+    if (this.paused()) return;
     if (this.busy) return this.notBusy();
     const name = change.path.split("/").pop();
     const restoring = change.kind === "deleted";
@@ -282,10 +484,15 @@ export default class GitSyncPlugin extends Plugin {
 
   /**
    * Run one git operation at a time; show results in plain language. Resolves true when it
-   * worked. After a push, tells the other plugins (`oddPushed`, e.g. Odd Share asks the relay
-   * to publish right away).
+   * worked (a null result = nothing to report). After a push, tells the other plugins
+   * (`oddPushed`, e.g. Odd Share asks the relay to publish right away). Conflicts found on the
+   * way enter conflict mode.
    */
-  private async exclusive(label: string, op: () => Promise<OpResult>): Promise<boolean> {
+  private async exclusive(
+    label: string,
+    op: () => Promise<OpResult | null>,
+    opts: ExclusiveOptions = {}
+  ): Promise<boolean> {
     if (this.busy) {
       this.notBusy();
       return false;
@@ -295,10 +502,25 @@ export default class GitSyncPlugin extends Plugin {
     this.render();
     try {
       const result = await op();
+      if (!result) return false;
       new Notice(result.summary);
       if (result.pushed > 0) callPlugins(this.app, "oddPushed");
       return true;
     } catch (e) {
+      if (e instanceof ConflictsFound) {
+        if (opts.enterConflictMode === false) {
+          new Notice(
+            "Git sync: a change was saved on this computer but not sent yet: the conflict has to be resolved first. " +
+              "It goes with your next Sync.",
+            15_000
+          );
+        } else {
+          this.session.start(e.files);
+          new Notice(`Git sync: ${e.message}`, 15_000);
+          void this.openResolver();
+        }
+        return false;
+      }
       this.lastError =
         e instanceof GitSyncError ? e : new GitSyncError(String(e), e instanceof Error ? (e.stack ?? "") : "");
       new Notice(`Git sync: ${this.lastError.message}`, 15_000);
@@ -311,7 +533,8 @@ export default class GitSyncPlugin extends Plugin {
   }
 
   private async backgroundFetch() {
-    if (this.busy) return;
+    // Paused in conflict mode so the list doesn't change under the user; Finish fetches.
+    if (this.busy || this.session.active) return;
     try {
       await this.repo.fetch();
     } catch {
@@ -331,36 +554,53 @@ export default class GitSyncPlugin extends Plugin {
   }
 
   private render() {
+    if (this.state) this.state.conflicts = this.session.paths;
     this.renderRibbon();
     this.renderStatusBar();
+    this.modeUi.update(this.session, this.busy);
     this.announce();
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       if (leaf.view instanceof GitSyncView) leaf.view.setSyncData(this.state, this.lastError, this.busy);
+    }
+    for (const leaf of this.app.workspace.getLeavesOfType(RESOLVE_VIEW_TYPE)) {
+      if (leaf.view instanceof ResolveView) leaf.view.refresh();
     }
   }
 
   /** Tells Odd Explorer (badges) and Odd Presence (unsynced files) when something changed. */
   private announce() {
     const s = this.state;
-    const sig = s ? JSON.stringify([[...localUnsynced(s)], s.incoming]) : "";
+    const sig = s ? JSON.stringify([[...localUnsynced(s)], s.incoming, this.session.active]) : "";
     if (sig === this.announced) return;
     this.announced = sig;
     callPlugins(this.app, EXPLORER_BADGES_CHANGED);
     callPlugins(this.app, SYNC_STATE_CHANGED);
   }
 
+  private setRibbonIcon(icon: string) {
+    if (icon === this.ribbonIcon) return;
+    this.ribbonIcon = icon;
+    this.ribbon.querySelector("svg")?.remove();
+    setIcon(this.ribbon, icon);
+    this.ribbon.appendChild(this.badge); // in case setIcon emptied the button
+  }
+
   private renderRibbon() {
     const s = this.state;
+    const conflict = this.session.active;
     const toSync = s ? localUnsynced(s).size + s.changes.filter((c) => c.kind === "deleted").length : 0;
     const incoming = s?.incoming.length ?? 0;
-    this.badge.setText(toSync ? String(toSync > 99 ? "99+" : toSync) : "");
-    this.ribbon.toggleClass("is-busy", this.busy !== null);
+    this.setRibbonIcon(conflict ? "alert-triangle" : "refresh-cw");
+    this.badge.setText(!conflict && toSync ? String(toSync > 99 ? "99+" : toSync) : "");
+    this.ribbon.toggleClass("is-conflict-mode", conflict);
+    this.ribbon.toggleClass("is-busy", this.busy !== null && !conflict);
     this.ribbon.toggleClass("has-changes", toSync > 0);
-    this.ribbon.toggleClass("has-incoming", incoming > 0);
+    this.ribbon.toggleClass("has-incoming", incoming > 0 && !conflict);
     this.ribbon.toggleClass("has-error", this.lastError !== null);
 
     let tip: string;
-    if (this.busy) tip = `${this.busy}…`;
+    if (conflict) tip = "Resolving conflicts: syncing is paused. Click to continue.";
+    else if (this.busy) tip = `${this.busy}…`;
     else if (this.lastError) tip = "Sync: last sync failed (open the sync panel for details)";
     else if (!s) tip = "Sync";
     else {
@@ -373,10 +613,22 @@ export default class GitSyncPlugin extends Plugin {
   }
 
   private renderStatusBar() {
+    for (const k of Object.keys(FILE_STATE_LABEL) as FileSyncState[]) this.statusBar.removeClass(`is-${k}`);
+    this.statusBar.removeClass("is-conflict-mode");
+    this.statusBar.empty();
+    if (this.session.active) {
+      // In conflict mode the bar is about the conflict, whatever file is open.
+      this.statusBar.addClass("is-conflict-mode");
+      const total = this.session.files.length;
+      this.statusBar.setText(`⚠ Resolving conflicts (${total - this.session.left}/${total})`);
+      this.statusBar.setAttr(
+        "aria-label",
+        `${progressText(this.session.left, total)}. Syncing is paused. Click to continue.`
+      );
+      return;
+    }
     const file = this.app.workspace.getActiveFile();
     const st = file ? fileSyncState(this.state, file.path) : null;
-    for (const k of Object.keys(FILE_STATE_LABEL) as FileSyncState[]) this.statusBar.removeClass(`is-${k}`);
-    this.statusBar.empty();
     if (!st) return;
     this.statusBar.addClass(`is-${st}`);
     this.statusBar.setText(FILE_STATE_LABEL[st]);

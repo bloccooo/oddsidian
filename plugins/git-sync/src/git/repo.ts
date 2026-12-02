@@ -1,6 +1,16 @@
 import { existsSync, realpathSync, rmSync } from "node:fs";
-import { stat } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdir, rename, stat, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+import {
+  type ConflictedFile,
+  ConflictsFound,
+  type Resolution,
+  conflictKind,
+  copyPathFor,
+  groupStages,
+  parseMergeTree,
+  supportsMergeTree
+} from "./conflicts";
 import { GitSyncError, explainGitFailure } from "./errors";
 import { type GitResult, runGit } from "./exec";
 import type { SizedFile } from "../large-files";
@@ -11,6 +21,8 @@ export const REMOTE = "origin";
 export const BRANCH = "main";
 const UPSTREAM = `${REMOTE}/${BRANCH}`;
 const NETWORK_TIMEOUT = 5 * 60_000;
+/** Message of the commit that combines our changes with teammates' (after a conflict, or over a merge). */
+export const COMBINE_MESSAGE = "Combine with teammates' changes";
 
 export interface Author {
   name?: string;
@@ -35,6 +47,8 @@ export interface RepoState {
   unpushed: string[];
   /** Files teammates changed that we haven't pulled yet (as of the last fetch). */
   incoming: string[];
+  /** Files waiting for a choice in conflict mode (set by the plugin, not by git). */
+  conflicts?: string[];
 }
 
 export interface OpResult {
@@ -48,6 +62,8 @@ export class GitRepo {
   readonly cwd: string;
   private readonly gitBinary: () => string;
   private readonly author: () => Author;
+  /** Whether this git has `merge-tree --write-tree` (2.38+). Checked once. */
+  private mergeTreeOk: boolean | null = null;
 
   constructor(opts: RepoOptions) {
     this.cwd = opts.cwd;
@@ -203,13 +219,18 @@ export class GitRepo {
         await this.must("discard your changes", ["restore", "--source=HEAD", "--staged", "--worktree", "--", p]);
       } else {
         await this.must("discard the new file", ["rm", "-q", "--cached", "--ignore-unmatch", "--", p]);
-        const abs = resolve(this.cwd, p);
-        if (!abs.startsWith(resolve(this.cwd) + "/") && !abs.startsWith(resolve(this.cwd) + "\\")) {
-          throw new GitSyncError(`Refusing to delete a file outside the vault: ${p}`);
-        }
-        rmSync(abs, { force: true });
+        rmSync(this.vaultPath(p), { force: true });
       }
     }
+  }
+
+  /** Absolute path of a vault-relative path; refuses anything outside the vault. */
+  private vaultPath(p: string): string {
+    const abs = resolve(this.cwd, p);
+    if (!abs.startsWith(resolve(this.cwd) + "/") && !abs.startsWith(resolve(this.cwd) + "\\")) {
+      throw new GitSyncError(`Refusing to touch a file outside the vault: ${p}`);
+    }
+    return abs;
   }
 
   // ---------------------------------------------------------------- state
@@ -272,11 +293,7 @@ export class GitRepo {
     }
     const check = out.filter((f) => f.size > lfsAbove);
     if (check.length) {
-      // `-z` output: path NUL attribute NUL value NUL, repeated.
-      const r = await this.run(["check-attr", "-z", "filter", "--", ...check.map((f) => f.path)]);
-      const parts = r.stdout.split("\0");
-      const lfs = new Set<string>();
-      for (let i = 0; i + 2 < parts.length; i += 3) if (parts[i + 2] === "lfs") lfs.add(parts[i]!);
+      const lfs = await this.lfsPaths(check.map((f) => f.path));
       for (const f of check) f.lfs = lfs.has(f.path);
     }
     return out;
@@ -313,11 +330,171 @@ export class GitRepo {
     return [...touched].filter((p) => incoming.has(p)).sort();
   }
 
+  // ---------------------------------------------------------------- conflicts
+
+  /** True when this git can find conflicts without touching anything (git 2.38+). */
+  async canDetectConflicts(): Promise<boolean> {
+    if (this.mergeTreeOk === null) {
+      const r = await this.run(["--version"]);
+      this.mergeTreeOk = r.code === 0 && supportsMergeTree(r.stdout);
+    }
+    return this.mergeTreeOk;
+  }
+
+  /**
+   * Files that clash between HEAD and origin/main, computed in memory (`git merge-tree`):
+   * nothing on disk or in the repo changes. [] when they combine cleanly; null when there's
+   * nothing to combine or this git is too old to tell.
+   */
+  async detectConflicts(): Promise<ConflictedFile[] | null> {
+    if (!(await this.hasRef(UPSTREAM)) || !(await this.hasRef("HEAD"))) return null;
+    if (!(await this.canDetectConflicts())) return null;
+    const r = await this.run(["merge-tree", "--write-tree", "-z", "HEAD", UPSTREAM]);
+    if (r.code === 0) return [];
+    if (r.code !== 1) throw explainGitFailure("compare your changes with teammates' changes", r.stderr || r.stdout);
+    const grouped = groupStages(parseMergeTree(r.stdout));
+    if (grouped.length === 0) return [];
+    const lfs = await this.lfsPaths(grouped.map((f) => f.path));
+    const files: ConflictedFile[] = [];
+    for (const f of grouped) {
+      const who = await this.run(["log", "-1", "--format=%an", `HEAD..${UPSTREAM}`, "--", f.path]);
+      files.push({ ...f, kind: conflictKind(f.path, lfs.has(f.path)), teammate: who.stdout.trim() });
+    }
+    return files;
+  }
+
+  /** Content of one version of a file (text files; for showing them side by side). */
+  async readBlob(oid: string): Promise<string> {
+    return this.must("read a version of the file", ["cat-file", "blob", oid]);
+  }
+
+  /** Which of these paths git stores with LFS (`.gitattributes`). */
+  private async lfsPaths(paths: string[]): Promise<Set<string>> {
+    const lfs = new Set<string>();
+    if (!paths.length) return lfs;
+    // `-z` output: path NUL attribute NUL value NUL, repeated.
+    const r = await this.run(["check-attr", "-z", "filter", "--", ...paths]);
+    const parts = r.stdout.split("\0");
+    for (let i = 0; i + 2 < parts.length; i += 3) if (parts[i + 2] === "lfs") lfs.add(parts[i]!);
+    return lfs;
+  }
+
+  /**
+   * Last step of conflict resolution: save edits made meanwhile, check the conflicts again
+   * (a teammate may have pushed, or files changed after a choice was made), then combine with
+   * a merge commit and push. `decide` gets the conflicts as they are now and returns a choice
+   * for every file, or null if some file needs another look (nothing is done then: returns
+   * null). `onCombined` runs once the combined commit exists (or no conflict is left), before
+   * pushing. Any failure while combining is cancelled cleanly.
+   */
+  async finishConflicts(
+    message: string,
+    decide: (files: ConflictedFile[]) => Map<string, Resolution> | null,
+    onCombined: () => void
+  ): Promise<OpResult | null> {
+    await this.preflight();
+    await this.checkAuthor();
+    await this.fetch();
+    await this.commit(message);
+    const files = await this.detectConflicts();
+    if (!files || files.length === 0) {
+      // Nothing clashes any more (e.g. a teammate undid their change): an ordinary sync.
+      onCombined();
+      const pulled = await this.integrate();
+      const pushed = await this.pushWithRetry();
+      return { pulled, pushed, summary: syncSummary(pulled, pushed) };
+    }
+    const choices = decide(files);
+    if (!choices) return null;
+    const { behind } = await this.aheadBehind();
+    await this.combine(files, choices);
+    onCombined();
+    const pushed = await this.pushWithRetry();
+    return {
+      pulled: behind,
+      pushed,
+      summary: pushed
+        ? "Combined your changes with your teammates' and pushed."
+        : "Combined with your teammates' changes."
+    };
+  }
+
+  /** `git merge` origin/main, write each choice, commit. Cancelled cleanly on any failure. */
+  private async combine(files: ConflictedFile[], choices: Map<string, Resolution>): Promise<void> {
+    const r = await this.run(["merge", "--no-ff", "--no-commit", UPSTREAM]);
+    try {
+      if (r.code !== 0 && !(await this.exists("MERGE_HEAD"))) {
+        throw explainGitFailure("combine with teammates' changes", r.stderr || r.stdout);
+      }
+      for (const f of files) {
+        const choice = choices.get(f.path);
+        if (!choice) throw new GitSyncError(`No choice was made for ${f.path}.`);
+        await this.applyResolution(f, choice);
+      }
+      const left = (await this.run(["diff", "--name-only", "--diff-filter=U", "-z"])).stdout
+        .split("\0")
+        .filter(Boolean);
+      if (left.length) {
+        throw new GitSyncError(
+          `Couldn't combine: ${left.join(", ")} still ${left.length === 1 ? "has" : "have"} a conflict.`
+        );
+      }
+      await this.must("save the combined version", ["commit", "--no-edit", "-m", COMBINE_MESSAGE]);
+    } catch (e) {
+      await this.cancelMerge();
+      throw e;
+    }
+  }
+
+  private async applyResolution(f: ConflictedFile, res: Resolution): Promise<void> {
+    const keep = async (side: "ours" | "theirs") => {
+      if (!f[side]) {
+        await this.must("delete the file", ["rm", "-q", "-f", "--ignore-unmatch", "--", f.path]);
+        return;
+      }
+      // Through git, so Git LFS files come back as real files, not pointers.
+      await this.must("pick a version", ["checkout", `--${side}`, "--", f.path]);
+      await this.must("pick a version", ["add", "--", f.path]);
+    };
+    switch (res.pick) {
+      case "ours":
+      case "theirs":
+        return keep(res.pick);
+      case "both": {
+        if (!f.ours || !f.theirs) throw new GitSyncError(`Both versions of ${f.path} can't be kept: one was deleted.`);
+        const copy = copyPathFor(f.path, f.teammate, (p) => existsSync(this.vaultPath(p)));
+        await this.must("pick a version", ["checkout", "--theirs", "--", f.path]);
+        await mkdir(dirname(this.vaultPath(copy)), { recursive: true });
+        await rename(this.vaultPath(f.path), this.vaultPath(copy));
+        await this.must("pick a version", ["checkout", "--ours", "--", f.path]);
+        await this.must("pick a version", ["add", "--", f.path, copy]);
+        return;
+      }
+      case "custom": {
+        const abs = this.vaultPath(f.path);
+        await mkdir(dirname(abs), { recursive: true });
+        await writeFile(abs, res.content, "utf8");
+        await this.must("save the combined file", ["add", "--", f.path]);
+        return;
+      }
+    }
+  }
+
+  /** Abort a merge we started; refuse to leave it half-done. */
+  private async cancelMerge(): Promise<void> {
+    if (!(await this.exists("MERGE_HEAD"))) return;
+    const a = await this.run(["merge", "--abort"]);
+    if (a.code !== 0) await this.run(["reset", "--merge"]);
+  }
+
   // ---------------------------------------------------------------- integrate
 
   /**
-   * Rebase local commits onto origin/main. On any failure the rebase is aborted so the
-   * repo is never left half-rebased; the conflicted files are reported.
+   * Bring in teammates' changes. Conflicts are found first without touching anything
+   * (ConflictsFound: the resolver takes over). Otherwise local commits are rebased onto
+   * origin/main, or merged when they contain a merge commit (from a resolved conflict: a
+   * rebase would replay and lose it). On any failure the operation is cancelled so the repo
+   * is never left half-done; the conflicted files are reported.
    */
   private async integrate(): Promise<number> {
     if (!(await this.hasRef(UPSTREAM))) return 0;
@@ -326,6 +503,20 @@ export class GitRepo {
     if (!(await this.hasRef("HEAD"))) {
       // Fresh clone of an empty-then-populated remote: just adopt it.
       await this.must("download teammates' changes", ["reset", "--keep", UPSTREAM]);
+      return behind;
+    }
+    const conflicts = await this.detectConflicts();
+    if (conflicts && conflicts.length) throw new ConflictsFound(conflicts);
+    const merges = await this.run(["rev-list", "--merges", "--count", `${UPSTREAM}..HEAD`]);
+    if (Number(merges.stdout.trim()) > 0) {
+      const m = await this.run(["merge", "--no-edit", "-m", COMBINE_MESSAGE, UPSTREAM]);
+      if (m.code !== 0) {
+        await this.cancelMerge();
+        throw explainGitFailure(
+          "combine with teammates' changes (cancelled cleanly, nothing lost)",
+          m.stderr || m.stdout
+        );
+      }
       return behind;
     }
     const r = await this.run(["rebase", "--autostash", UPSTREAM]);
@@ -351,9 +542,13 @@ export class GitRepo {
       );
     }
     if (conflicted.length > 0) {
+      const old = (await this.canDetectConflicts())
+        ? ""
+        : " To choose between the versions here in Obsidian, update git to version 2.38 or newer (https://git-scm.com).";
       throw new GitSyncError(
         `Your changes and a teammate's changes touch the same lines in: ${conflicted.join(", ")}. ` +
-          "Nothing was lost: your changes are saved locally and the sync was cancelled cleanly.",
+          "Nothing was lost: your changes are saved locally and the sync was cancelled cleanly." +
+          old,
         r.stdout + r.stderr,
         conflicted
       );

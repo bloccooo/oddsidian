@@ -4,7 +4,9 @@ body {
   --odd-git-changed: var(--color-orange);
   --odd-git-unpushed: var(--color-blue);
   --odd-git-incoming: var(--color-purple);
-  --odd-git-conflicted: var(--color-red);
+  --odd-git-conflicted: var(--color-orange);
+  /* Conflict mode: the top bar, frame, banners and resolver header */
+  --odd-conflict-accent: var(--color-orange);
 }
 
 /* ---- Ribbon: the one Sync button ---- */
@@ -202,4 +204,292 @@ body {
   color: var(--text-faint);
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* ---- Conflict mode: impossible to miss ---- */
+.odd-git-sync-ribbon.is-conflict-mode svg {
+  color: var(--odd-conflict-accent);
+}
+.odd-git-sync-statusbar.is-conflict-mode {
+  color: var(--text-on-accent);
+  background: var(--odd-conflict-accent);
+  border-radius: var(--radius-s);
+  font-weight: 600;
+}
+/* Orange frame around the workspace. */
+body.odd-conflict-mode .workspace {
+  position: relative;
+}
+body.odd-conflict-mode .workspace::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--odd-conflict-accent);
+  pointer-events: none;
+  z-index: var(--layer-popover);
+}
+.odd-conflict-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-3);
+  padding: var(--size-4-1) var(--size-4-3);
+  background: var(--odd-conflict-accent);
+  color: var(--text-on-accent);
+  font-size: var(--font-ui-small);
+  flex-shrink: 0;
+  z-index: var(--layer-status-bar);
+}
+.odd-conflict-bar.is-floating {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+.odd-conflict-bar-icon {
+  display: flex;
+}
+.odd-conflict-bar-title {
+  font-weight: 700;
+}
+.odd-conflict-bar-progress {
+  opacity: 0.9;
+}
+.odd-conflict-bar-actions {
+  margin-left: auto;
+  display: flex;
+  gap: var(--size-4-2);
+}
+.odd-conflict-bar button {
+  height: auto;
+  padding: var(--size-2-1) var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+}
+.odd-conflict-bar button:not(.mod-cta) {
+  background: transparent;
+  color: var(--text-on-accent);
+  box-shadow: inset 0 0 0 1px var(--text-on-accent);
+}
+.odd-conflict-bar button.mod-cta,
+.odd-conflict-header button.mod-cta {
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+
+/* Banner on an open conflicted file. */
+.odd-conflict-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3);
+  background: rgba(var(--color-orange-rgb), 0.15);
+  border-bottom: 2px solid var(--odd-conflict-accent);
+  font-size: var(--font-ui-small);
+}
+.odd-conflict-banner-icon {
+  display: flex;
+  color: var(--odd-conflict-accent);
+}
+.odd-conflict-banner button {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* Sync panel in conflict mode. */
+.odd-conflict-panel {
+  border: 2px solid var(--odd-conflict-accent);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  font-size: var(--font-ui-small);
+}
+.odd-conflict-panel-title {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  font-weight: 700;
+  color: var(--odd-conflict-accent);
+}
+.odd-conflict-panel-progress,
+.odd-conflict-panel-status {
+  color: var(--text-muted);
+}
+.odd-conflict-panel-status {
+  font-size: var(--font-ui-smaller);
+  flex-shrink: 0;
+}
+.is-chosen .odd-git-sync-kind {
+  color: var(--odd-git-new);
+}
+
+/* ---- Resolver tab ---- */
+.odd-git-sync-resolve {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+}
+.odd-conflict-header {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-3);
+  padding: var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: var(--odd-conflict-accent);
+  color: var(--text-on-accent);
+}
+.odd-conflict-header-icon {
+  display: flex;
+}
+.odd-conflict-header-icon .svg-icon {
+  width: var(--icon-l);
+  height: var(--icon-l);
+}
+.odd-conflict-header-title {
+  font-weight: 700;
+  font-size: var(--font-ui-medium);
+}
+.odd-conflict-header-progress {
+  font-size: var(--font-ui-small);
+  opacity: 0.9;
+}
+.odd-conflict-header-actions {
+  margin-left: auto;
+  display: flex;
+  gap: var(--size-4-2);
+}
+.odd-conflict-header button.mod-cta:disabled {
+  opacity: 0.6;
+}
+.odd-conflict-intro {
+  margin: 0;
+  color: var(--text-muted);
+}
+.odd-conflict-body {
+  display: flex;
+  gap: var(--size-4-4);
+  align-items: flex-start;
+  min-height: 0;
+}
+.odd-conflict-list {
+  flex: 0 0 220px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-1);
+}
+.odd-conflict-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-1) var(--size-4-2);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.odd-conflict-row:hover {
+  background: var(--background-modifier-hover);
+}
+.odd-conflict-row.is-selected {
+  background: var(--background-modifier-active-hover);
+}
+.odd-conflict-row-icon {
+  display: flex;
+  color: var(--odd-conflict-accent);
+}
+.odd-conflict-row.is-chosen .odd-conflict-row-icon {
+  color: var(--odd-git-new);
+}
+.odd-conflict-row-text {
+  min-width: 0;
+}
+.odd-conflict-row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.odd-conflict-row-status {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.odd-conflict-detail {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+.odd-conflict-detail-path {
+  font-weight: 600;
+}
+.odd-conflict-recheck {
+  padding: var(--size-4-1) var(--size-4-2);
+  border-left: 3px solid var(--odd-conflict-accent);
+  background: rgba(var(--color-orange-rgb), 0.12);
+}
+.odd-conflict-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+.odd-conflict-choice {
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--size-2-1);
+  padding: var(--size-4-2) var(--size-4-3);
+  max-width: 240px;
+  white-space: normal;
+  text-align: left;
+  position: relative;
+}
+.odd-conflict-choice.is-picked {
+  box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
+.odd-conflict-choice-check {
+  position: absolute;
+  top: var(--size-2-2);
+  right: var(--size-2-2);
+  color: var(--interactive-accent);
+}
+.odd-conflict-choice-label {
+  font-weight: 600;
+}
+.odd-conflict-choice-hint {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.odd-conflict-preview {
+  display: flex;
+  gap: var(--size-4-2);
+}
+.odd-conflict-preview-col {
+  flex: 1;
+  min-width: 0;
+}
+.odd-conflict-preview-title {
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-bottom: var(--size-2-1);
+}
+.odd-conflict-preview-text {
+  margin: 0;
+  padding: var(--size-4-2);
+  max-height: 50vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: var(--font-ui-smaller);
+  background: var(--background-secondary);
+  border-radius: var(--radius-s);
+}
+.odd-conflict-preview-text.is-deleted {
+  color: var(--text-faint);
+  font-style: italic;
+}
+.odd-conflict-preview-note,
+.odd-conflict-empty {
+  color: var(--text-muted);
 }
