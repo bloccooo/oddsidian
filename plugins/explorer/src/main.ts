@@ -7,6 +7,7 @@ import { PageIcons } from "./icons/controller";
 import { ClickToOpen } from "./open/controller";
 import { TidyButtons } from "./tidy/controller";
 import { PasteFiles } from "./paste/controller";
+import { EnterToRename } from "./rename/controller";
 
 /** Shared with the team (data.json is committed). Whether hidden files are shown is personal. */
 interface ExplorerSettings {
@@ -50,6 +51,7 @@ export default class ExplorerPlugin extends Plugin {
       this.hidden.load();
       new PasteFiles(this).load();
       new ClickToOpen(this).load();
+      new EnterToRename(this).load();
     }
   }
 
@@ -134,7 +136,8 @@ class ExplorerSettingTab extends PluginSettingTab {
       .setName("How it works")
       .setDesc(
         "In the file list, a single click always opens the file inside Obsidian. Double-click a picture, " +
-          "video, spreadsheet or other file to open it in its own app (Photoshop, Excel…)."
+          "video, spreadsheet or other file to open it in its own app (Photoshop, Excel…). Click a file " +
+          "or folder then press Enter to rename it."
       );
     const tidy = this.plugin.tidy;
     if (tidy) {

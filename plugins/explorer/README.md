@@ -42,6 +42,8 @@ you). When on, opening a file opens its folders in the list and highlights it.
   another app.
 - **Double-click** a picture, video, PDF, spreadsheet or unknown file to open it in its own app
   (Photoshop, Excel…). Notes, canvases, code and CSV files stay in Obsidian.
+- **Enter** right after clicking a file or folder renames it in place, like Finder. (Obsidian
+  only does this for a row picked with the arrow keys, or with F2.)
 
 ## Pasting files
 
@@ -81,6 +83,6 @@ Showing hidden files uses a private Obsidian function (`vault.onChange`); placin
 swap of `fileManager.getNewFileParent` and the private `fileManager.createNewFolder` on button clicks and the core New note / New folder
 commands, via `app.commands.executeCommand`), hiding the canvas icon and the
 auto-reveal button reads Obsidian's left bar and file list internals; the click handling,
-icon placement, paste target and badges read the file list's internal HTML (`data-path`,
+Enter-to-rename (the file list's private `startRenameFile`), icon placement, paste target and badges read the file list's internal HTML (`data-path`,
 `.nav-folder.is-collapsed`; badges are re-applied with a MutationObserver). They're guarded and fail
 silently, but an Obsidian update can break them.
