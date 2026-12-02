@@ -84,6 +84,62 @@ function copyAssets(srcDir, id) {
   }
 }
 
+// Lazy libraries (opt-in per plugin: "oddsidian": { "lazyLibs": [...] } in its package.json).
+// `import load from "lazy:<pkg>"` gets the package bundled separately and stored as text inside
+// main.js; `load()` runs it the first time and returns its exports. Obsidian then skips reading
+// that code at startup. Only meant for odd-file-views' heavy, less common viewers.
+function lazyLibsPlugin(dir, id) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+  const allowed = new Set(pkg.oddsidian?.lazyLibs ?? []);
+  const packed = new Map();
+  return {
+    name: "lazy-libs",
+    setup(build) {
+      build.onResolve({ filter: /^lazy:/ }, (args) => {
+        const name = args.path.slice("lazy:".length);
+        if (!allowed.has(name)) {
+          return { errors: [{ text: `"${name}" isn't in "oddsidian.lazyLibs" of ${id}'s package.json` }] };
+        }
+        return { path: name, namespace: "lazy-lib" };
+      });
+      build.onLoad({ filter: /.*/, namespace: "lazy-lib" }, async (args) => {
+        const name = args.path;
+        if (!packed.has(name)) {
+          const result = await esbuild.build({
+            // ESM entry (`export *`): picks the package's browser/ESM build, like a normal import would.
+            stdin: { contents: `export * from ${JSON.stringify(name)};`, resolveDir: dir },
+            bundle: true,
+            format: "cjs",
+            platform: "browser",
+            target: "es2022",
+            external,
+            minify: true,
+            write: false,
+            logLevel: "silent"
+          });
+          packed.set(name, `${result.outputFiles[0].text}\n//# sourceURL=${id}/lazy/${name}.js`);
+        }
+        return {
+          contents: [
+            `const source = ${JSON.stringify(packed.get(name))};`,
+            "let lib;",
+            "export default function load() {",
+            "  if (!lib) {",
+            "    const module = { exports: {} };",
+            '    new Function("module", "exports", "require", source)(module, module.exports, require);',
+            "    lib = module.exports;",
+            "  }",
+            "  return lib;",
+            "}"
+          ].join("\n"),
+          loader: "js",
+          resolveDir: dir
+        };
+      });
+    }
+  };
+}
+
 const contexts = [];
 for (const dir of plugins) {
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
@@ -102,6 +158,7 @@ for (const dir of plugins) {
     minify: false,
     banner: { js: `/* ${id} ${manifest.version} — built from the oddsidian monorepo. */` },
     plugins: [
+      lazyLibsPlugin(dir, id),
       {
         name: "copy-assets",
         setup(build) {

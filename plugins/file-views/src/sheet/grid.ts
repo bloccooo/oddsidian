@@ -1,6 +1,6 @@
 // Turns a SheetJS worksheet into a simple grid for display. No Obsidian imports (tested).
+import xlsx from "lazy:xlsx";
 import type { CellObject, WorkSheet } from "xlsx";
-import { utils } from "xlsx";
 
 export interface GridCell {
   text: string;
@@ -38,7 +38,7 @@ export function cellText(cell: CellObject | undefined): string {
 export function sheetToGrid(ws: WorkSheet, maxRows = MAX_ROWS, maxCols = MAX_COLS): Grid {
   const ref = ws["!ref"];
   if (!ref) return { rows: [], firstRow: 0, firstCol: 0, colWidths: [], truncated: false, totalRows: 0 };
-  const range = utils.decode_range(ref);
+  const range = xlsx().utils.decode_range(ref);
   // Sheets often start at A1 even when the data doesn't; keep A1 so references match Excel.
   const firstRow = 0;
   const firstCol = 0;
@@ -56,7 +56,7 @@ export function sheetToGrid(ws: WorkSheet, maxRows = MAX_ROWS, maxCols = MAX_COL
 
   const dense = (ws as { "!data"?: (CellObject | undefined)[][] })["!data"];
   const get = (r: number, c: number): CellObject | undefined =>
-    dense ? dense[r]?.[c] : (ws[utils.encode_cell({ r, c })] as CellObject | undefined);
+    dense ? dense[r]?.[c] : (ws[xlsx().utils.encode_cell({ r, c })] as CellObject | undefined);
 
   const rows: (GridCell | null)[][] = [];
   for (let r = firstRow; r <= lastRow; r++) {
@@ -104,5 +104,5 @@ export function gridToTsv(grid: Grid): string {
 
 /** "A", "B", … "Z", "AA" … */
 export function columnName(index: number): string {
-  return utils.encode_col(index);
+  return xlsx().utils.encode_col(index);
 }

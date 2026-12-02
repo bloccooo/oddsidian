@@ -1,5 +1,16 @@
 # To do (share site, picked up 2026-11-30)
 
+## Ship the spreadsheet merge (done 2026-12-02)
+
+Odd Spreadsheet Preview (`odd-xlsx`) is now part of Odd File Views 0.3.0; SheetJS only runs the
+first time a spreadsheet is opened.
+
+- [ ] Commit + push oddsidian (CI releases odd-file-views 0.3.0; odd-xlsx gets no new release).
+- [ ] In cembro: Odd Manager → **Update all**, then untick **odd-xlsx** in the team plugins table
+      (it gets turned off for everyone). Push cembro.
+- [ ] Check: an `.xlsx` opens as a table, a `.csv` too, **Edit as text** ↔ **Show as table** works.
+      While odd-xlsx is still on, it keeps spreadsheets (File Views logs a warning and steps aside).
+
 ## Try Odd Presence (built 2026-12-02)
 
 - [ ] `pnpm install` (the relay got the `ws` dependency; Claude couldn't install it from the sandbox).

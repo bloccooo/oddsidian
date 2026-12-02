@@ -49,11 +49,10 @@ If the vault is shared with git, you can push the changes so teammates get this 
 Each has a short README in its folder (`plugins/<name>/README.md`).
 
 - **File views**: code and text files (`.ts`, `.py`, `.gd`, `.cs`, `.shader`, `.json`, `.gitignore`…)
-  open in an editor with colours, line numbers and several cursors. HTML sketches open as a live
-  page. **New Figma link** (right-click a folder) makes a `.figma` file with Figma's live preview;
-  `![[name.figma]]` shows it inside a note.
-- **Spreadsheet preview**: `.xlsx`, `.xls`, `.ods`, `.csv` show as a read-only table you can select
-  and copy.
+  open in an editor with colours, line numbers and several cursors. Spreadsheets (`.xlsx`,
+  `.xls`, `.ods`, `.csv`) show as a read-only table you can select and copy. HTML sketches open as a
+  live page. **New Figma link** (right-click a folder) makes a `.figma` file with Figma's live
+  preview; `![[name.figma]]` shows it inside a note.
 - **Gallery**: clicking a folder that's mostly images shows it as a gallery. Click a picture to see
   it big; ← → to browse. In a note: a ` ```gallery ` block with a folder path inside.
 - **File info**: when you open a picture, video or other non-note file, the right sidebar shows its
@@ -82,8 +81,7 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
 ````
 plugins/manager/    odd-manager: the only plugin committed into the vault; installs the rest
 plugins/git-sync/   odd-git-sync: one Sync button, per-file push/discard, always on main
-plugins/file-views/ odd-file-views: code/text editor, HTML runner, .figma link files
-plugins/xlsx/       odd-xlsx: read-only spreadsheet preview (SheetJS)
+plugins/file-views/ odd-file-views: code/text editor, spreadsheet preview (SheetJS), HTML runner, .figma link files
 plugins/gallery/    odd-gallery: gallery view, lightbox, ```gallery code block
 plugins/file-info/  odd-file-info: File info sidebar tab
 plugins/explorer/   odd-explorer: show hidden dot-files, paste files from the OS, emoji page icons

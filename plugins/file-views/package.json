@@ -6,10 +6,16 @@
     "typecheck": "tsc -p .",
     "test": "vitest run"
   },
+  "oddsidian": {
+    "lazyLibs": [
+      "xlsx"
+    ]
+  },
   "dependencies": {
     "@codemirror/legacy-modes": "6.5.5",
     "@codemirror/streamparser": "6.0.0",
-    "@oddsidian/shared": "workspace:*"
+    "@oddsidian/shared": "workspace:*",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@codemirror/autocomplete": "6.20.4",

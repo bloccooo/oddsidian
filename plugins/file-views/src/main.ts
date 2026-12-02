@@ -6,6 +6,7 @@ import { nameFromFigmaUrl, safeFileName, serializeFigmaFile } from "./figma/file
 import { registerFigmaEmbed } from "./figma/embed";
 import { FIGMA_VIEW_TYPE, FigmaLinkModal, FigmaView } from "./figma/view";
 import { HTML_VIEW_TYPE, HtmlView } from "./html/view";
+import { SHEET_EXTENSIONS, SHEET_VIEW_TYPE, SheetView } from "./sheet/view";
 import { DEFAULT_SETTINGS, type FileViewsSettings, FileViewsSettingTab } from "./settings";
 
 export default class FileViewsPlugin extends Plugin {
@@ -18,6 +19,16 @@ export default class FileViewsPlugin extends Plugin {
     this.registerView(CODE_VIEW_TYPE, (leaf) => new CodeView(leaf, this));
     this.registerView(HTML_VIEW_TYPE, (leaf) => new HtmlView(leaf));
     this.registerView(FIGMA_VIEW_TYPE, (leaf) => new FigmaView(leaf));
+
+    // The old odd-xlsx plugin used the same view type: if it's still on, it keeps spreadsheets.
+    if (!this.hasViewType(SHEET_VIEW_TYPE)) {
+      this.registerView(SHEET_VIEW_TYPE, (leaf) => new SheetView(leaf));
+      this.claim(SHEET_EXTENSIONS, SHEET_VIEW_TYPE);
+    } else {
+      console.warn(
+        "[odd-file-views] Odd Spreadsheet Preview is still on; turn it off to use the built-in spreadsheet view."
+      );
+    }
 
     this.claim(["html", "htm"], HTML_VIEW_TYPE);
     this.claim(["figma"], FIGMA_VIEW_TYPE);

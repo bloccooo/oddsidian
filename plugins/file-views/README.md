@@ -10,10 +10,37 @@ several cursors (⌘/Ctrl-click, ⌘D / Ctrl+D selects the next match, Alt-drag 
 Changes save automatically, like notes. No formatting, linting or autocomplete on purpose.
 
 - The **wrap** button (top right) wraps long lines.
-- CSV files open as a table (Odd Spreadsheet Preview); its **Edit as text** button opens them
+- CSV files open as a table (see _Spreadsheets_); its **Edit as text** button opens them
   here, with one colour per column. **Show as table** goes back.
 - The list of file types is in _Settings → Odd File Views_ (shared with the team; restart
   Obsidian after changing it).
+
+## Spreadsheets
+
+`.xlsx`, `.xlsm`, `.xls`, `.ods`, `.csv` and `.tsv` open as a read-only table.
+
+- One tab per sheet at the bottom; hidden sheets are skipped.
+- Text can be selected and copied like in a note. The **copy** button (top right) copies the
+  whole sheet, ready to paste into a note or another spreadsheet.
+- Merged cells and column widths are kept. Colours and fonts aren't shown.
+- CSV values are shown exactly as written (`007` stays `007`). **Edit as text** opens the CSV
+  in the code editor.
+- To edit an Excel file, double-click it in the file list (Odd Explorer) or right-click →
+  _Open in default app_.
+- Very big sheets show the first 5000 rows and 200 columns.
+
+Uses [SheetJS](https://sheetjs.com) 0.20.3 (from its own CDN; the npm `xlsx` package is outdated).
+This used to be its own plugin, Odd Spreadsheet Preview (`odd-xlsx`). The view keeps its
+`odd-xlsx` view type so open tabs and Odd Explorer's rules still work. While the old plugin is
+still on, it keeps handling spreadsheets: turn it off in Odd Manager.
+
+### Heavy viewers load on first use
+
+SheetJS is big, so it's stored as text inside `main.js` and only run the first time a
+spreadsheet is opened (`import load from "lazy:xlsx"`, listed under `"oddsidian".lazyLibs` in
+`package.json`, packed by `scripts/build-plugins.mjs`, types in `src/lazy-libs.d.ts`). Only for
+this plugin's heavy, less common viewers (later: 3D); everything else is a normal import.
+Tests use a normal import instead (`vitest.config.ts` → `test/lazy/`).
 
 ## HTML sketches
 

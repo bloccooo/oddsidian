@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { read, utils, write } from "xlsx";
-import { columnName, gridToTsv, sheetToGrid } from "../src/grid";
-import { readTextTable } from "../src/read";
+import { columnName, gridToTsv, sheetToGrid } from "../src/sheet/grid";
+import { readTextTable } from "../src/sheet/read";
 
 function roundTrip(aoa: unknown[][], merges: string[] = []) {
   const ws = utils.aoa_to_sheet(aoa);

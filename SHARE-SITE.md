@@ -107,7 +107,7 @@ share site, the webhook and (later) presence are all **per vault**.
 | `.md`                               | Own markdown-it renderer in `shared/` (see below). Properties (frontmatter) hidden.                                                                     |
 | `.canvas`                           | Pan/zoom viewer: text cards as markdown, images, groups, edges + labels; file cards link to the file if reachable, else a grey card with the name only. |
 | `.table`                            | Saved view (sort/filter/group/widths); visitors can re-sort/filter locally, never saved. Cell comments hidden.                                          |
-| `.xlsx` `.xls` `.ods` `.csv` `.tsv` | Read-only table (SheetJS, like odd-xlsx).                                                                                                               |
+| `.xlsx` `.xls` `.ods` `.csv` `.tsv` | Read-only table (SheetJS, like Odd File Views).                                                                                                         |
 | `.figma`                            | Card: name + "Open in Figma" link (no embed).                                                                                                           |
 | `.html`                             | Source view; **Run** opens it in an `<iframe sandbox="allow-scripts">` (no same-origin: can't read cookies or call the API).                            |
 | text/code (odd-file-views list)     | Read-only CodeMirror, no highlighting, line numbers, wrap toggle; plain `<pre>` over a few MB.                                                          |

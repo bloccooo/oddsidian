@@ -1,15 +1,15 @@
-import { type App, FileView, Notice, type TFile, type WorkspaceLeaf, debounce } from "obsidian";
+import { FileView, Notice, type TFile, type WorkspaceLeaf, debounce } from "obsidian";
 import type { WorkBook } from "xlsx";
+import { CODE_VIEW_TYPE } from "../code/view";
 import { type Grid, MAX_ROWS, columnName, gridToTsv, sheetToGrid } from "./grid";
 import { BINARY_EXTENSIONS, TEXT_TABLE_EXTENSIONS, isTextTable, readBinaryTable, readTextTable } from "./read";
 
-export const XLSX_VIEW_TYPE = "odd-xlsx";
-export const XLSX_EXTENSIONS = [...BINARY_EXTENSIONS, ...TEXT_TABLE_EXTENSIONS];
-/** odd-file-views' code view (another plugin), for "Edit as text" on CSV files. */
-const CODE_VIEW_TYPE = "odd-code";
+/** Kept from the old odd-xlsx plugin: open tabs and Odd Explorer's rules still match. */
+export const SHEET_VIEW_TYPE = "odd-xlsx";
+export const SHEET_EXTENSIONS = [...BINARY_EXTENSIONS, ...TEXT_TABLE_EXTENSIONS];
 
 /** Read-only spreadsheet preview: sheet tabs, Excel-like grid, selectable text. */
-export class XlsxView extends FileView {
+export class SheetView extends FileView {
   private book: WorkBook | null = null;
   private sheet = "";
   private grid: Grid | null = null;
@@ -19,7 +19,7 @@ export class XlsxView extends FileView {
   }
 
   override getViewType() {
-    return XLSX_VIEW_TYPE;
+    return SHEET_VIEW_TYPE;
   }
 
   override getIcon() {
@@ -31,11 +31,11 @@ export class XlsxView extends FileView {
   }
 
   override canAcceptExtension(extension: string) {
-    return XLSX_EXTENSIONS.includes(extension);
+    return SHEET_EXTENSIONS.includes(extension);
   }
 
   override async onOpen() {
-    this.contentEl.addClass("odd-xlsx-view");
+    this.contentEl.addClass("odd-sheet-view");
     this.addAction("copy", "Copy this sheet (paste into a note or spreadsheet)", () => void this.copySheet());
     const reload = debounce(() => void this.loadBook(), 500, true);
     this.registerEvent(
@@ -48,7 +48,7 @@ export class XlsxView extends FileView {
   private textAction: HTMLElement | null = null;
 
   override async onLoadFile(file: TFile) {
-    if (isTextTable(file.extension) && hasViewType(this.app, CODE_VIEW_TYPE) && !this.textAction) {
+    if (isTextTable(file.extension) && !this.textAction) {
       this.textAction = this.addAction("file-code", "Edit as text", () => {
         if (this.file) void this.leaf.setViewState({ type: CODE_VIEW_TYPE, state: { file: this.file.path } });
       });
@@ -78,7 +78,7 @@ export class XlsxView extends FileView {
       this.book = null;
       this.contentEl.empty();
       this.contentEl.createDiv({
-        cls: "odd-xlsx-error",
+        cls: "odd-sheet-error",
         text: `Couldn't read this spreadsheet: ${e instanceof Error ? e.message : String(e)}`
       });
       return;
@@ -100,17 +100,17 @@ export class XlsxView extends FileView {
     el.empty();
     const book = this.book;
     const ws = book?.Sheets[this.sheet];
-    const scroller = el.createDiv({ cls: "odd-xlsx-scroller" });
+    const scroller = el.createDiv({ cls: "odd-sheet-scroller" });
     if (!ws) {
-      scroller.createDiv({ cls: "odd-xlsx-empty", text: "This spreadsheet is empty." });
+      scroller.createDiv({ cls: "odd-sheet-empty", text: "This spreadsheet is empty." });
     } else {
       this.grid = sheetToGrid(ws);
       renderGrid(scroller, this.grid);
     }
 
-    const footer = el.createDiv({ cls: "odd-xlsx-tabs" });
+    const footer = el.createDiv({ cls: "odd-sheet-tabs" });
     for (const name of this.visibleSheets()) {
-      const tab = footer.createEl("button", { cls: "odd-xlsx-tab", text: name });
+      const tab = footer.createEl("button", { cls: "odd-sheet-tab", text: name });
       if (name === this.sheet) tab.addClass("is-active");
       tab.onclick = () => {
         this.sheet = name;
@@ -119,7 +119,7 @@ export class XlsxView extends FileView {
     }
     if (this.grid?.truncated) {
       footer.createSpan({
-        cls: "odd-xlsx-note",
+        cls: "odd-sheet-note",
         text: `Showing the first ${MAX_ROWS.toLocaleString()} of ${this.grid.totalRows.toLocaleString()} rows.`
       });
     }
@@ -132,30 +132,24 @@ export class XlsxView extends FileView {
   }
 }
 
-/** Is a view type registered (by us or another plugin)? Private registry, guarded. */
-function hasViewType(app: App, type: string): boolean {
-  const registry = (app as unknown as { viewRegistry?: { viewByType?: Record<string, unknown> } }).viewRegistry;
-  return !!registry?.viewByType?.[type];
-}
-
 function renderGrid(parent: HTMLElement, grid: Grid) {
-  const table = parent.createEl("table", { cls: "odd-xlsx-table" });
+  const table = parent.createEl("table", { cls: "odd-sheet-table" });
   const width = grid.rows[0]?.length ?? 0;
   const colgroup = table.createEl("colgroup");
-  colgroup.createEl("col", { cls: "odd-xlsx-rownum-col" });
+  colgroup.createEl("col", { cls: "odd-sheet-rownum-col" });
   for (let c = 0; c < width; c++) {
     const col = colgroup.createEl("col");
     const w = grid.colWidths[c];
     if (w) col.style.width = `${w}px`;
   }
   const head = table.createEl("thead").createEl("tr");
-  head.createEl("th", { cls: "odd-xlsx-corner" });
+  head.createEl("th", { cls: "odd-sheet-corner" });
   for (let c = 0; c < width; c++) head.createEl("th", { text: columnName(grid.firstCol + c) });
 
   const body = table.createEl("tbody");
   grid.rows.forEach((row, i) => {
     const tr = body.createEl("tr");
-    tr.createEl("th", { cls: "odd-xlsx-rownum", text: String(grid.firstRow + i + 1) });
+    tr.createEl("th", { cls: "odd-sheet-rownum", text: String(grid.firstRow + i + 1) });
     for (const cell of row) {
       if (!cell) continue;
       const td = tr.createEl("td", { text: cell.text });

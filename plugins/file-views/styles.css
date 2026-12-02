@@ -219,3 +219,101 @@
 .odd-tok-column5 {
   color: var(--color-cyan);
 }
+
+/* Spreadsheets (.xlsx .xls .ods .csv .tsv) */
+.odd-sheet-view {
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.odd-sheet-scroller {
+  flex: 1;
+  overflow: auto;
+}
+.odd-sheet-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: var(--font-ui-small);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.odd-sheet-table col {
+  width: 100px;
+}
+.odd-sheet-table col.odd-sheet-rownum-col {
+  width: 48px;
+}
+.odd-sheet-table td,
+.odd-sheet-table th {
+  padding: 2px 6px;
+  border-right: 1px solid var(--background-modifier-border);
+  border-bottom: 1px solid var(--background-modifier-border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  line-height: 1.4;
+}
+.odd-sheet-table td.is-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* Column letters and row numbers stay visible while scrolling */
+.odd-sheet-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-weight: var(--font-normal);
+  text-align: center;
+  user-select: none;
+}
+.odd-sheet-table th.odd-sheet-rownum {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-weight: var(--font-normal);
+  text-align: right;
+  user-select: none;
+}
+.odd-sheet-table th.odd-sheet-corner {
+  left: 0;
+  z-index: 3;
+}
+.odd-sheet-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+.odd-sheet-tab {
+  font-size: var(--font-ui-small);
+  box-shadow: none;
+  background: transparent;
+}
+.odd-sheet-tab.is-active {
+  background: var(--background-primary);
+  font-weight: var(--font-semibold);
+}
+.odd-sheet-note {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+.odd-sheet-empty,
+.odd-sheet-error {
+  padding: var(--size-4-6);
+  color: var(--text-muted);
+}
+.odd-sheet-error {
+  color: var(--text-error);
+}

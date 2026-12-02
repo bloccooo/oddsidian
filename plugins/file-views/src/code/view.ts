@@ -18,14 +18,13 @@ import {
 import { TextFileView, type TFile, type WorkspaceLeaf } from "obsidian";
 import type FileViewsPlugin from "../main";
 import { HTML_VIEW_TYPE } from "../html/view";
+import { SHEET_VIEW_TYPE } from "../sheet/view";
 import { streamHighlighter } from "./highlighter";
 import { detectIndent } from "./indent";
 import { languageForFile } from "./languages";
 import { parserFor } from "./modes";
 
 export const CODE_VIEW_TYPE = "odd-code";
-/** odd-xlsx's table view (another plugin): used for CSV "Show as table" when it's installed. */
-const TABLE_VIEW_TYPE = "odd-xlsx";
 
 /** Marks changes we make ourselves (loading the file), so they don't trigger a save. */
 const fromDisk = Annotation.define<boolean>();
@@ -89,9 +88,7 @@ export class CodeView extends TextFileView {
   override async onLoadFile(file: TFile) {
     const ext = file.extension.toLowerCase();
     if (ext === "html" || ext === "htm") this.addSwitch("play", "Show the page", HTML_VIEW_TYPE);
-    if ((ext === "csv" || ext === "tsv") && this.plugin.hasViewType(TABLE_VIEW_TYPE)) {
-      this.addSwitch("table", "Show as table", TABLE_VIEW_TYPE);
-    }
+    if (ext === "csv" || ext === "tsv") this.addSwitch("table", "Show as table", SHEET_VIEW_TYPE);
     await super.onLoadFile(file);
   }
 
