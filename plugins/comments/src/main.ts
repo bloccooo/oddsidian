@@ -30,7 +30,7 @@ import {
 } from "./canvas";
 import { COMMENTS_CHANGED, COMMENT_THREAD_OPENED, type CommentsApi } from "@oddsidian/shared/comments";
 import { identityApi, personDisplay } from "@oddsidian/shared/identity";
-import { callPlugins, singleLeaf } from "@oddsidian/shared/obsidian";
+import { callPlugins, settingsHowItWorks, settingsIntro, singleLeaf } from "@oddsidian/shared/obsidian";
 import { askName, compose } from "./compose";
 import { DrawingOverlays, IMAGE_VIEW_TYPE } from "./drawing/overlay";
 import { type Drawing, isDrawable } from "./drawing/shapes";
@@ -897,17 +897,24 @@ class CommentsSettingTab extends PluginSettingTab {
   }
 
   override display() {
-    const { containerEl } = this;
-    containerEl.empty();
+    const { containerEl: el } = this;
+    el.empty();
+    settingsIntro(
+      el,
+      "Odd Comments",
+      "Comment on pages, parts of a page, canvases, table cells and any file, or draw on pictures. " +
+        "Reply, mention teammates, and resolve when it's dealt with."
+    );
+
     const identity = identityApi(this.app);
     if (identity) {
       const me = identity.me();
-      new Setting(containerEl)
-        .setName("Your name")
+      new Setting(el)
+        .setName("Your profile")
         .setDesc(
           me
-            ? `Your comments are signed ${me.name}, with your badge from Odd Identity.`
-            : "Comes from your Odd Identity profile, which isn't set up yet."
+            ? `Your comments are signed ${me.name}, from your Odd Identity profile.`
+            : "Set up your Odd Identity profile so teammates see who wrote each comment."
         )
         .addButton((b) =>
           b.setButtonText(me ? "Edit profile" : "Set up").onClick(() => {
@@ -916,9 +923,9 @@ class CommentsSettingTab extends PluginSettingTab {
           })
         );
     } else {
-      new Setting(containerEl)
+      new Setting(el)
         .setName("Your name")
-        .setDesc("Shown on your comments. Saved on this computer only (not shared with the vault).")
+        .setDesc("Shown on your comments. Only on this computer.")
         .addText((t) =>
           t
             .setPlaceholder("Alex")
@@ -929,46 +936,44 @@ class CommentsSettingTab extends PluginSettingTab {
         );
     }
 
-    new Setting(containerEl).setName("How it works").setHeading();
-    new Setting(containerEl)
-      .setName("Comment on part of a page")
-      .setDesc(
+    settingsHowItWorks(el, [
+      [
+        "Comment on part of a page",
         "Select some text, right-click → Add comment. A small 💬 mark is added to the page; click it to open " +
           "the conversation. In source mode the mark shows as [💬abc123]: leave it there."
-      );
-    new Setting(containerEl)
-      .setName("Comment on a whole file or a canvas card")
-      .setDesc("Right-click a file in the file list, or a card on a canvas → Add comment.");
-    new Setting(containerEl)
-      .setName("Draw on a picture")
-      .setDesc(
+      ],
+      [
+        "Comment on a file, a canvas or a table cell",
+        "Right-click a file in the file list or a card on a canvas → Add comment. Right-click empty space on a " +
+          "canvas → Add comment here, or a table cell → Comment on this cell."
+      ],
+      [
+        "Draw on a picture",
         "On a picture, click Draw instead in the comment window (or Draw on this file in the Comments panel). " +
           "Draw, add a message if you like, then Post. Drawings show on the picture until their comment is " +
           "resolved; the eye button at the top right of the tab hides them for a moment."
-      );
-    new Setting(containerEl)
-      .setName("The comment button")
-      .setDesc(
+      ],
+      [
+        "The comment button",
         "At the top right of every page. When the page has open comments it shows how many and opens them " +
-          "in the Comments panel. Otherwise it adds a comment: on the selected text or canvas card, else on the whole page."
-      );
-    new Setting(containerEl)
-      .setName("Reply and resolve")
-      .setDesc(
-        "The Comments panel (💬 in the left ribbon) shows all open comments, or just the open page's; click one to jump to it. " +
-          "Resolve a comment when it's dealt with: its mark disappears from the page, and it's deleted for " +
-          "good after a month."
-      );
-    new Setting(containerEl)
-      .setName("Mention a teammate")
-      .setDesc(
+          "in the Comments panel. Otherwise it adds a comment: on the selected text or canvas card, else on " +
+          "the whole page."
+      ],
+      [
+        "Reply and resolve",
+        "The Comments panel (💬 in the left bar) shows all open comments, or just the open page's; click one " +
+          "to jump to it. Resolve a comment when it's dealt with: its mark disappears from the page, and it's " +
+          "deleted for good after a month."
+      ],
+      [
+        "Mention a teammate",
         "Type @ in a comment and pick a name. They see it at the top of Odd Activity, and as a number on " +
-          "the 💬 button, until they click mark as seen (or the comment is resolved)."
-      );
-    new Setting(containerEl)
-      .setName("Where comments are kept")
-      .setDesc(
-        "One small file per conversation in the hidden .comments folder of the vault, synced like everything " + "else."
-      );
+          "the 💬 button, until they mark it as seen (or the comment is resolved)."
+      ],
+      [
+        "Where comments are kept",
+        "One small file per conversation in the hidden .comments folder of the vault, synced like everything else."
+      ]
+    ]);
   }
 }

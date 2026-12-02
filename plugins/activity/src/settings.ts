@@ -1,6 +1,6 @@
 // Personal settings, kept on this device (local storage): a plugin's data.json is committed and
 // shared with the whole team, and these are each person's own choices.
-import { loadLocal } from "@oddsidian/shared/obsidian";
+import { loadLocal, settingsHowItWorks, settingsIntro } from "@oddsidian/shared/obsidian";
 import { type App, PluginSettingTab, Setting } from "obsidian";
 import type ActivityPlugin from "./main";
 
@@ -51,27 +51,30 @@ export class ActivitySettingTab extends PluginSettingTab {
       this.plugin.settingsChanged(refetch);
     };
 
-    new Setting(containerEl)
-      .setName("Only on this computer")
-      .setDesc("These settings are yours: they aren't shared with the team.");
+    settingsIntro(
+      containerEl,
+      "Odd Activity",
+      "A tab with what the team did, newest first: mentions for you, comments, file changes and plugin updates."
+    );
 
     new Setting(containerEl)
       .setName("Open when Obsidian starts")
       .setDesc(
-        "Show the Activity tab every time you open the vault. The Activity button in the left bar opens it any time."
+        "Show the Activity tab every time you open the vault. The Activity button in the left bar opens it " +
+          "any time. Only on this computer."
       )
       .addToggle((t) => t.setValue(s.openAtStartup).onChange((v) => set({ openAtStartup: v })));
 
     new Setting(containerEl)
       .setName("Show my own activity")
-      .setDesc("Include what you did yourself. It's never marked as new.")
+      .setDesc("Include what you did yourself. It's never marked as new. Only on this computer.")
       .addToggle((t) => t.setValue(s.showMine).onChange((v) => set({ showMine: v })));
 
     new Setting(containerEl)
       .setName("How much to show")
       .setDesc(
         "When the team is busy the feed covers fewer days, when it's quiet it goes back further. " +
-          "It always covers the last 7 days. Show older at the bottom of the tab goes further."
+          "It always covers the last 7 days. Show older at the bottom of the tab goes further. Only on this computer."
       )
       .addDropdown((d) =>
         d
@@ -80,12 +83,15 @@ export class ActivitySettingTab extends PluginSettingTab {
           .onChange((v) => set({ amount: v as Amount }, true))
       );
 
-    new Setting(containerEl).setName("Go back at most").addDropdown((d) =>
-      d
-        .addOptions(Object.fromEntries(MONTHS.map((m) => [String(m), m === 1 ? "1 month" : `${m} months`])))
-        .setValue(String(s.maxMonths))
-        .onChange((v) => set({ maxMonths: Number(v) }, true))
-    );
+    new Setting(containerEl)
+      .setName("Go back at most")
+      .setDesc("Only on this computer.")
+      .addDropdown((d) =>
+        d
+          .addOptions(Object.fromEntries(MONTHS.map((m) => [String(m), m === 1 ? "1 month" : `${m} months`])))
+          .setValue(String(s.maxMonths))
+          .onChange((v) => set({ maxMonths: Number(v) }, true))
+      );
 
     new Setting(containerEl)
       .setName("Clear the activity cache")
@@ -102,22 +108,24 @@ export class ActivitySettingTab extends PluginSettingTab {
         })
       );
 
-    new Setting(containerEl).setName("How it works").setHeading();
-    new Setting(containerEl)
-      .setName("What's in the feed")
-      .setDesc(
+    settingsHowItWorks(containerEl, [
+      [
+        "What's in the feed",
         "Comments and replies, plugin updates and shared settings changes, and file changes (added, edited, " +
           "renamed, deleted), newest first. File changes are summed up per person and work session: a session " +
           "lasts until they pause for about 7 hours."
-      );
-    new Setting(containerEl)
-      .setName("New and seen")
-      .setDesc(
+      ],
+      [
+        "Mentions for you",
+        "Comments where someone @mentioned you stay pinned on top until you tick ✓ (Mark as seen) on them."
+      ],
+      [
+        "New and seen",
         "Things that arrived since you last looked are marked new. Click one, or Mark all as seen, and it " +
-          "turns grey: nothing leaves the feed. Mentions of you stay pinned on top until you tick ✓ on them."
-      );
-    new Setting(containerEl)
-      .setName("Needs")
-      .setDesc("Odd Git Sync (to read the history), and Odd Comments for comments and mentions.");
+          "turns grey: nothing leaves the feed."
+      ],
+      ["Filters", "The buttons at the top show only comments and mentions, plugins and settings, or files."],
+      ["Needs", "Odd Git Sync to read the history, and Odd Comments for comments and mentions."]
+    ]);
   }
 }

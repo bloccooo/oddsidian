@@ -9,7 +9,7 @@ import {
   debounce,
   type TAbstractFile
 } from "obsidian";
-import { loadLocal } from "@oddsidian/shared/obsidian";
+import { loadLocal, settingsHowItWorks, settingsIntro, toggleSetting } from "@oddsidian/shared/obsidian";
 import { renderImageGrid } from "./grid";
 import { candidatePaths, isImagePath, looksLikeImageFolder, naturalCompare, parseGalleryBlock } from "./images";
 import { GALLERY_VIEW_TYPE, GalleryView } from "./view";
@@ -182,25 +182,46 @@ class GallerySettingTab extends PluginSettingTab {
   }
 
   override display() {
-    this.containerEl.empty();
-    new Setting(this.containerEl)
-      .setName("Open image folders as a gallery")
-      .setDesc(
-        "Clicking a folder that's mostly images in the file list also shows it as a gallery. Shared with the team."
-      )
-      .addToggle((t) =>
-        t.setValue(this.plugin.settings.openOnFolderClick).onChange(async (v) => {
-          this.plugin.settings.openOnFolderClick = v;
-          await this.plugin.persistSettings();
+    const el = this.containerEl;
+    el.empty();
+    settingsIntro(
+      el,
+      "Odd Gallery",
+      "Shows folders of pictures as a gallery, and puts a grid of pictures inside a note."
+    );
+
+    toggleSetting(
+      el,
+      "Open picture folders as a gallery",
+      "Clicking a folder that's mostly pictures in the file list shows it as a gallery. Shared with the team.",
+      this.plugin.settings.openOnFolderClick,
+      async (v) => {
+        this.plugin.settings.openOnFolderClick = v;
+        await this.plugin.persistSettings();
+      }
+    );
+
+    settingsHowItWorks(el, [
+      [
+        "Open a folder as a gallery",
+        "Click a folder that's mostly pictures in the file list (or right-click any folder → Open as gallery). " +
+          "Back (←) returns to where you were."
+      ],
+      [
+        "Look at a picture",
+        "Click a picture to see it big. ← → browse, click again to zoom to 100%, Esc closes. The slider changes " +
+          "the size of the thumbnails; Include subfolders adds the pictures of subfolders."
+      ],
+      [
+        "Pictures inside a note",
+        createFragment((f) => {
+          f.appendText("Add a gallery block: one folder or picture per line; size and subfolders are optional.");
+          f.createEl("pre", {
+            cls: "odd-gallery-usage",
+            text: "```gallery\nArt/Concepts\nsize: 160\nsubfolders: yes\n```"
+          });
         })
-      );
-    const usage = createFragment((f) => {
-      f.appendText("Add a gallery block. One folder or picture per line; size and subfolders are optional.");
-      f.createEl("pre", {
-        cls: "odd-gallery-usage",
-        text: "```gallery\nArt/Concepts\nsize: 160\nsubfolders: yes\n```"
-      });
-    });
-    new Setting(this.containerEl).setName("Pictures inside a note").setDesc(usage);
+      ]
+    ]);
   }
 }

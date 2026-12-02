@@ -161,7 +161,8 @@ Conventions:
   dependencies.
 - Private Obsidian APIs are always guarded and listed in the plugin's README.
 - **Settings tabs: every text in a `Setting` row** (`setName` / `setDesc`, fragments for code
-  samples), never free `createDiv` / `<p>` text (it looks misaligned).
+  samples), never free `createDiv` / `<p>` text (it looks misaligned). Layout and wording:
+  [Writing settings pages](#writing-settings-pages).
 - **Plain-language UI**: teammates aren't technical. Short labels ("Reply…", "Resolve").
 - **Sidebar tabs: use `singleLeaf(app, type)`** (`shared/src/obsidian.ts`); plain
   `getLeavesOfType` + `getRightLeaf` created duplicate/ghost tabs after plugin updates.
@@ -171,6 +172,49 @@ Conventions:
   (`plugins/files/src/code/tokenize.ts`). CodeMirror's `HighlightStyle` does NOT show in
   Obsidian (version mismatch); don't go back to it.
 - Before handing back a change: `pnpm format && pnpm lint && pnpm test:changed && pnpm build-plugins`.
+
+## Writing settings pages
+
+A settings tab is where a teammate finds out what a plugin does, so every tab reads the same way.
+Helpers: `settingsIntro`, `settingsHowItWorks` and `toggleSetting` in `@oddsidian/shared/obsidian`.
+
+**Layout**, top to bottom:
+
+1. **One-liner**: `settingsIntro(el, "Odd Gallery", "Shows folders of pictures as a gallery, and puts a
+grid of pictures inside a note.")`, shown as "**Odd Gallery:** Shows folders…". One sentence
+   saying what you get, not how it's built.
+2. **Settings**, grouped under headings named after the topic ("Resizing", "Left bar", "Syncing").
+   Not "General", "Advanced" or "Just for you". With only a few settings, no heading.
+3. **How it works**: `settingsHowItWorks(el, [[feature, explanation], …])`, one box per main
+   feature, in the order someone discovers them. Explaining rows go here, never between settings.
+   A plugin with nothing to set (Odd Tables) still has a tab with 1 and 3.
+
+Odd Manager is the exception: it's a control panel (its own update, team plugins, relay, Obsidian
+version), with no one-liner and no How it works.
+
+**Settings**
+
+- The name says what it does, in a few words: "Wrap long lines", "Show me to teammates".
+  Not "Line wrapping" or "Enable presence visibility".
+- The description says what changes, then **who it applies to**, always last and always one of
+  these two sentences: "Shared with the team." (`data.json`, committed) or "Only on this
+  computer." (local storage). Buttons that do something (Clear cache, Install now) don't get it.
+- Linking to another plugin: a row named "Your profile" with "Edit profile" / "Set up" buttons
+  (see Odd Comments, Odd Git Sync).
+
+**How it works boxes**
+
+- Title: the feature, as a short noun or verb phrase ("Draw on a picture", "The sync panel").
+- Text: 1–3 sentences, what to do → what happens. "Right-click a folder → New table." Name the
+  real buttons and menu items exactly as they read in the app, without quotes.
+- A last "Needs" box when the plugin relies on other Odd plugins.
+
+**Words**: computer (not device), page (a note), picture (not image), file list, left bar,
+right sidebar, sync / push (Odd Git Sync's buttons), teammate. Shortcuts as ⌘V (Ctrl+V). No
+git, JSON or plugin-internals words, except where the user really meets them (Git LFS).
+
+**When you change a plugin**: a new feature gets a How it works box, a new setting gets its
+who-it-applies-to sentence, and the one-liner still has to be true.
 
 ## Releasing plugins
 

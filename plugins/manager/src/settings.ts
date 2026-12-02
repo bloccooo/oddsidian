@@ -48,22 +48,12 @@ export class ManagerSettingTab extends PluginSettingTab {
     containerEl.empty();
     this.updateEl = containerEl.createDiv({ cls: "odd-manager-self-update" });
 
-    const same = compareVersions(apiVersion, TESTED_OBSIDIAN_VERSION) === 0;
-    const version = new Setting(containerEl)
-      .setName(`Tested with Obsidian ${TESTED_OBSIDIAN_VERSION}`)
-      .setDesc(
-        `The Odd plugins are tested and pinned to Obsidian ${TESTED_OBSIDIAN_VERSION}. Keep that version and ` +
-          `turn off automatic updates (Settings → General) so everything keeps working. ` +
-          (same ? "You're on it. ✓" : `You have ${apiVersion}: some things may not work as expected.`)
-      );
-    if (!same) version.descEl.addClass("mod-warning");
-
-    this.displayRelay(containerEl.createDiv());
-
     new Setting(containerEl).setName("Team plugins").setHeading();
     new Setting(containerEl)
       .setName("Pinned versions")
-      .setDesc("Pinned versions live in .obsidian/team-plugins.json. Push it after changes so teammates get them.")
+      .setDesc(
+        "Everyone gets the same versions of the team plugins. After changing them here, sync so teammates get them."
+      )
       .addButton((b) => {
         this.refreshButton = b;
         b.setButtonText("Refresh").onClick(() => void this.refresh());
@@ -71,7 +61,7 @@ export class ManagerSettingTab extends PluginSettingTab {
       .addButton((b) =>
         b
           .setButtonText("Install now")
-          .setTooltip("Install the pinned versions on this computer (doesn't change the lock file)")
+          .setTooltip("Install the pinned versions on this computer (doesn't change them for the team)")
           .onClick(async () => {
             await this.plugin.installFromLockfile(true);
             await this.refresh();
@@ -90,6 +80,19 @@ export class ManagerSettingTab extends PluginSettingTab {
 
     this.tableEl = containerEl.createDiv();
     new Setting(this.tableEl).setName("Team plugins").setDesc("Loading…");
+
+    this.displayRelay(containerEl.createDiv());
+
+    new Setting(containerEl).setName("Obsidian").setHeading();
+    const same = compareVersions(apiVersion, TESTED_OBSIDIAN_VERSION) === 0;
+    const version = new Setting(containerEl)
+      .setName(`Tested with Obsidian ${TESTED_OBSIDIAN_VERSION}`)
+      .setDesc(
+        `Keep this version and turn off automatic updates (Settings → General) so everything keeps working. ` +
+          (same ? "You're on it. ✓" : `You have ${apiVersion}: some things may not work as expected.`)
+      );
+    if (!same) version.descEl.addClass("mod-warning");
+
     void this.refresh();
   }
 
@@ -101,9 +104,9 @@ export class ManagerSettingTab extends PluginSettingTab {
     new Setting(el)
       .setName("Use relay features")
       .setDesc(
-        "The relay is the team's server. It publishes shared pages (Odd Share) and will show who's online. " +
-          "When on, team plugins are also downloaded through it. When off, they come straight from GitHub. " +
-          "Shared with the team."
+        "The relay is the team's server: it publishes shared pages (Odd Share) and shows who's around " +
+          "(Odd Presence). Team plugins are also downloaded through it; when off, they come straight from " +
+          "GitHub. Shared with the team."
       )
       .addToggle((t) =>
         t.setValue(s.useRelay).onChange(async (v) => {
@@ -116,7 +119,7 @@ export class ManagerSettingTab extends PluginSettingTab {
 
     new Setting(el)
       .setName("Relay URL")
-      .setDesc("Shared with the team (saved in the vault).")
+      .setDesc("The relay's address. Shared with the team.")
       .addText((t) =>
         t
           .setPlaceholder("https://oddsidian.blocco.studio")
@@ -142,7 +145,7 @@ export class ManagerSettingTab extends PluginSettingTab {
 
     new Setting(el)
       .setName("Team token")
-      .setDesc("Personal to this device; never saved in the vault. Ask a teammate for it.")
+      .setDesc("The password to the relay. Ask a teammate for it. Only on this computer.")
       .addText((t) => {
         t.inputEl.type = "password";
         t.setValue(this.plugin.token).onChange((v) => this.plugin.saveToken(v));

@@ -1,7 +1,7 @@
 import { type Person, PEOPLE_DIR, colorFor } from "@oddsidian/shared";
 import { RIBBON_CHANGED, RIBBON_HOST_METHOD, type RibbonItem } from "@oddsidian/shared/ribbon";
 import { IDENTITY_CHANGED, type IdentityApi } from "@oddsidian/shared/identity";
-import { callPlugins, loadLocal, pluginMethod } from "@oddsidian/shared/obsidian";
+import { callPlugins, loadLocal, pluginMethod, settingsHowItWorks, settingsIntro } from "@oddsidian/shared/obsidian";
 import { type App, type EventRef, Notice, Plugin, PluginSettingTab, Setting, debounce } from "obsidian";
 import { type Draft, personName, renderProfileForm } from "./form";
 import { PeopleButton } from "./people-button";
@@ -195,6 +195,11 @@ class IdentitySettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     const me = this.plugin.me();
+    settingsIntro(
+      containerEl,
+      "Odd Identity",
+      "Your name, initial and colour, shown to teammates on your comments, your changes and the pages you have open."
+    );
 
     new Setting(containerEl).setName("Your profile").setHeading();
     if (!me) {
@@ -222,7 +227,7 @@ class IdentitySettingTab extends PluginSettingTab {
       renderProfileForm(containerEl, draft, save);
       new Setting(containerEl)
         .setName("Not you?")
-        .setDesc("Use another team profile on this computer. Your profile stays in the team list.")
+        .setDesc("Use another team profile on this computer. Yours stays in the team list.")
         .addButton((b) =>
           b.setButtonText("Switch profile").onClick(() => {
             this.plugin.forgetMe();
@@ -239,10 +244,21 @@ class IdentitySettingTab extends PluginSettingTab {
       const details = [p.email, p.github && `@${p.github}`].filter(Boolean).join(" · ");
       new Setting(containerEl).setName(personName(p)).setDesc(p.id === me?.id ? `You · ${details}` : details);
     }
-    new Setting(containerEl)
-      .setName("Where profiles are kept")
-      .setDesc(
+    settingsHowItWorks(containerEl, [
+      [
+        "Your profile",
+        "Set it up once per computer: create one, or pick yours from the team list on a second computer. " +
+          "Changes are saved as you type and reach teammates with the next sync."
+      ],
+      [
+        "The people button",
+        "At the bottom of the left bar: your avatar, with the teammates who are around (Odd Presence). " +
+          "Click it to see who's on which page and to edit your profile."
+      ],
+      [
+        "Where profiles are kept",
         `One small file per person in the hidden ${PEOPLE_DIR} folder of the vault, synced like everything else.`
-      );
+      ]
+    ]);
   }
 }

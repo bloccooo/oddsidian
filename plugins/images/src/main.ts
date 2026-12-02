@@ -1,4 +1,5 @@
 import { type App, Plugin, PluginSettingTab, Setting } from "obsidian";
+import { settingsHowItWorks, settingsIntro, toggleSetting } from "@oddsidian/shared/obsidian";
 import { AutoConvert } from "./convert/controller";
 import { DragResize } from "./resize/controller";
 
@@ -55,53 +56,59 @@ class ImagesSettingTab extends PluginSettingTab {
   }
 
   override display() {
-    const { containerEl } = this;
+    const { containerEl: el } = this;
     const s = this.plugin.settings;
-    containerEl.empty();
+    el.empty();
+    settingsIntro(
+      el,
+      "Odd Images",
+      "Resize pictures in a note by dragging their corner, and save added pictures as smaller files."
+    );
+    const save = () => this.plugin.persistSettings();
 
-    new Setting(containerEl).setName("Resizing").setHeading();
-    new Setting(containerEl)
-      .setName("Drag a picture's corner to resize it")
-      .setDesc(
-        "Hover a picture in a note and drag the handle in its bottom-right corner. The new width is saved " +
-          "in the note. Shared with the team."
-      )
-      .addToggle((t) =>
-        t.setValue(s.dragResize).onChange(async (v) => {
-          s.dragResize = v;
-          await this.plugin.persistSettings();
-        })
-      );
+    new Setting(el).setName("Resizing").setHeading();
+    toggleSetting(
+      el,
+      "Drag a picture's corner to resize it",
+      "Shows a handle in the bottom-right corner of pictures in notes. Shared with the team.",
+      s.dragResize,
+      async (v) => {
+        s.dragResize = v;
+        await save();
+      }
+    );
 
-    new Setting(containerEl).setName("Smaller pictures").setHeading();
-    new Setting(containerEl)
-      .setName("Make added pictures smaller")
-      .setDesc(
-        "Pictures you paste or drop (into a note, a canvas or the file list) are saved as WebP: same look, " +
-          "transparency kept, much smaller files. Animated pictures, SVGs and files named like “photo.raw.jpg” " +
-          "are left as they are. Shared with the team."
-      )
-      .addToggle((t) =>
-        t.setValue(s.autoConvert).onChange(async (v) => {
-          s.autoConvert = v;
-          await this.plugin.persistSettings();
-        })
-      );
-    new Setting(containerEl)
+    new Setting(el).setName("Smaller pictures").setHeading();
+    toggleSetting(
+      el,
+      "Make added pictures smaller",
+      "Pictures you paste or drop are saved as WebP files. Shared with the team.",
+      s.autoConvert,
+      async (v) => {
+        s.autoConvert = v;
+        await save();
+      }
+    );
+    new Setting(el)
       .setName("Largest size")
-      .setDesc("Bigger pictures are scaled down so their longest side is at most this many pixels.")
+      .setDesc(
+        "Bigger pictures are scaled down so their longest side is at most this many pixels. Shared with the team."
+      )
       .addText((t) => {
         t.inputEl.type = "number";
         t.setValue(String(s.maxSide)).onChange(async (v) => {
           const n = Math.round(Number(v));
           if (!Number.isFinite(n) || n < 64) return;
           s.maxSide = n;
-          await this.plugin.persistSettings();
+          await save();
         });
       });
-    new Setting(containerEl)
+    new Setting(el)
       .setName("Quality")
-      .setDesc("Lower makes smaller files with less detail. 80 looks the same as the original for most pictures.")
+      .setDesc(
+        "Lower makes smaller files with less detail. 80 looks the same as the original for most pictures. " +
+          "Shared with the team."
+      )
       .addSlider((sl) =>
         sl
           .setLimits(40, 100, 5)
@@ -109,14 +116,26 @@ class ImagesSettingTab extends PluginSettingTab {
           .setDynamicTooltip()
           .onChange(async (v) => {
             s.quality = v;
-            await this.plugin.persistSettings();
+            await save();
           })
       );
-    new Setting(containerEl)
-      .setName("Pictures already in the vault")
-      .setDesc(
-        "Right-click a picture, a folder or several files → “Make pictures smaller”. Notes linking to them are " +
-          "updated."
-      );
+
+    settingsHowItWorks(el, [
+      [
+        "Resize a picture",
+        "Hover a picture in a note and drag the handle in its bottom-right corner. The new width is saved in " +
+          "the note, so the picture keeps its shape. ⌘Z undoes it."
+      ],
+      [
+        "Smaller pictures",
+        "Pictures you paste or drop (into a note, a canvas or the file list) are saved as WebP: same look, " +
+          "transparency kept, much smaller files. Animated pictures, SVGs and files named like “photo.raw.jpg” " +
+          "are left as they are."
+      ],
+      [
+        "Pictures already in the vault",
+        "Right-click a picture, a folder or several files → Make pictures smaller. Notes linking to them are updated."
+      ]
+    ]);
   }
 }

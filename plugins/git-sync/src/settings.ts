@@ -1,4 +1,5 @@
 import { identityApi } from "@oddsidian/shared/identity";
+import { settingsHowItWorks, settingsIntro, toggleSetting } from "@oddsidian/shared/obsidian";
 import { type App, PluginSettingTab, Setting } from "obsidian";
 import type GitSyncPlugin from "./main";
 
@@ -50,13 +51,19 @@ export class GitSyncSettingTab extends PluginSettingTab {
   }
 
   override display(): void {
-    const { containerEl } = this;
-    containerEl.empty();
+    const { containerEl: el } = this;
+    el.empty();
     const s = this.plugin.settings;
+    settingsIntro(
+      el,
+      "Odd Git Sync",
+      "One Sync button gets your teammates' changes and sends yours, so everyone works on the same vault."
+    );
+    /** Text fields of the personal settings (local storage): only on this computer. */
     const text = (key: LocalKey, name: string, desc: string, placeholder = "") =>
-      new Setting(containerEl)
+      new Setting(el)
         .setName(name)
-        .setDesc(desc)
+        .setDesc(`${desc} Only on this computer.`)
         .addText((t) =>
           t
             .setPlaceholder(placeholder)
@@ -67,21 +74,22 @@ export class GitSyncSettingTab extends PluginSettingTab {
             })
         );
 
+    new Setting(el).setName("You").setHeading();
     const identity = identityApi(this.app);
     const me = identity?.me();
     if (identity && me?.email) {
-      new Setting(containerEl)
-        .setName("Your name and email")
+      new Setting(el)
+        .setName("Your profile")
         .setDesc(`Your changes are saved as ${me.name} <${me.email}>, from your Odd Identity profile.`)
         .addButton((b) => b.setButtonText("Edit profile").onClick(() => identity.openSettings()));
     } else {
       if (identity) {
-        new Setting(containerEl)
+        new Setting(el)
           .setName("Your profile")
           .setDesc(
             me
-              ? "Add your email to your Odd Identity profile and git sync will use it; until then the fields below are used."
-              : "Set up your Odd Identity profile and git sync will use its name and email; until then the fields below are used."
+              ? "Add your email to your Odd Identity profile and your changes will be saved with it. Until then the fields below are used."
+              : "Set up your Odd Identity profile and your changes will be saved with its name and email. Until then the fields below are used."
           )
           .addButton((b) =>
             b.setButtonText(me ? "Edit profile" : "Set up").onClick(() => {
@@ -90,13 +98,14 @@ export class GitSyncSettingTab extends PluginSettingTab {
             })
           );
       }
-      text("authorName", "Your name", "Shown in the history next to your changes. Stored on this device only.", "Ada");
-      text("authorEmail", "Your email", "Stored on this device only.", "ada@example.com");
+      text("authorName", "Your name", "Shown in the history next to your changes.", "Ada");
+      text("authorEmail", "Your email", "Saved with your changes.", "ada@example.com");
     }
-    text("gitPath", "Git executable", "Leave empty unless git isn't found automatically.", "git");
-    new Setting(containerEl)
+
+    new Setting(el).setName("Syncing").setHeading();
+    new Setting(el)
       .setName("Check for teammates' changes every (minutes)")
-      .setDesc("Only updates the counter; never changes your files. 0 turns it off.")
+      .setDesc("Only updates the Sync button; never changes your files. 0 turns it off. Shared with the team.")
       .addText((t) =>
         t.setValue(String(s.fetchIntervalMinutes)).onChange(async (v) => {
           const n = Number(v);
@@ -107,17 +116,46 @@ export class GitSyncSettingTab extends PluginSettingTab {
           }
         })
       );
-    new Setting(containerEl)
-      .setName("Warn before sharing very big files")
-      .setDesc(
-        "Asks before pushing a file over 50 MB that isn't stored as a big file (Git LFS), or any file " +
-          "over 500 MB. Shared with the team."
-      )
-      .addToggle((t) =>
-        t.setValue(s.warnLargeFiles).onChange(async (v) => {
-          s.warnLargeFiles = v;
-          await this.plugin.persistSettings();
-        })
-      );
+    toggleSetting(
+      el,
+      "Warn before sharing very big files",
+      "Asks before pushing a file over 50 MB that isn't stored as a big file (Git LFS), or any file " +
+        "over 500 MB. Shared with the team.",
+      s.warnLargeFiles,
+      async (v) => {
+        s.warnLargeFiles = v;
+        await this.plugin.persistSettings();
+      }
+    );
+    text("gitPath", "Git program", "Where git is installed. Leave empty unless Sync says it can't find git.", "git");
+
+    settingsHowItWorks(el, [
+      [
+        "Sync",
+        "The Sync button in the left bar saves your changes, gets your teammates' and sends yours. Its number " +
+          "is how many files aren't synced yet; a purple dot means teammates have changes for you."
+      ],
+      [
+        "The page you're on",
+        "The status bar (bottom right) says if it's ✓ Synced, ● Not synced, ↑ Not pushed yet or ↓ has teammate " +
+          "changes to get. Unsynced files are coloured in the file list."
+      ],
+      ["Send only one page", "Right-click it (or its tab's ⋯ menu) → Push only this file."],
+      [
+        "The sync panel",
+        "Click the status bar: every changed file, with Push and Discard for each, and a Vault settings section " +
+          "for Obsidian's hidden settings files."
+      ],
+      [
+        "When changes clash",
+        "If you and a teammate changed the same thing, nothing is touched: a Resolve conflicts tab opens. For " +
+          "each file keep yours, theirs or both, or combine them line by line, then Finish sync."
+      ],
+      [
+        "Very big files",
+        "Before sending a very big file, Sync asks first: big files belong in Git LFS, huge ones probably " +
+          "don't belong in the vault."
+      ]
+    ]);
   }
 }

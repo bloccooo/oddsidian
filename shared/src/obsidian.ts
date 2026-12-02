@@ -1,6 +1,6 @@
 // Small Obsidian helpers shared by the plugins. Import from "@oddsidian/shared/obsidian"
 // (kept out of the main entry so the relay never pulls in Obsidian types).
-import { type App, Notice, Platform, type TFolder, type WorkspaceLeaf } from "obsidian";
+import { type App, Notice, Platform, Setting, type TFolder, type WorkspaceLeaf } from "obsidian";
 import { RELAY_METHOD, type RelayConnection } from "./relay";
 
 interface AppWithPrivates {
@@ -155,4 +155,39 @@ export function openPluginSettings(app: App, pluginId: string): void {
   if (!setting) return;
   setting.open();
   setting.openTabById(pluginId);
+}
+
+// ---- Settings tabs (layout and wording rules: README "Writing settings pages") ----
+
+/** First row of a settings tab: "**Odd Gallery:** what it does, in one sentence." */
+export function settingsIntro(el: HTMLElement, pluginName: string, summary: string): Setting {
+  return new Setting(el).setName(
+    createFragment((f) => {
+      f.createEl("strong", { text: `${pluginName}:` });
+      f.appendText(` ${summary}`);
+    })
+  );
+}
+
+/** One "How it works" box: the feature, then what to do → what happens. */
+export type HowItWorksItem = [feature: string, explanation: string | DocumentFragment];
+
+/** Last section of a settings tab: a "How it works" heading and one box per main feature. */
+export function settingsHowItWorks(el: HTMLElement, items: HowItWorksItem[]): void {
+  new Setting(el).setName("How it works").setHeading();
+  for (const [feature, explanation] of items) new Setting(el).setName(feature).setDesc(explanation);
+}
+
+/** A setting row with a toggle. `onChange` saves the value (shared or local, the caller knows). */
+export function toggleSetting(
+  el: HTMLElement,
+  name: string,
+  desc: string,
+  value: boolean,
+  onChange: (value: boolean) => unknown
+): Setting {
+  return new Setting(el)
+    .setName(name)
+    .setDesc(desc)
+    .addToggle((t) => t.setValue(value).onChange((v) => void onChange(v)));
 }

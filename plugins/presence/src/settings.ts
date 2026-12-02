@@ -1,5 +1,5 @@
 import { identityApi } from "@oddsidian/shared/identity";
-import { openPluginSettings } from "@oddsidian/shared/obsidian";
+import { openPluginSettings, settingsHowItWorks, settingsIntro, toggleSetting } from "@oddsidian/shared/obsidian";
 import { type App, PluginSettingTab, Setting } from "obsidian";
 import type PresencePlugin from "./main";
 import { personStatuses } from "./model";
@@ -34,44 +34,43 @@ export class PresenceSettingTab extends PluginSettingTab {
   }
 
   override display(): void {
-    const { containerEl } = this;
-    containerEl.empty();
+    const { containerEl: el } = this;
+    el.empty();
     const { plugin } = this;
+    settingsIntro(
+      el,
+      "Odd Presence",
+      "See which pages your teammates have open and which they haven't synced, and get a warning before you " +
+        "both edit the same page."
+    );
 
-    new Setting(containerEl)
-      .setName("How it works")
-      .setDesc(
-        "Your teammates' avatars show next to the pages they're looking at (in the file list and next to the " +
-          "page title), with a small dot when they have changes not synced yet. If you open a page someone " +
-          "else hasn't synced, a warning tells you, so you don't both edit it. A warning sign means two " +
-          "computers have unsynced changes to the same page: one of you will have to redo their changes."
-      );
-
-    new Setting(containerEl).setName("Connection").setHeading();
-    this.status = new Setting(containerEl).setName("Status");
+    new Setting(el).setName("Connection").setHeading();
+    this.status = new Setting(el).setName("Status");
     this.renderStatus();
 
-    new Setting(containerEl).setName("Just for you").setHeading();
-    new Setting(containerEl)
-      .setName("Show me to teammates")
-      .setDesc(
-        "Off: teammates don't see which pages you're on or what you haven't synced (and don't get warnings " +
-          "about your changes). You still see them."
-      )
-      .addToggle((t) => t.setValue(plugin.visible).onChange((v) => (plugin.visible = v)));
-    new Setting(containerEl)
-      .setName("See yourself")
-      .setDesc(
-        "Shows this computer like a teammate (avatars in the file list, next to the page title, in the " +
-          "people button). Handy to try presence alone. Warnings still need another computer."
-      )
-      .addToggle((t) => t.setValue(plugin.seeYourself).onChange((v) => (plugin.seeYourself = v)));
+    new Setting(el).setName("You").setHeading();
+    toggleSetting(
+      el,
+      "Show me to teammates",
+      "Off: teammates don't see which pages you're on or what you haven't synced (and don't get warnings " +
+        "about your changes). You still see them. Only on this computer.",
+      plugin.visible,
+      (v) => (plugin.visible = v)
+    );
+    toggleSetting(
+      el,
+      "See yourself",
+      "Shows this computer like a teammate, handy to try presence alone. Warnings still need another " +
+        "computer. Only on this computer.",
+      plugin.seeYourself,
+      (v) => (plugin.seeYourself = v)
+    );
 
-    new Setting(containerEl).setName("Team").setHeading();
-    new Setting(containerEl)
+    new Setting(el).setName("Who's here").setHeading();
+    new Setting(el)
       .setName("Active for (minutes)")
       .setDesc(
-        "After the last key press, click or scroll, a person counts as looking at their pages for this " +
+        "After their last key press, click or scroll, a person counts as looking at their pages for this " +
           "long. Then their avatar goes away (unsynced changes stay shown). Shared with the team."
       )
       .addText((t) => {
@@ -85,10 +84,36 @@ export class PresenceSettingTab extends PluginSettingTab {
           await plugin.saveSettings();
         });
       });
-
-    new Setting(containerEl).setName("Who's here").setHeading();
-    this.peopleEl = containerEl.createDiv();
+    this.peopleEl = el.createDiv();
     this.renderPeople();
+
+    settingsHowItWorks(el, [
+      [
+        "Who's on a page",
+        "Teammates' avatars show next to the pages they're looking at, in the file list and next to the page " +
+          "title. Collapsed folders show who's inside. The people button at the bottom of the left bar lists everyone."
+      ],
+      [
+        "Changes not synced yet",
+        "A small dot on an avatar means that teammate changed the page and hasn't synced yet. A faded avatar: " +
+          "their computer is off, but the changes are still waiting there."
+      ],
+      [
+        "Warning before you edit",
+        "Open a page someone else hasn't synced and a banner tells you, so you don't both change it. " +
+          "Got it hides the banner."
+      ],
+      [
+        "Warning sign",
+        "Two computers (yours included) have unsynced changes to the same page. The second one to sync will " +
+          "have to choose which changes to keep, so talk to each other first."
+      ],
+      [
+        "What teammates see about you",
+        "The pages on your screen, whether you're active, and which files you haven't synced. Never what's in them."
+      ],
+      ["Needs", "Odd Manager's relay, and your Odd Identity profile. Odd Git Sync for the unsynced changes."]
+    ]);
   }
 
   private renderStatus() {

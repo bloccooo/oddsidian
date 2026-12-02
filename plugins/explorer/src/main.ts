@@ -1,4 +1,5 @@
 import { type App, Platform, Plugin, PluginSettingTab, Setting } from "obsidian";
+import { settingsHowItWorks, settingsIntro, toggleSetting } from "@oddsidian/shared/obsidian";
 import { ExplorerBadges } from "./badges/controller";
 import { NewFileMenu } from "./create/controller";
 import { HiddenFiles } from "./hidden/controller";
@@ -112,55 +113,49 @@ class ExplorerSettingTab extends PluginSettingTab {
   }
 
   override display() {
-    const { containerEl } = this;
-    containerEl.empty();
-    new Setting(containerEl).setName("Hidden files").setHeading();
-    new Setting(containerEl)
-      .setName("How it works")
-      .setDesc(
-        "Files and folders starting with a dot (.gitignore, .comments…) are hidden by Obsidian. The eye button " +
-          "at the top of the file list shows them (just for you)."
-      );
-    new Setting(containerEl)
+    const { containerEl: el } = this;
+    const { settings } = this.plugin;
+    el.empty();
+    settingsIntro(
+      el,
+      "Odd Explorer",
+      "Extras for the file list: show hidden files, make more kinds of files, paste files, add page icons, " +
+        "and a tidy left bar."
+    );
+    const save = () => this.plugin.persistSettings();
+
+    new Setting(el).setName("File list").setHeading();
+    new Setting(el)
       .setName("Never show")
       .setDesc(
-        "One per line. A name hides it everywhere (.DS_Store, *.tmp); a path hides that folder (Art/.cache). " +
-          "Shared with the team."
+        "Files never shown, even with the eye button. One per line: a name hides it everywhere (.DS_Store, " +
+          "*.tmp), a path hides that folder (Art/.cache). Shared with the team."
       )
       .addTextArea((t) => {
-        t.setValue(this.plugin.settings.hiddenPatterns.join("\n")).onChange(async (v) => {
-          this.plugin.settings.hiddenPatterns = parsePatterns(v);
-          await this.plugin.persistSettings();
+        t.setValue(settings.hiddenPatterns.join("\n")).onChange(async (v) => {
+          settings.hiddenPatterns = parsePatterns(v);
+          await save();
         });
         t.inputEl.rows = 6;
       });
-
-    new Setting(containerEl).setName("New files").setHeading();
-    new Setting(containerEl)
-      .setName("How it works")
-      .setDesc(
-        "The page-with-a-plus button at the top of the file list (next to New note and New folder) makes " +
-          "other kinds of files: a canvas, a Figma link, or a text or code file with the extension you choose. " +
-          "New files, and New note / New folder (buttons and ⌘N), go next to the file or folder you last clicked or opened."
+    const tidy = this.plugin.tidy;
+    if (tidy) {
+      toggleSetting(
+        el,
+        "Show the open file in the file list",
+        "When you open a file, the file list opens its folders, scrolls to it and highlights it. " +
+          "Only on this computer.",
+        tidy.autoReveal,
+        (v) => (tidy.autoReveal = v)
       );
+    }
 
-    new Setting(containerEl).setName("Left bar").setHeading();
-    new Setting(containerEl)
-      .setName("How it works")
-      .setDesc(
-        "Odd Explorer tidies the bar of icons on the far left, and places the buttons of the other Odd " +
-          "plugins at its bottom (your profile and who's around, from Odd Identity). These choices are shared with the team."
-      );
+    new Setting(el).setName("Left bar").setHeading();
     const hideToggle = (key: RibbonHideSetting, name: string, desc: string) =>
-      new Setting(containerEl)
-        .setName(name)
-        .setDesc(desc)
-        .addToggle((t) =>
-          t.setValue(this.plugin.settings[key]).onChange(async (v) => {
-            this.plugin.settings[key] = v;
-            await this.plugin.persistSettings();
-          })
-        );
+      toggleSetting(el, name, `${desc} Shared with the team.`, settings[key], async (v) => {
+        settings[key] = v;
+        await save();
+      });
     hideToggle(
       "hideCanvasRibbon",
       "Hide “Create new canvas”",
@@ -172,52 +167,58 @@ class ExplorerSettingTab extends PluginSettingTab {
       "⌘O / Ctrl+O does the same: type part of a page name to open it."
     );
     hideToggle("hideCommandPaletteRibbon", "Hide “Open command palette”", "⌘P / Ctrl+P does the same.");
-    new Setting(containerEl).setName("Opening files").setHeading();
-    new Setting(containerEl)
-      .setName("How it works")
-      .setDesc(
-        "In the file list, a single click always opens the file inside Obsidian. Double-click a picture, " +
-          "video, spreadsheet or other file to open it in its own app (Photoshop, Excel…). Click a file " +
-          "or folder then press Enter to rename it."
-      );
-    const tidy = this.plugin.tidy;
-    if (tidy) {
-      new Setting(containerEl)
-        .setName("Show the open file in the file list")
-        .setDesc(
-          "When you open a file, the file list opens its folders, scrolls to it and highlights it. " + "Just for you."
-        )
-        .addToggle((t) => t.setValue(tidy.autoReveal).onChange((v) => (tidy.autoReveal = v)));
-    }
 
-    new Setting(containerEl).setName("Pasting files").setHeading();
-    new Setting(containerEl)
-      .setName("How it works")
-      .setDesc(
+    new Setting(el).setName("Pages").setHeading();
+    toggleSetting(
+      el,
+      "Quiet properties",
+      "Shows the properties at the top of a page small and faded until you hover them, and hides the " +
+        "block entirely when the page only has an icon. Shared with the team.",
+      settings.minimalProperties,
+      async (v) => {
+        settings.minimalProperties = v;
+        await save();
+      }
+    );
+
+    settingsHowItWorks(el, [
+      [
+        "Open a file",
+        "A single click opens the file inside Obsidian. Double-click a picture, video, spreadsheet or other " +
+          "file to open it in its own app (Photoshop, Excel…)."
+      ],
+      ["Rename a file", "Click a file or folder, then press Enter."],
+      [
+        "Hidden files",
+        "Files and folders starting with a dot (.gitignore, .comments…) are hidden by Obsidian. The eye button " +
+          "at the top of the file list shows them, just for you."
+      ],
+      [
+        "New files",
+        "The page-with-a-plus button at the top of the file list makes other kinds of files: a canvas, a table, " +
+          "a Figma link, or a text or code file. New files, notes and folders (also ⌘N) go next to the file or " +
+          "folder you last clicked or opened."
+      ],
+      [
+        "Paste files",
         "Copy files or folders in Finder / Explorer, click a folder in the file list, then press ⌘V (Ctrl+V). " +
-          "Or right-click a folder → Paste files here. A copied picture is saved as a PNG (Odd Images then makes pictures smaller WebP files)."
-      );
-
-    new Setting(containerEl).setName("Page icons").setHeading();
-    new Setting(containerEl)
-      .setName("How it works")
-      .setDesc(
-        "Click “Add icon” above a page title (or right-click a page → Add icon). The emoji is saved in the " +
-          "page's icon property and shown in the file list."
-      );
-
-    new Setting(containerEl).setName("Properties").setHeading();
-    new Setting(containerEl)
-      .setName("Quiet properties")
-      .setDesc(
-        "Shows the properties at the top of a page small and faded until you hover them, and hides the " +
-          "block entirely when the page only has an icon. Shared with the team."
-      )
-      .addToggle((t) =>
-        t.setValue(this.plugin.settings.minimalProperties).onChange(async (v) => {
-          this.plugin.settings.minimalProperties = v;
-          await this.plugin.persistSettings();
-        })
-      );
+          "Or right-click a folder → Paste files here. A copied picture is saved as a PNG."
+      ],
+      [
+        "Page icons",
+        "Click Add icon above a page title (or right-click a page → Add icon) and pick an emoji. It shows in " +
+          "the file list too."
+      ],
+      [
+        "Marks from the other Odd plugins",
+        "The file list shows what the other Odd plugins know: files not synced yet (Odd Git Sync), shared " +
+          "files (Odd Share), teammates on a page (Odd Presence)."
+      ],
+      [
+        "Left bar",
+        "The bar of icons on the far left is tidied, and the buttons of the other Odd plugins sit at its " +
+          "bottom (your profile and who's around, from Odd Identity)."
+      ]
+    ]);
   }
 }

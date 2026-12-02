@@ -1,4 +1,5 @@
-import { type App, Plugin, PluginSettingTab, Setting } from "obsidian";
+import { settingsHowItWorks, settingsIntro, toggleSetting } from "@oddsidian/shared/obsidian";
+import { type App, Plugin, PluginSettingTab } from "obsidian";
 import { calloutEditorExtension, calloutPostProcessor } from "./callout-ui";
 import { colorEditorExtension, colorPostProcessor } from "./color-render";
 import { MentionSuggest, SlashSuggest } from "./suggest";
@@ -44,41 +45,40 @@ class EditsSettingTab extends PluginSettingTab {
   }
 
   override display() {
-    const { containerEl } = this;
+    const { containerEl: el } = this;
     const s = this.plugin.settings;
-    containerEl.empty();
+    el.empty();
+    settingsIntro(
+      el,
+      "Odd Edits",
+      "Makes writing notes easier: a / menu to insert blocks, @ to link a file, and a toolbar on selected text."
+    );
 
     const toggle = (name: string, desc: string, key: keyof EditsSettings) =>
-      new Setting(containerEl)
-        .setName(name)
-        .setDesc(desc)
-        .addToggle((t) =>
-          t.setValue(s[key]).onChange(async (v) => {
-            s[key] = v;
-            await this.plugin.persistSettings();
-          })
-        );
+      toggleSetting(el, name, `${desc} Shared with the team.`, s[key], async (v) => {
+        s[key] = v;
+        await this.plugin.persistSettings();
+      });
+    toggle("Type / to insert a block", "Opens a menu of headings, lists, callouts, tables…", "slashMenu");
+    toggle("Type @ to link a file", "Opens a list of files to link to.", "mentionPicker");
+    toggle("Toolbar on selected text", "Shows formatting buttons above the text you select.", "toolbar");
 
-    toggle(
-      "Type / to insert a block",
-      "At the start of a line or after a space: headings, lists, checkboxes, callouts, tables, Figma previews, galleries… Shared with the team.",
-      "slashMenu"
-    );
-    toggle(
-      "Type @ to link a file",
-      "Start a word with @ and pick a file: it becomes a link to that file. Shared with the team.",
-      "mentionPicker"
-    );
-    toggle(
-      "Toolbar on selected text",
-      "Select text in a note to bold it, colour it, make it a heading or a callout, add a footnote… Shared with the team.",
-      "toolbar"
-    );
-    new Setting(containerEl)
-      .setName("Colours in notes")
-      .setDesc(
-        "Coloured highlights are written ==red:words== and coloured text ==red-text:words==. " +
-          "They show in colour in Obsidian; elsewhere you see the text as written."
-      );
+    settingsHowItWorks(el, [
+      [
+        "Insert a block",
+        "Type / at the start of a line or after a space, then pick: headings, lists, checkboxes, callouts, " +
+          "tables, Figma previews, galleries…"
+      ],
+      ["Link a file", "Start a word with @ and pick a file: it becomes a link to that file."],
+      [
+        "Format selected text",
+        "Select text in a note for a toolbar: bold, italic, headings, highlight and text colours, footnotes, callouts…"
+      ],
+      [
+        "Colours in notes",
+        "Coloured highlights are written ==red:words== and coloured text ==red-text:words==. They show in " +
+          "colour in Obsidian; elsewhere you see the text as written."
+      ]
+    ]);
   }
 }

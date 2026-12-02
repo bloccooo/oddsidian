@@ -1,4 +1,5 @@
 import { shortCommit } from "@oddsidian/shared";
+import { settingsHowItWorks, settingsIntro } from "@oddsidian/shared/obsidian";
 import { type App, PluginSettingTab, Setting } from "obsidian";
 import type SharePlugin from "./main";
 
@@ -27,17 +28,15 @@ export class ShareSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
-    new Setting(containerEl)
-      .setName("How sharing works")
-      .setDesc(
-        "Right-click a page, file or folder → Share… to put it in a share. Each share has one secret link: " +
-          "anyone with it can see what's in the share, as last pushed with Sync. Folders are shared with " +
-          "everything inside, including what's added later. Hidden files (comments, settings) never are."
-      );
+    settingsIntro(
+      containerEl,
+      "Odd Share",
+      "Share pages, files and folders with people outside the team through a secret link."
+    );
 
     new Setting(containerEl)
       .setName("Site name")
-      .setDesc("Shown at the top of shared pages. Shared with the team; visitors see it after the next sync.")
+      .setDesc("Shown at the top of shared pages. Visitors see it after the next sync. Shared with the team.")
       .addText((t) =>
         t
           .setPlaceholder(this.plugin.connection()?.vault ?? "Blocco")
@@ -58,7 +57,34 @@ export class ShareSettingTab extends PluginSettingTab {
       )
       .addButton((b) => b.setButtonText("Open Odd Manager settings").onClick(() => this.plugin.openRelaySettings()));
 
-    if (!c) return;
+    if (c) this.displayPublished(containerEl);
+
+    settingsHowItWorks(containerEl, [
+      [
+        "Share something",
+        "Click the share button at the top right of a page, or right-click a page, file or folder → Share…, " +
+          "then pick what goes in it. The link is copied for you."
+      ],
+      [
+        "The secret link",
+        "Anyone with the link sees what's in the share, as last pushed with Sync. A share can stop working " +
+          "on a date you choose, and New link (in its settings) turns off the old one."
+      ],
+      [
+        "What's shared",
+        "Folders are shared with everything inside, including what's added later. Hidden files (comments, " +
+          "profiles, settings) never are."
+      ],
+      [
+        "The Shares panel",
+        "The cloud in the left bar lists every share with its link and content. Shared pages and files get " +
+          "the same cloud in the file list."
+      ]
+    ]);
+  }
+
+  /** Which version of the vault the relay serves, with a button for troubleshooting. */
+  private displayPublished(containerEl: HTMLElement) {
     const status = new Setting(containerEl)
       .setName("Published version")
       .setDesc("Checking…")
@@ -83,7 +109,7 @@ export class ShareSettingTab extends PluginSettingTab {
     } else if (st.status?.head) {
       const when = st.status.pulledAt ? new Date(st.status.pulledAt).toLocaleString() : "?";
       row.setDesc(
-        `Shared pages show the vault as of commit ${shortCommit(st.status.head)} (fetched ${when}). ` +
+        `Shared pages show the vault as of version ${shortCommit(st.status.head)} (fetched ${when}). ` +
           "This updates by itself after every sync."
       );
     } else row.setDesc("The relay is still getting a first copy of the vault.");

@@ -1,5 +1,15 @@
-import { type NewFileKind } from "@oddsidian/shared/obsidian";
-import { type TAbstractFile, TFile, TFolder, Notice, Plugin, Vault, normalizePath } from "obsidian";
+import { type NewFileKind, settingsHowItWorks, settingsIntro } from "@oddsidian/shared/obsidian";
+import {
+  type App,
+  type TAbstractFile,
+  TFile,
+  TFolder,
+  Notice,
+  Plugin,
+  PluginSettingTab,
+  Vault,
+  normalizePath
+} from "obsidian";
 import { linkPointsTo, rewriteTableLinks } from "./links";
 import { type Table, newTable, parseTable, serializeTable } from "@oddsidian/shared/table";
 import { TABLE_EXTENSION, TABLE_VIEW_TYPE, TableView } from "./view";
@@ -13,6 +23,7 @@ export default class TablePlugin extends Plugin {
       console.warn("[odd-table] .table is already handled by another plugin; skipping.");
     }
     this.registerHoverLinkSource(TABLE_VIEW_TYPE, { display: "Odd Tables", defaultMod: true });
+    this.addSettingTab(new TableSettingTab(this.app, this));
 
     this.addCommand({
       id: "new-table",
@@ -114,5 +125,47 @@ export default class TablePlugin extends Plugin {
       if (leaf.view instanceof TableView && leaf.view.file === file) return leaf.view;
     }
     return null;
+  }
+}
+
+/** Nothing to set: the tab only explains how tables work (README "Writing settings pages"). */
+class TableSettingTab extends PluginSettingTab {
+  constructor(app: App, plugin: TablePlugin) {
+    super(app, plugin);
+  }
+
+  override display() {
+    const { containerEl: el } = this;
+    el.empty();
+    settingsIntro(
+      el,
+      "Odd Tables",
+      "Small tables of text, links, checkboxes, tags and dates in their own files, with sort, filter and group."
+    );
+    settingsHowItWorks(el, [
+      ["Make a table", "Right-click a folder → New table, or use the New… button at the top of the file list."],
+      [
+        "Edit cells",
+        "Click a cell to change it. Enter goes to the cell below, Tab to the next one. Text cells understand " +
+          "**bold**, *italic*, [[links]] and web addresses."
+      ],
+      [
+        "Columns",
+        "+ adds a column. Click a column's icon to rename it, change its type (text, long text, checkbox, tags, " +
+          "date) or edit its tags. Click the rest of the header to sort, filter, group, insert or delete. Drag a " +
+          "header to move it, drag its edge to resize it."
+      ],
+      [
+        "Rows",
+        "Hover a row's number and drag it to move the row, or click it to insert, duplicate or delete. " +
+          "New row is at the bottom."
+      ],
+      [
+        "Sort, filter and group",
+        "The buttons at the top. They're saved in the file, so the whole team sees the same view."
+      ],
+      ["Undo", "⌘Z (Ctrl+Z) undoes any change, ⌘⇧Z (Ctrl+Shift+Z) redoes it."],
+      ["Comment on a cell", "With Odd Comments: right-click a cell → Comment on this cell."]
+    ]);
   }
 }
