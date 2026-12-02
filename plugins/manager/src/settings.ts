@@ -46,7 +46,7 @@ export class ManagerSettingTab extends PluginSettingTab {
   override display(): void {
     const { containerEl } = this;
     containerEl.empty();
-    this.updateEl = containerEl.createDiv();
+    this.updateEl = containerEl.createDiv({ cls: "odd-manager-self-update" });
 
     const same = compareVersions(apiVersion, TESTED_OBSIDIAN_VERSION) === 0;
     const version = new Setting(containerEl)
@@ -187,6 +187,7 @@ export class ManagerSettingTab extends PluginSettingTab {
   private async refresh() {
     const run = ++this.refreshRun;
     this.refreshButton?.setDisabled(true).setButtonText("Checking…");
+    this.updateEl.replaceChildren(this.renderSelfUpdate(true));
     let registryError = "";
     try {
       await this.plugin.fetchRegistry();
@@ -197,21 +198,39 @@ export class ManagerSettingTab extends PluginSettingTab {
     if (run !== this.refreshRun) return;
     this.refreshButton?.setDisabled(false).setButtonText("Refresh");
 
-    this.updateEl.replaceChildren(...this.renderSelfUpdate());
+    this.updateEl.replaceChildren(this.renderSelfUpdate(false));
     const next = createDiv();
     this.renderTable(next, rows, registryError);
     this.tableEl.replaceChildren(...Array.from(next.childNodes));
   }
 
-  /** The accented "new manager available" banner, or nothing. */
-  private renderSelfUpdate(): Node[] {
+  /**
+   * The box at the top about the manager itself: "Checking…" with a spinner, "up to date", or
+   * (accented border) "Odd Manager x.y.z is available" with its update button.
+   */
+  private renderSelfUpdate(checking: boolean): HTMLElement {
+    const box = createDiv();
+    const row = new Setting(box);
+    const mine = this.plugin.manifest.version;
+    if (checking) {
+      row.setName("Checking for a new Odd Manager…");
+      row.nameEl.prepend(createSpan({ cls: "odd-manager-spinner" }));
+      return box;
+    }
     const self = this.plugin.registry?.plugins[MANAGER_PLUGIN_ID]?.latest;
-    if (!self || compareVersions(self, this.plugin.manifest.version) <= 0) return [];
-    const box = createDiv({ cls: "odd-manager-self-update" });
-    new Setting(box)
+    if (!self) {
+      row.setName("Couldn't check for a new Odd Manager").setDesc(`You have ${mine}.`);
+      return box;
+    }
+    if (compareVersions(self, mine) <= 0) {
+      row.setName("Odd Manager is up to date").setDesc(`You have the latest version (${mine}).`);
+      return box;
+    }
+    row.settingEl.addClass("is-available");
+    row
       .setName(`Odd Manager ${self} is available`)
       .setDesc(
-        `You have ${this.plugin.manifest.version}. Update the manager first, then the other plugins. ` +
+        `You have ${mine}. Update the manager first, then the other plugins. ` +
           "The manager is saved in the vault, so push after updating."
       )
       .addButton((b) =>
@@ -220,7 +239,7 @@ export class ManagerSettingTab extends PluginSettingTab {
           .setCta()
           .onClick(() => void this.plugin.updateSelf(self))
       );
-    return [box];
+    return box;
   }
 
   private renderTable(el: HTMLElement, rows: PluginStatus[], registryError: string) {

@@ -169,12 +169,20 @@
   flex-wrap: wrap;
   gap: var(--size-4-2);
 }
+/* Same look as a comment card (white with a light border in the light theme). */
 .odd-comments-add {
   flex: 1 1 auto;
   display: flex;
   justify-content: center;
   gap: var(--size-4-2);
   font-size: var(--font-ui-small);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: none;
+}
+.odd-comments-add:hover {
+  background: var(--background-primary);
+  border-color: var(--background-modifier-border-hover);
 }
 .odd-comments-add svg {
   width: var(--icon-s);
@@ -207,6 +215,10 @@
 .odd-comment-card.is-focused {
   border-color: rgba(var(--color-yellow-rgb), 0.8);
 }
+/* "Mentioning you" (all comments): accented border. Focus (yellow) still wins. */
+.odd-comment-card.is-mentioning-me:not(.is-focused) {
+  border-color: var(--interactive-accent);
+}
 .odd-comment-card.is-resolved {
   opacity: 0.75;
 }
@@ -237,6 +249,13 @@
 .odd-comment-message {
   margin-top: var(--size-4-2);
 }
+/* No target line above (canvas comments): no gap at the top either. */
+.odd-comment-card > .odd-comment-message:first-child {
+  margin-top: 0;
+}
+.odd-comment-meta .odd-comment-card-actions {
+  margin-left: auto;
+}
 .odd-comment-meta {
   display: flex;
   gap: var(--size-4-2);
@@ -250,6 +269,7 @@
   font-size: var(--font-ui-smaller);
 }
 .odd-comment-text {
+  margin-top: var(--size-4-1);
   white-space: pre-wrap;
   word-break: break-word;
   user-select: text;
@@ -271,8 +291,12 @@
   overflow: hidden;
   white-space: nowrap;
 }
+.odd-comment-reply-hint > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .odd-comment-reply-hint a {
-  color: var(--text-muted);
+  color: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -318,6 +342,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.odd-comments-group-mine > .odd-comments-group-title {
+  color: var(--text-accent);
+}
+.odd-comments-mine-file {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  margin: var(--size-4-2) 0 var(--size-4-1);
 }
 .odd-comments-group-count {
   margin-left: auto;
@@ -558,4 +590,7 @@ button.odd-drawing-swatch.is-active {
   max-width: 100%;
   max-height: 160px;
   border-radius: var(--radius-s);
+}
+.odd-comments-mine-file .odd-comments-file-link {
+  color: inherit;
 }

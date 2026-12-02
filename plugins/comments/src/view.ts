@@ -225,11 +225,18 @@ export class CommentsView extends ItemView {
     return t.path.endsWith(".md") ? "The whole page" : "The whole file";
   }
 
+  /** I'm @mentioned in it and haven't marked it as seen yet. */
+  private waitingForMe(t: Thread): boolean {
+    const me = this.plugin.myId();
+    return me !== null && t.messages.some((m) => mentionIds(m.text).includes(me) && !m.checkedBy?.includes(me));
+  }
+
   /** A thread: target, messages, reply box. Clicking it shows the commented spot. */
   private card(root: HTMLElement, t: Thread, fileText: string | null) {
     const card = root.createDiv({ cls: "odd-comment-card", attr: { "data-id": t.id } });
     card.toggleClass("is-focused", t.id === this.focusedId);
     card.toggleClass("is-resolved", Boolean(t.resolved));
+    card.toggleClass("is-mentioning-me", this.mode === "all" && !t.resolved && this.waitingForMe(t));
     card.addEventListener("click", (e) => {
       // Typing a reply or selecting text to copy isn't "go there".
       if ((e.target as HTMLElement).closest("textarea, button, a, .clickable-icon, .odd-comment-reply-hint")) return;
@@ -244,14 +251,17 @@ export class CommentsView extends ItemView {
       if (t.anchor !== "file" || this.mode !== "page") void this.plugin.jumpTo(t);
     });
 
-    const head = card.createDiv({ cls: "odd-comment-card-head" });
-    const target = head.createDiv({ cls: "odd-comment-target" });
-    // On a canvas, which card it's on doesn't help (clicking the comment shows it).
-    if (!t.path.endsWith(".canvas")) {
+    // What it's on, with resolve/reopen at the right. On a canvas, which card it's on doesn't help
+    // (clicking the comment shows it): no target line, the button joins the first name row.
+    const showTarget = !t.path.endsWith(".canvas");
+    const actions = createDiv({ cls: "odd-comment-card-actions" });
+    if (showTarget) {
+      const head = card.createDiv({ cls: "odd-comment-card-head" });
+      const target = head.createDiv({ cls: "odd-comment-target" });
       target.toggleClass("is-quote", Boolean(t.quote) && !t.drawing);
       target.setText(this.targetLabel(t));
+      head.appendChild(actions);
     }
-    const actions = head.createDiv({ cls: "odd-comment-card-actions" });
     const action = (icon: string, label: string, run: () => void) => {
       const el = actions.createDiv({ cls: "clickable-icon", attr: { "aria-label": label } });
       setIcon(el, icon);
@@ -273,7 +283,7 @@ export class CommentsView extends ItemView {
     if (t.drawing) this.drawingPreview(card, t);
 
     const now = new Date();
-    t.messages.forEach((m) => {
+    t.messages.forEach((m, i) => {
       const msg = card.createDiv({ cls: "odd-comment-message" });
       const meta = msg.createDiv({ cls: "odd-comment-meta" });
       const who = personDisplay(this.app, { id: m.authorId, name: m.author });
@@ -284,6 +294,7 @@ export class CommentsView extends ItemView {
         text: timeAgo(m.at, now),
         attr: { "aria-label": m.at ? new Date(m.at).toLocaleString() : "" }
       });
+      if (i === 0 && !showTarget) meta.appendChild(actions);
       // A drawing can be posted without a message.
       if (m.text) renderMessageText(this.app, msg.createDiv({ cls: "odd-comment-text" }), m.text, m.checkedBy);
     });
@@ -302,9 +313,7 @@ export class CommentsView extends ItemView {
     // Mentioned here and not seen yet: the placeholder reads "Reply or mark as seen…", the
     // underlined part ticks ✓ on those messages. A real placeholder can't hold a link, so it's
     // drawn over the empty box.
-    const me = this.plugin.myId();
-    const waiting =
-      me !== null && t.messages.some((m) => mentionIds(m.text).includes(me) && !m.checkedBy?.includes(me));
+    const waiting = this.waitingForMe(t);
     const box = card.createDiv({ cls: "odd-comment-reply-box" });
     const area = box.createEl("textarea", {
       cls: "odd-comment-reply",
@@ -314,10 +323,12 @@ export class CommentsView extends ItemView {
     area.value = this.drafts.get(t.id) ?? "";
     let hint: HTMLElement | null = null;
     if (waiting) {
-      hint = box.createDiv({ cls: "odd-comment-reply-hint", text: "Reply or " });
-      const seen = hint.createEl("a", { text: "mark as seen", href: "#" });
+      hint = box.createDiv({ cls: "odd-comment-reply-hint" });
+      // One line of text (not flex items), so the spaces around the link are kept.
+      const line = hint.createSpan({ text: "Reply or " });
+      const seen = line.createEl("a", { text: "mark as seen", href: "#" });
       seen.setAttr("aria-label", "You were mentioned here: mark it as seen once you've dealt with it");
-      hint.appendText("…");
+      line.appendText("…");
       seen.onclick = (e) => {
         e.preventDefault();
         void this.plugin.markMentionsSeen(t.id);
@@ -391,8 +402,23 @@ export class CommentsView extends ItemView {
       root.createDiv({ cls: "odd-comments-empty", text: "No open comments. All done!" });
       return;
     }
+    // Comments waiting for me first (accented), then the rest by file.
+    const mine = open.filter((t) => this.waitingForMe(t)).sort((a, b) => lastAt(b).localeCompare(lastAt(a)));
+    if (mine.length) {
+      const group = root.createDiv({ cls: "odd-comments-group odd-comments-group-mine" });
+      const title = group.createDiv({ cls: "odd-comments-group-title" });
+      title.createSpan({ text: "Mentioning you" });
+      title.createSpan({ cls: "odd-comments-group-count", text: String(mine.length) });
+      for (const t of mine) {
+        this.fileTitle(group.createDiv({ cls: "odd-comments-mine-file" }), t.path);
+        this.card(group, t, t.path === this.filePath ? this.fileText : null);
+      }
+    }
     const byFile = new Map<string, Thread[]>();
-    for (const t of open) byFile.set(t.path, [...(byFile.get(t.path) ?? []), t]);
+    for (const t of open) {
+      if (mine.includes(t)) continue;
+      byFile.set(t.path, [...(byFile.get(t.path) ?? []), t]);
+    }
     for (const path of [...byFile.keys()].sort((a, b) => a.localeCompare(b))) {
       const threads = byFile.get(path)!.sort((a, b) => a.created.localeCompare(b.created));
       const file = this.app.vault.getFileByPath(path);
@@ -407,4 +433,9 @@ export class CommentsView extends ItemView {
       for (const t of threads) this.card(group, t, path === this.filePath ? this.fileText : null);
     }
   }
+}
+
+/** When the thread last had a message. */
+function lastAt(t: Thread): string {
+  return t.messages[t.messages.length - 1]?.at ?? t.created;
 }

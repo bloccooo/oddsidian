@@ -172,8 +172,8 @@ export class DrawSession {
       attr: {
         rows: "1",
         placeholder: mentionablePeople(this.host.app).length
-          ? "Add a message (optional, @ to mention someone)…"
-          : "Add a message (optional)…"
+          ? "Add a message (@ to mention someone)…"
+          : "Add a message…"
       }
     });
     area.value = text;

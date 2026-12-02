@@ -19,18 +19,33 @@
   font-size: var(--font-ui-smaller);
   color: var(--text-faint);
 }
+/* The manager's own update row, above everything: accented border only when there's an update. */
 .odd-manager-self-update {
   margin-bottom: var(--size-4-4);
-  padding: 0 var(--size-4-3);
+}
+.odd-manager-self-update .setting-item.is-available {
   border: 1px solid var(--interactive-accent);
-  border-left-width: 4px;
-  border-radius: var(--radius-m);
-  background-color: hsla(var(--interactive-accent-hsl), 0.1);
 }
-.odd-manager-self-update .setting-item {
-  border-top: none;
-}
-.odd-manager-self-update .setting-item-name {
+.odd-manager-self-update .setting-item.is-available .setting-item-name {
   font-weight: var(--font-semibold);
   color: var(--text-accent);
+}
+.odd-manager-self-update .setting-item-name {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+.odd-manager-spinner {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--background-modifier-border);
+  border-top-color: var(--text-muted);
+  border-radius: 50%;
+  animation: odd-manager-spin 0.8s linear infinite;
+}
+@keyframes odd-manager-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

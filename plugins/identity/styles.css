@@ -41,7 +41,8 @@
 /* ---- People button: bottom of the left ribbon ---- */
 .odd-people-button {
   height: auto;
-  padding: 4px 0;
+  /* A little more room above than below: centred, the faces looked too high. */
+  padding: 7px 0 2px;
 }
 .odd-people-stack {
   display: flex;
