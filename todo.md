@@ -1,5 +1,69 @@
 # To do (share site, picked up 2026-11-30)
 
+## Odd Comments 0.3.0: draw on pictures (planned 2026-12-02)
+
+A comment thread on a picture can start with a drawing instead of (or as well as) text. It's a
+normal thread: mentions, replies, panel, 💬 N count, Resolve. Resolve = the drawing disappears.
+
+**Where:** pictures in Obsidian's own picture tab (view type `"image"`: png, jpg, webp, gif, bmp).
+Not SVG / 3D / other files, not pictures embedded in notes, not the gallery lightbox, not the
+share site. Drawings only on the first message of a thread.
+
+**Starting:**
+
+- The comment dialog for a whole picture file gets a **Draw instead** button. Text already typed
+  is kept.
+- The Comments panel gets **Draw on this file** next to _Comment on this file_ (pictures only).
+- Started from the file list (right-click → _Add comment_): the picture opens in a tab, then draw mode.
+
+**Draw mode** (floating toolbar over the picture tab):
+
+- Colours: blue, red, green, yellow, black, white (black/white get a thin contrasting outline).
+- Thickness slider (= font size for text). Tools: pencil, rectangle, circle, arrow, text.
+- Undo, Clear, Cancel, and a text box (with @ mentions) + **Post**. Text is optional; a thread
+  without text shows as "Drawing" in the panel.
+- Pencil: draws freehand. Rect/circle/arrow: press, drag, release = placed from start to end.
+- Text: drag a box, type in it; Enter stamps it, Shift+Enter new line, Esc cancels that box.
+- Other threads' drawings are dimmed (~30%) while drawing.
+- Leaving with unsaved strokes (Esc, closing the tab, switching file) → "Discard this drawing?".
+  No drafts saved.
+- Pointer events (mouse/pen/touch), but phones aren't a target: just must not break.
+
+**Display:**
+
+- One SVG layer over the `<img>`, kept aligned (ResizeObserver). All open threads' drawings,
+  stacked oldest → newest, full opacity.
+- Drawings ignore clicks (`pointer-events: none`): threads are opened from the panel only.
+- Eye button in the tab header, only when the picture has drawings: hides/shows them for that
+  tab; not remembered (reopening the tab shows them again).
+
+**Storage** (in the thread JSON, no extra files, nothing in LFS):
+
+```json
+"drawing": { "w": 2048, "h": 1536, "shapes": [
+  { "t": "pen", "c": "red", "s": 0.004, "p": [[0.12, 0.3], [0.13, 0.31]] },
+  { "t": "rect" | "ellipse" | "arrow", "c": "blue", "s": 0.004, "a": [0.4, 0.2], "b": [0.6, 0.5] },
+  { "t": "text", "c": "black", "s": 0.03, "a": [0.5, 0.5], "text": "too dark" } ] }
+```
+
+- Coordinates, stroke width and font size are fractions of the picture (0–1), rounded to 4
+  decimals; pen strokes simplified (Ramer–Douglas–Peucker). `w`/`h` = picture size when drawn:
+  if the aspect ratio changed since, show "The picture changed since this drawing".
+- `parseThread` learns the `drawing` field (only user of the suite is on the latest version, so
+  no compatibility work for older versions).
+
+**Code** (`plugins/comments/src/`): `drawing/shapes.ts` (types, parse, normalise, simplify — no
+`obsidian`, unit-tested), `drawing/render.ts` (shapes → SVG), `drawing/editor.ts` (draw mode +
+toolbar), `drawing/overlay.ts` (attaches to `"image"` leaves on layout-change, like
+`plugins/files/src/backdrop.ts`, eye button). Hooks in `compose.ts` (Draw instead) and `view.ts`
+(Draw on this file). README section + manifest 0.3.0.
+
+- [ ] Build it, `pnpm format && pnpm lint && pnpm test && pnpm build-plugins`.
+- [ ] Commit + push (CI releases odd-comments 0.3.0), cembro → **Update all**.
+- [ ] Check: draw each tool on a png and a webp, post with and without text, @mention, reply,
+      resolve (drawing goes), two drawings stacked, dimming while drawing, eye toggle resets on
+      reopen, resize the tab (drawing stays aligned), discard prompt, a teammate sees it after sync.
+
 ## Odd Files 0.5.1 = File Views + File Info merged (done 2026-12-02)
 
 New plugin `odd-files` (folder `plugins/files/`); `odd-file-views` and `odd-file-info` are retired
@@ -62,6 +126,20 @@ first time a spreadsheet is opened. `.svg` files now open as a picture with a co
 - [ ] Check SVG: single click opens the picture (checkerboard, click = actual size ↔ fit), **code**
       ↔ **Show the picture**, edit + save in the code view reloads the picture, double-click opens
       the default app. Turn File Views off → SVGs open in Obsidian's image view again.
+
+## Try Odd Activity (0.1.0, built 2026-12-02)
+
+- [ ] `pnpm install` (new workspace package `plugins/activity`; Claude added it to `pnpm-lock.yaml`
+      by hand, the install should leave the lock file as is).
+- [ ] Commit + push (CI releases odd-activity 0.1.0, odd-git-sync 0.4.1, odd-comments 0.2.1).
+- [ ] In cembro: Odd Manager → Update all, tick **odd-activity** in the team plugins table, reload.
+- [ ] The Activity tab opens at startup; the left-bar Activity button reopens it.
+- [ ] First open: nothing is new. Have a teammate push (or push from another clone), Sync: their
+      session shows as new (accent bar + dot, dot on the ribbon button); click it → grey.
+- [ ] Filters; _Show files_ and click a file (opens in a new tab); a plugin update entry shows
+      versions; a comment and a reply show; mentions pinned on top with ✓.
+- [ ] Settings → Odd Activity: open at startup, show my own activity, how much, go back at most,
+      Rebuild.
 
 ## Try mentions (odd-comments 0.2.0, built 2026-12-02)
 

@@ -1,4 +1,6 @@
+import { COMMENT_THREAD_OPENED } from "@oddsidian/shared/comments";
 import { personDisplay, renderAvatar } from "@oddsidian/shared/identity";
+import { callPlugins } from "@oddsidian/shared/obsidian";
 import { ItemView, TFile, type WorkspaceLeaf, setIcon } from "obsidian";
 import { enterSends } from "./compose";
 import { attachMentionPicker, renderMessageText } from "./mentions";
@@ -216,6 +218,7 @@ export class CommentsView extends ItemView {
         c.removeClass("is-focused");
       }
       card.addClass("is-focused");
+      callPlugins(this.app, COMMENT_THREAD_OPENED, t.id);
       // On "This page", a whole-page comment is already "shown"; elsewhere, open its file.
       if (t.anchor !== "file" || this.mode !== "page") void this.plugin.jumpTo(t);
     });

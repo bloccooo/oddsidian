@@ -16,7 +16,7 @@ What's already built, conventions and decisions: [README.md](README.md) and each
    user tries it (todo.md "Try Odd Presence"), then fix feedback. Design: [PRESENCE.md](PRESENCE.md).
 4. The smaller items in todo.md ("Backlog").
 5. **git-sync conflict resolution UI** (§2).
-6. Backlog designs in §3: odd-doctor, big file warning, odd-activity (mentions are built).
+6. Backlog designs in §3: odd-doctor, big file warning. (Mentions and odd-activity are built, untried.)
 7. **Odd Claude**: Claude Code chat panel (§4).
 8. Manager: third-party community plugins pinned in the lock file and installed by the manager;
    anything unlisted gets disabled ("no plugin drift").
@@ -66,7 +66,8 @@ important is wrong. Each check = one `Setting` row: ✓ / ⚠ / ✗, plain-langu
 "Big file: X is 350 MB. Everyone will have to download it. Push anyway / Leave it out (keep it
 unsynced)". Optionally a hard cap.
 
-**Odd Activity `odd-activity`** (medium; agreed 2026-12-02; **needs mentions first**). A full tab
+**Odd Activity `odd-activity`**: **built 2026-12-02 (0.1.0), untried in Obsidian**; see its README. Design as
+agreed (kept for reference). A full tab
 "what happened", **in time order, newest first**. Opens at startup (personal setting, on by
 default) and from a left-ribbon button.
 - **Pinned on top**: only your **open mentions** (with their ✓). Everything else is one timeline.
@@ -95,8 +96,9 @@ default) and from a left-ribbon button.
   open at startup, show my own activity, amount of history.
 - **Ephemeral cache** in `.obsidian/plugins/odd-activity/cache.json` (already gitignored): parsed
   commits inside the window only; refresh reads just new commits, prunes what falls out. Never a
-  permanent log. Refresh after each Sync pull and on window focus. Desktop only (needs git):
-  move git-sync's git helpers to `shared/` rather than copying them.
+  permanent log. Refresh after each Sync pull and on window focus. Desktop only (needs git).
+  Built differently: git is read through Odd Git Sync's new read-only `oddGitRead(args)` instead
+  of moving its git helpers to `shared/`.
 - Click → open the file / jump to the comment thread; deleted files greyed. Later: open the diff.
 
 **Mentions in comments**: built 2026-12-02 in odd-comments 0.2.0 (see its README), untried in

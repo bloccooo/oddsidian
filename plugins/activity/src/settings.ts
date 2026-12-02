@@ -1,0 +1,122 @@
+// Personal settings, kept on this device (local storage): a plugin's data.json is committed and
+// shared with the whole team, and these are each person's own choices.
+import { loadLocal } from "@oddsidian/shared/obsidian";
+import { type App, PluginSettingTab, Setting } from "obsidian";
+import type ActivityPlugin from "./main";
+
+export type Amount = "less" | "normal" | "more";
+
+/** About how many file changes the feed walks back to. */
+export const AMOUNT_BUDGET: Record<Amount, number> = { less: 300, normal: 1000, more: 3000 };
+/** The feed always shows at least this many days. */
+export const MIN_DAYS = 7;
+const MONTHS = [1, 3, 6, 12] as const;
+
+export interface ActivitySettings {
+  openAtStartup: boolean;
+  showMine: boolean;
+  amount: Amount;
+  maxMonths: number;
+}
+
+const DEFAULTS: ActivitySettings = { openAtStartup: true, showMine: true, amount: "normal", maxMonths: 6 };
+const KEY = "odd-activity:settings";
+
+export function loadSettings(app: App): ActivitySettings {
+  const raw = loadLocal<Partial<ActivitySettings>>(app, KEY, {});
+  const s = { ...DEFAULTS, ...(raw && typeof raw === "object" ? raw : {}) };
+  if (!(s.amount in AMOUNT_BUDGET)) s.amount = DEFAULTS.amount;
+  if (!(MONTHS as readonly number[]).includes(s.maxMonths)) s.maxMonths = DEFAULTS.maxMonths;
+  return s;
+}
+
+function saveSettings(app: App, s: ActivitySettings) {
+  app.saveLocalStorage(KEY, s);
+}
+
+export class ActivitySettingTab extends PluginSettingTab {
+  constructor(
+    app: App,
+    private readonly plugin: ActivityPlugin
+  ) {
+    super(app, plugin);
+  }
+
+  override display() {
+    const { containerEl } = this;
+    containerEl.empty();
+    const s = loadSettings(this.app);
+    const set = (change: Partial<ActivitySettings>, refetch = false) => {
+      saveSettings(this.app, { ...loadSettings(this.app), ...change });
+      this.plugin.settingsChanged(refetch);
+    };
+
+    new Setting(containerEl)
+      .setName("Only on this computer")
+      .setDesc("These settings are yours: they aren't shared with the team.");
+
+    new Setting(containerEl)
+      .setName("Open when Obsidian starts")
+      .setDesc(
+        "Show the Activity tab every time you open the vault. The Activity button in the left bar opens it any time."
+      )
+      .addToggle((t) => t.setValue(s.openAtStartup).onChange((v) => set({ openAtStartup: v })));
+
+    new Setting(containerEl)
+      .setName("Show my own activity")
+      .setDesc("Include what you did yourself. It's never marked as new.")
+      .addToggle((t) => t.setValue(s.showMine).onChange((v) => set({ showMine: v })));
+
+    new Setting(containerEl)
+      .setName("How much to show")
+      .setDesc(
+        "When the team is busy the feed covers fewer days, when it's quiet it goes back further. " +
+          "It always covers the last 7 days. Show older at the bottom of the tab goes further."
+      )
+      .addDropdown((d) =>
+        d
+          .addOptions({ less: "Less", normal: "Normal", more: "More" })
+          .setValue(s.amount)
+          .onChange((v) => set({ amount: v as Amount }, true))
+      );
+
+    new Setting(containerEl).setName("Go back at most").addDropdown((d) =>
+      d
+        .addOptions(Object.fromEntries(MONTHS.map((m) => [String(m), m === 1 ? "1 month" : `${m} months`])))
+        .setValue(String(s.maxMonths))
+        .onChange((v) => set({ maxMonths: Number(v) }, true))
+    );
+
+    new Setting(containerEl)
+      .setName("Read the history again")
+      .setDesc(
+        "The tab keeps a small summary of recent history on this computer so it opens fast. Rebuilding it " +
+          "is safe; only the exact spots where you marked things as seen are forgotten."
+      )
+      .addButton((b) =>
+        b.setButtonText("Rebuild").onClick(async () => {
+          b.setDisabled(true).setButtonText("Rebuilding…");
+          await this.plugin.rebuildCache();
+          b.setDisabled(false).setButtonText("Rebuild");
+        })
+      );
+
+    new Setting(containerEl).setName("How it works").setHeading();
+    new Setting(containerEl)
+      .setName("What's in the feed")
+      .setDesc(
+        "Comments and replies, plugin updates and shared settings changes, and file changes (added, edited, " +
+          "renamed, deleted), newest first. File changes are summed up per person and work session: a session " +
+          "lasts until they pause for about 7 hours."
+      );
+    new Setting(containerEl)
+      .setName("New and seen")
+      .setDesc(
+        "Things that arrived since you last looked are marked new. Click one, or Mark all as seen, and it " +
+          "turns grey: nothing leaves the feed. Mentions of you stay pinned on top until you tick ✓ on them."
+      );
+    new Setting(containerEl)
+      .setName("Needs")
+      .setDesc("Odd Git Sync (to read the history), and Odd Comments for comments and mentions.");
+  }
+}

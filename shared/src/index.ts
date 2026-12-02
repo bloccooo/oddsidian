@@ -11,3 +11,4 @@ export * from "./filetypes";
 export * from "./explorer-badges";
 export * from "./presence";
 export * from "./retired";
+export * from "./git-sync";

@@ -75,6 +75,10 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
   its options (type, tags, sort, group…), drag the ⋮⋮ handle to move rows. Sort / Filter / Group
   at the top are shared with the team.
 
+- **Activity**: a tab with what the team did, newest first: mentions for you pinned on top, then
+  comments, plugin and settings updates, and file changes summed up per person and work session.
+  New things are marked until you click them or _Mark all as seen_. Filters for comments, plugins &
+  settings, files. Opens at startup (your choice) and from the Activity button in the left bar.
 - **Edits**: type `/` at the start of a line to add a heading, list, checkbox, callout, table, Figma
   preview or gallery. Type `@` and part of a file name to link that file. Select text for a toolbar:
   bold, italic, headings, highlight and text colours, footnotes, callouts…
@@ -91,6 +95,7 @@ plugins/comments/   odd-comments: comment threads on text, files and canvas card
 plugins/images/     odd-images: drag-to-resize pictures in notes, added pictures saved as WebP
 plugins/table/      odd-table: .table files: small tables with tags, dates, sort/filter/group
 plugins/edits/      odd-edits: / block menu, @ file links, selection toolbar, coloured text
+plugins/activity/   odd-activity: the Activity tab (git history + comments, summed up per work session)
 plugins/identity/   odd-identity: team profiles (name, initial, colour, email) used by the others (.people/)
 plugins/share/      odd-share: share pages/files/folders through a secret link on the relay (.shares/)
 plugins/presence/   odd-presence: who's on which page, unsynced changes, warnings (relay WebSocket)

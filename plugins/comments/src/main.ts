@@ -25,6 +25,7 @@ import {
   selectedNode,
   setNodeText
 } from "./canvas";
+import { COMMENTS_CHANGED, COMMENT_THREAD_OPENED, type CommentsApi } from "@oddsidian/shared/comments";
 import { identityApi, personDisplay } from "@oddsidian/shared/identity";
 import { callPlugins, singleLeaf } from "@oddsidian/shared/obsidian";
 import { askName, compose } from "./compose";
@@ -172,6 +173,16 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     const t = this.store.get(threadId);
     if (!me || !t || !t.messages[index]) return;
     await this.store.save(setChecked(t, index, me, checked));
+  }
+
+  /** The API other plugins use (Odd Activity): see `@oddsidian/shared/comments`. */
+  oddComments(): CommentsApi {
+    return {
+      threads: () => this.store.all(),
+      myOpenMentions: () => this.myOpenMentions(),
+      checkMention: (threadId, index, checked) => this.checkMention(threadId, index, checked),
+      openThread: (id) => this.openThread(id)
+    };
   }
 
   /** "@Ada" typed in a box → `<@ada-k3f9>` stored. */
@@ -494,8 +505,10 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     await this.app.workspace.revealLeaf(leaf);
     const view = leaf.view;
     if (!(view instanceof CommentsView)) return;
-    if (opts.thread) await view.focusThread(opts.thread);
-    else if (opts.mine) view.showMine();
+    if (opts.thread) {
+      await view.focusThread(opts.thread);
+      callPlugins(this.app, COMMENT_THREAD_OPENED, opts.thread);
+    } else if (opts.mine) view.showMine();
     else if (opts.all) view.showAll();
     else await view.setFile(this.app.workspace.getActiveFile()?.path ?? null);
   }
@@ -589,7 +602,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     refreshRenderedBadges(this);
     this.renderHeaderActions();
     this.decorateCanvases();
-    callPlugins(this.app, "commentsChanged");
+    callPlugins(this.app, COMMENTS_CHANGED);
     const open = this.store.open().length;
     const mine = this.myOpenMentions().length;
     this.ribbonBadge.setText(mine ? String(mine) : "");

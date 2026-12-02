@@ -1,4 +1,10 @@
-import { EXPLORER_BADGES_CHANGED, type ExplorerDecorations } from "@oddsidian/shared";
+import {
+  EXPLORER_BADGES_CHANGED,
+  type ExplorerDecorations,
+  type GitReadResult,
+  SYNC_STATE_CHANGED,
+  isReadOnlyGit
+} from "@oddsidian/shared";
 import { identityApi } from "@oddsidian/shared/identity";
 import { callPlugins, singleLeaf } from "@oddsidian/shared/obsidian";
 import { FileSystemAdapter, Notice, Plugin, TFile, debounce } from "obsidian";
@@ -201,6 +207,16 @@ export default class GitSyncPlugin extends Plugin {
     return this.state ? [...localUnsynced(this.state).keys()].sort() : [];
   }
 
+  /**
+   * A read-only git command in the vault (log, show, rev-list…), for Odd Activity. Commands that
+   * could change the repository are refused with code 2. Runs even while a sync is busy.
+   */
+  async oddGitRead(args: string[]): Promise<GitReadResult> {
+    if (!isReadOnlyGit(args)) return { code: 2, stdout: "", stderr: `Not a read-only git command: ${args[0] ?? ""}` };
+    const r = await this.repo.run(args);
+    return { code: r.code, stdout: r.stdout, stderr: r.stderr };
+  }
+
   /** File list badges, drawn by Odd Explorer. */
   oddExplorerBadges(): ExplorerDecorations {
     return gitDecorations(this.state);
@@ -374,9 +390,6 @@ export default class GitSyncPlugin extends Plugin {
     this.render();
   }
 }
-
-/** Public method other plugins implement to hear about `oddUnsyncedFiles()` changes. */
-const SYNC_STATE_CHANGED = "oddSyncStateChanged";
 
 function sleep(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));

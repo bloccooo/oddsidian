@@ -1,0 +1,64 @@
+# Odd Activity (`odd-activity`)
+
+A tab with what the team did, newest first. Opens when Obsidian starts (your choice), and from
+the **Activity** button in the left bar (a dot on it means something new). Desktop only.
+
+## What it shows
+
+- **Mentions for you**, pinned on top: every comment where someone @mentioned you and you haven't
+  ticked ✓ yet (Odd Comments). _Mark as checked_ right there, or _Open_ the conversation.
+- Then **one timeline**, newest first, with a header per day:
+  - **Comments**: new conversations and replies, with the page they're on. A run of messages in
+    one conversation is one entry (a new entry after a ~7 h pause, or where you'd already seen it).
+  - **Plugins & settings**: "updated the team plugins: Odd Table 0.3.0 → 0.4.0" (from the lock
+    file / Odd Manager's own files), "changed shared settings: editor, links & files".
+  - **Files**, summed up per person and **work session**: "edited Combat, Level 2 · added 12
+    pictures in Art/Concepts". A session lasts until the person pauses for about 7 hours (so
+    11pm–4am is one), is cut by day when it runs longer than 24 hours, and is placed at its last
+    change. _Show files_ lists them; click one to open it in a new tab (deleted ones are struck
+    out).
+- **Filters**: All · Comments & mentions · Plugins & settings · Files.
+- Left out: profile changes (`.people/`), shares, comment files themselves, plugin code, Git
+  Sync's housekeeping.
+
+## New and seen
+
+- What **arrived** since you last looked is new: accent bar and dot. "Arrived" counts from git, not
+  from dates, so a teammate who worked offline for a week and pushes today is still new.
+- Click an entry (or open its comment thread anywhere) → seen. **Mark all as seen** → everything.
+  Seen entries just turn grey: nothing leaves the feed.
+- Marking things seen cuts a teammate's ongoing session in two: what you saw stays one entry, their
+  later changes start a new one.
+- Your own activity is never new. Mentions go away only through their own ✓.
+- Per computer, not synced.
+
+## How far back
+
+Walks back until about N file changes are collected (_How much to show_: less 300 / normal 1000 /
+more 3000), but always covers the last 7 days and at most _Go back at most_ (1–12 months, default
+6). A quiet vault shows months, a busy one about a week. **Show older** (bottom) doubles it for
+this session.
+
+## Storage
+
+- **Settings** are personal: kept in this computer's local storage, not in `data.json` (which the
+  team shares): open at startup, show my own activity, how much, how far back.
+- **Cache** `.obsidian/plugins/odd-activity/cache.json` (gitignored like all plugin files except
+  `data.json`): the parsed commits inside the window, plugin version changes, and where you marked
+  things seen. Only new commits are read on refresh; older ones are dropped as they leave the
+  window. _Settings → Rebuild_ throws it away: safe, but the exact seen cut points are lost (the
+  last "seen" commit and the seen comment counts are in local storage and survive).
+- Refreshes after every Git Sync status update (sync, pull…), on window focus and every minute
+  (a cheap `rev-parse HEAD` first).
+
+## Needs
+
+- **Odd Git Sync** 0.4.1+: the history is read through its `oddGitRead(args)` (read-only git
+  commands only, with its git path setting).
+- **Odd Comments** 0.2.1+ for comments and mentions (`oddComments()` API, see
+  `shared/src/comments.ts`). **Odd Identity** for names and colours (commit email → profile email,
+  then GitHub/Gitea no-reply account, then name).
+
+## Private APIs used
+
+- `app.setting.open()` / `openTabById()` for the _Open Odd Manager_ link.

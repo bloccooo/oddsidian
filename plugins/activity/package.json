@@ -1,0 +1,19 @@
+{
+  "name": "odd-activity",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@oddsidian/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.13",
+    "@types/node": "24.19.4",
+    "obsidian": "1.14.4",
+    "vitest": "5.1.2"
+  }
+}

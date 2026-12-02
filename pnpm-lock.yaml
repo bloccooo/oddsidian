@@ -21,6 +21,28 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  plugins/activity:
+    dependencies:
+      '@oddsidian/shared':
+        specifier: workspace:*
+        version: link:../../shared
+    devDependencies:
+      '@codemirror/state':
+        specifier: 6.7.6
+        version: 6.7.6
+      '@codemirror/view':
+        specifier: 6.43.13
+        version: 6.43.13
+      '@types/node':
+        specifier: 24.19.4
+        version: 24.19.4
+      obsidian:
+        specifier: 1.14.4
+        version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15))
+
   plugins/comments:
     dependencies:
       '@oddsidian/shared':

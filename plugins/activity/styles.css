@@ -1,0 +1,331 @@
+/* ---------- left bar button: a dot while something is new */
+.odd-activity-ribbon {
+  position: relative;
+}
+.odd-activity-ribbon.has-news::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+  pointer-events: none;
+}
+
+/* ---------- the tab */
+.odd-activity {
+  padding: 0 !important;
+}
+.odd-activity-page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--size-4-6) var(--size-4-6) var(--size-4-12);
+}
+.odd-activity-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-3);
+  margin-bottom: var(--size-4-3);
+}
+.odd-activity-titles {
+  flex: 1;
+  min-width: 0;
+}
+.odd-activity-titles h2 {
+  margin: 0;
+}
+.odd-activity-status {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.odd-activity-status.is-error {
+  color: var(--text-error);
+}
+.odd-activity-actions {
+  display: flex;
+  gap: var(--size-4-2);
+  flex-shrink: 0;
+}
+.odd-activity-icon-button {
+  padding: var(--size-4-1) var(--size-4-2);
+}
+
+/* ---------- filter chips */
+.odd-activity-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-4);
+}
+.odd-activity-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  border-radius: 999px;
+  padding: 2px 10px;
+  height: auto;
+  font-size: var(--font-ui-small);
+  box-shadow: none;
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+.odd-activity-chip.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.odd-activity-chip-icon svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+.odd-activity-chip-count {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+}
+.odd-activity-chip.is-active .odd-activity-chip-count {
+  background: var(--text-on-accent);
+  color: var(--interactive-accent);
+}
+
+/* ---------- pinned mentions */
+.odd-activity-mentions {
+  border: 1px solid var(--interactive-accent);
+  border-radius: var(--radius-l);
+  padding: var(--size-4-3);
+  margin-bottom: var(--size-4-4);
+  background: color-mix(in srgb, var(--interactive-accent) 6%, var(--background-primary));
+}
+.odd-activity-mentions-title {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  font-weight: var(--font-semibold);
+  margin-bottom: var(--size-4-2);
+}
+.odd-activity-mention {
+  display: flex;
+  gap: var(--size-4-3);
+  align-items: flex-start;
+  padding: var(--size-4-2) 0;
+}
+.odd-activity-mention + .odd-activity-mention {
+  border-top: 1px solid var(--background-modifier-border);
+}
+.odd-activity-mention-actions {
+  display: flex;
+  gap: var(--size-4-2);
+  flex-shrink: 0;
+}
+.odd-activity-mention-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  font-size: var(--font-ui-small);
+}
+.odd-activity-mention-actions svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+
+/* ---------- feed */
+.odd-activity-day {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--size-4-2) 0 var(--size-4-1);
+  margin-top: var(--size-4-3);
+  background: var(--background-primary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.odd-activity-item {
+  position: relative;
+  display: flex;
+  gap: var(--size-4-3);
+  padding: var(--size-4-2) var(--size-4-3);
+  margin: 0 calc(-1 * var(--size-4-3));
+  border-radius: var(--radius-m);
+  border-left: 3px solid transparent;
+  opacity: 0.72;
+}
+.odd-activity-item:hover {
+  background: var(--background-modifier-hover);
+  opacity: 1;
+}
+.odd-activity-item.is-new {
+  opacity: 1;
+  border-left-color: var(--interactive-accent);
+  cursor: pointer;
+}
+.odd-activity-new-dot {
+  position: absolute;
+  top: var(--size-4-3);
+  right: var(--size-4-2);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+}
+.odd-activity-avatars {
+  display: flex;
+  flex-shrink: 0;
+}
+.odd-activity-avatars .odd-activity-avatar + .odd-activity-avatar {
+  margin-left: -8px;
+  box-shadow: 0 0 0 2px var(--background-primary);
+}
+.odd-activity-body {
+  flex: 1;
+  min-width: 0;
+}
+.odd-activity-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--size-4-2);
+}
+.odd-activity-name {
+  font-weight: var(--font-semibold);
+}
+.odd-activity-time {
+  margin-left: auto;
+  padding-right: var(--size-4-4);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+.odd-activity-summary {
+  color: var(--text-normal);
+  word-break: break-word;
+}
+.odd-activity-inline-icon {
+  display: inline-flex;
+  vertical-align: -2px;
+  margin-right: var(--size-4-1);
+  color: var(--text-muted);
+}
+.odd-activity-inline-icon svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+.odd-activity-toggle,
+.odd-activity-link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+  padding: 0;
+  height: auto;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.odd-activity-toggle:hover,
+.odd-activity-link-button:hover {
+  background: transparent;
+  color: var(--text-normal);
+}
+.odd-activity-toggle svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+.odd-activity-files {
+  margin-top: var(--size-4-1);
+  font-size: var(--font-ui-small);
+}
+.odd-activity-file {
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: baseline;
+  padding: 1px 0;
+}
+.odd-activity-file-status {
+  flex-shrink: 0;
+  width: 5.5em;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.odd-activity-file-status.is-A {
+  color: var(--color-green);
+}
+.odd-activity-file-status.is-D {
+  color: var(--color-red);
+}
+.odd-activity-file-link {
+  word-break: break-all;
+}
+.odd-activity-file-gone {
+  color: var(--text-faint);
+  text-decoration: line-through;
+  word-break: break-all;
+}
+.odd-activity-file-from {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+.odd-activity-versions {
+  margin: 2px 0;
+  padding-left: var(--size-4-6);
+  font-size: var(--font-ui-small);
+}
+.odd-activity-tag {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.odd-activity-quote {
+  margin: 2px 0;
+  padding-left: var(--size-4-2);
+  border-left: 2px solid rgba(var(--color-yellow-rgb), 0.7);
+  color: var(--text-muted);
+  font-style: italic;
+  font-size: var(--font-ui-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.odd-activity-message {
+  margin-top: 2px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text-muted);
+}
+.odd-activity-message.is-new {
+  color: var(--text-normal);
+}
+.odd-activity-message.mentions-me {
+  padding: 2px 6px;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+}
+.odd-activity-more {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+.odd-activity-empty {
+  margin: var(--size-4-6) 0;
+  color: var(--text-muted);
+  text-align: center;
+}
+.odd-activity-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--size-4-3);
+  margin-top: var(--size-4-6);
+  color: var(--text-faint);
+  font-size: var(--font-ui-small);
+}

@@ -43,6 +43,9 @@ Always works on `main` / `origin`: no branches, nothing to choose.
 ## For other plugins
 
 - `oddPushFiles(paths, message)`: commit + push only these files, no prompt (waits if busy).
+- `oddGitRead(args)`: runs a read-only git command (`log`, `show`, `rev-parse`, `rev-list`,
+  `merge-base`, `cat-file`, `config --get`) in the vault and returns `{code, stdout, stderr}`;
+  anything else is refused. Odd Activity reads the history with it. See `shared/src/git-sync.ts`.
 - After any push, calls `oddPushed()` on every plugin that has it (Odd Share publishes then).
   Both go through `pluginMethod` / `callPlugins` in `shared/`.
 

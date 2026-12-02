@@ -5,6 +5,10 @@
 // a canvas text card) also leave a readable marker `[💬id]` in that text; the plugin shows it as
 // a clickable badge. Whole-file comments and comments on canvas picture/file cards have no marker.
 
+import { MENTION_RE, mentionIds, mentionToken } from "@oddsidian/shared/comments";
+
+export { MENTION_RE, mentionIds, mentionToken, mentionsAsNames } from "@oddsidian/shared/comments";
+
 export const COMMENTS_DIR = ".comments";
 export const ARCHIVE_DIR = `${COMMENTS_DIR}/archive`;
 /** Resolved threads are deleted once they've been resolved for this long. */
@@ -163,18 +167,6 @@ function strings(v: unknown): string[] {
 
 // ---------------------------------------------------------------- mentions
 
-/** `<@ada-k3f9>`: a mention of an Odd Identity profile inside a message's text. */
-export const MENTION_RE = /<@([a-z0-9][a-z0-9-]{0,39})>/g;
-
-export function mentionToken(personId: string): string {
-  return `<@${personId}>`;
-}
-
-/** Profile ids mentioned in a text, in order, without repeats. */
-export function mentionIds(text: string): string[] {
-  return [...new Set(Array.from(text.matchAll(MENTION_RE), (m) => m[1]!))];
-}
-
 export type TextPart = { text: string } | { mention: string };
 
 /** A message's text cut into plain text and mentions, for drawing name pills. */
@@ -188,11 +180,6 @@ export function splitMentions(text: string): TextPart[] {
   }
   if (last < text.length) out.push({ text: text.slice(last) });
   return out;
-}
-
-/** The text with mentions written back as `@Name`, for tooltips and previews. */
-export function mentionsAsNames(text: string, nameOf: (id: string) => string): string {
-  return text.replace(MENTION_RE, (_, id: string) => `@${nameOf(id)}`);
 }
 
 /**

@@ -54,8 +54,9 @@ One JSON file per thread, so two people commenting at once never edit the same f
 
 A mention is stored in the text as `<@person-id>` (shown with the person's current name), and each
 message also lists them: `"mentions": ["sam-0a1b"]`, plus `"checkedBy": ["sam-0a1b"]` once ticked. Both
-are synced, so checks follow you to other computers. Public methods for other plugins (Odd Activity):
-`myId()`, `myOpenMentions()`, `checkMention(threadId, messageIndex, checked)`.
+are synced, so checks follow you to other computers. Other plugins (Odd Activity) use
+`oddComments()` (types in `shared/src/comments.ts`): every thread, my open mentions, check a mention,
+open a thread. The plugin calls `commentsChanged()` and `oddCommentThreadOpened(id)` on every plugin.
 
 `anchor` is `marker` (a `[💬id]` in the text of a note or canvas text card), `node` (a canvas
 card, `node` = its id), `cell` (an Odd Tables cell, `row` + `col` ids) or `file`. `path` is updated when files are renamed in Obsidian; when a
