@@ -12,8 +12,8 @@ What's already built, conventions and decisions: [README.md](README.md) and each
    0.1.1 + share site + Odd Manager 0.2.0 relay settings (steps in todo.md). Fix feedback.
 2. Share-site leftovers ([SHARE-SITE.md](SHARE-SITE.md) phase 4: zip downloads, render cache,
    code highlighting) → phases 5–6.
-3. **Presence** (user's pick): plan, protocol, roadmap and **open questions to ask first** in
-   [PRESENCE.md](PRESENCE.md). P0 (relay connection via Odd Manager) is done.
+3. **Presence**: built 2026-12-02 (P0–P4 + Odd Explorer badge API), untried in Obsidian: the
+   user tries it (todo.md "Try Odd Presence"), then fix feedback. Design: [PRESENCE.md](PRESENCE.md).
 4. The smaller items in todo.md ("Backlog").
 5. **git-sync conflict resolution UI** (§2).
 6. Backlog designs in §3: odd-doctor, big file warning, odd-activity, mentions.

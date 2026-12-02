@@ -1,9 +1,11 @@
-import { isPluginFile } from "@oddsidian/shared";
+import { PRESENCE_CLOSE, isPluginFile } from "@oddsidian/shared";
+import { upgradeWebSocket } from "@hono/node-server";
 import { type Context, Hono } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
 import { HTTPException } from "hono/http-exception";
 import { logger } from "hono/logger";
 import { tokenMatches, webhookSignatureOk } from "./auth";
+import type { HubSocket, PresenceHubs } from "./presence";
 import type { PluginRegistry } from "./registry";
 import { ShareSite } from "./site/site";
 import type { VaultMirror } from "./vault-mirror";
@@ -19,6 +21,8 @@ export function createApp(opts: {
   /** Global tokens (registry only). */
   teamTokens: string[];
   vaults?: VaultMirror[];
+  /** Presence hubs (WebSocket route); omitted in tests that don't need it. */
+  presence?: PresenceHubs;
   log?: boolean;
 }) {
   const app = new Hono();
@@ -91,6 +95,36 @@ export function createApp(opts: {
     void vault.sync();
     return c.json({ accepted: true }, 202);
   });
+
+  // ---- Presence (WebSocket). Auth is the first message: browsers can't send headers here.
+  const presence = opts.presence;
+  if (presence) {
+    app.get(
+      "/api/vaults/:vault/presence",
+      upgradeWebSocket((c) => {
+        const hub = presence.get(c.req.param("vault") ?? "");
+        let sock: HubSocket | null = null;
+        return {
+          onOpen(_event, ws) {
+            if (!hub) return ws.close(PRESENCE_CLOSE.unauthorized, "unauthorized");
+            sock = { send: (text) => ws.send(text), close: (code, reason) => ws.close(code, reason) };
+            hub.open(sock);
+          },
+          onMessage(event, ws) {
+            if (!hub || !sock) return;
+            if (typeof event.data !== "string") return ws.close(PRESENCE_CLOSE.badMessage, "text only");
+            hub.message(sock, event.data);
+          },
+          onClose() {
+            if (hub && sock) hub.close(sock);
+          },
+          onError() {
+            if (hub && sock) hub.close(sock);
+          }
+        };
+      })
+    );
+  }
 
   // ---- Share site: /<vault>/s/<slug>-<token>/… (after /api and /health) ----
   new ShareSite(vaults).register(app);

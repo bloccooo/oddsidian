@@ -110,6 +110,23 @@ export function pluginMethod<F extends (...args: never[]) => unknown>(app: App, 
   return null;
 }
 
+/** Calls the public method `name` on every enabled plugin that has one and collects the answers. */
+export function collectFromPlugins<T>(app: App, name: string): T[] {
+  const plugins = (app as unknown as { plugins?: { plugins?: Record<string, unknown> } }).plugins?.plugins ?? {};
+  const out: T[] = [];
+  for (const plugin of Object.values(plugins)) {
+    const fn = (plugin as Record<string, unknown> | null)?.[name];
+    if (typeof fn !== "function") continue;
+    try {
+      const v = fn.call(plugin) as T | null | undefined;
+      if (v !== null && v !== undefined) out.push(v);
+    } catch (e) {
+      console.warn(`[oddsidian] a plugin's ${name}() failed`, e);
+    }
+  }
+  return out;
+}
+
 /** Calls the public method `name` on every enabled plugin that has one (errors are logged). */
 export function callPlugins(app: App, name: string, ...args: unknown[]): void {
   const plugins = (app as unknown as { plugins?: { plugins?: Record<string, unknown> } }).plugins?.plugins ?? {};

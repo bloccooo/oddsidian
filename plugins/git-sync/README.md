@@ -16,7 +16,10 @@ Always works on `main` / `origin`: no branches, nothing to choose.
 - **Push only this file**: right-click a file or its tab menu, or the command.
 - **Status bar** = the current file's state: ✓ Synced, ● Not synced, ↑ Not pushed,
   ↓ Teammate changes, ! Conflict.
-- **File explorer** highlights unsynced files and their folders.
+- **File list**: unsynced files are coloured with a mark (A / M / ↑ / !), collapsed folders with
+  changes inside get a ●, teammates' changes to get a ↓. Drawn by Odd Explorer (needs it).
+- **For other plugins**: `oddUnsyncedFiles()` (not committed + not pushed) and an
+  `oddSyncStateChanged()` call on every plugin when that list changes (Odd Presence uses it).
 - Hidden folders of the other Odd plugins get readable labels and commit messages:
   `.comments/` ("update comments"), `.people/` ("Team profile", "update team profiles"),
   `.shares/` ("Share", "update shares").
@@ -40,8 +43,7 @@ Always works on `main` / `origin`: no branches, nothing to choose.
 
 ## Private APIs
 
-- Explorer highlights: a generated `<style>` keyed on the explorer's `data-path` attributes
-  (private DOM; fails silently if it changes).
+- File list marks: through Odd Explorer (which owns the private file list DOM).
 
 ## Tests
 

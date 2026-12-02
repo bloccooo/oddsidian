@@ -1,5 +1,24 @@
 # To do (share site, picked up 2026-11-30)
 
+## Try Odd Presence (built 2026-12-02)
+
+- [ ] `pnpm install` (the relay got the `ws` dependency; Claude couldn't install it from the sandbox).
+- [ ] Commit + push oddsidian (CI releases odd-explorer 0.4.0, odd-git-sync 0.3.0, odd-share
+      0.2.0, odd-identity 0.2.0, odd-presence 0.1.0).
+- [ ] `pnpm dev-relay`; in cembro, Odd Manager → relay URL `http://localhost:8787`, Update all,
+      tick **odd-presence** in the team plugins table, reload Obsidian.
+- [ ] Without presence yet: file list marks of Git Sync (A/M/↑, ● on _collapsed_ folders only
+      now) and Share's cloud still show (now drawn by Odd Explorer, at the right of the row).
+- [ ] People button at the bottom of the left ribbon shows your avatar; click → menu.
+- [ ] Settings → Odd Presence: status "Connected.", turn on **See yourself**: your avatar next to
+      the open page (title + file list), with a dot after you edit it; collapse its folder → avatar
+      on the folder. Wait out "Active for" (try 1 minute): the viewing avatar goes away.
+- [ ] Warnings need a second computer: clone cembro into a scratch folder, open it as another
+      vault, set up a **different** profile there, same relay settings. Edit a page in one
+      (don't sync) and open it in the other → banner; edit it there too → warning sign.
+- [ ] Stop Obsidian in one window: the other keeps showing its unsynced files, faded.
+- [ ] Before pushing cembro: relay URL back to `https://oddsidian.blocco.studio`.
+
 ## Try Odd Share locally (built 2026-11-30)
 
 Needs the local relay to have a clone of cembro, so the Gitea token steps below first.

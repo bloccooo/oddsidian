@@ -1,0 +1,60 @@
+/* ---- Next to the page title ---- */
+.odd-presence-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: var(--size-4-2);
+  flex-shrink: 0;
+}
+.odd-presence-avatar {
+  position: relative;
+  box-shadow: 0 0 0 1.5px var(--background-primary);
+}
+.odd-presence-avatar + .odd-presence-avatar {
+  margin-left: -5px;
+}
+.odd-presence-avatar.is-faded {
+  opacity: 0.45;
+}
+.odd-presence-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-orange);
+  box-shadow: 0 0 0 1.5px var(--background-primary);
+}
+.odd-presence-conflict {
+  display: inline-flex;
+  margin-left: var(--size-4-1);
+  color: var(--text-warning);
+}
+.odd-presence-conflict svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+/* ---- Banner under the page header: someone else has unsynced changes ---- */
+.odd-presence-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3);
+  background: rgba(var(--color-orange-rgb), 0.12);
+  border-bottom: 1px solid rgba(var(--color-orange-rgb), 0.35);
+  font-size: var(--font-ui-small);
+  flex-shrink: 0;
+}
+.odd-presence-banner-icon {
+  display: inline-flex;
+  color: var(--color-orange);
+}
+.odd-presence-banner-icon svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+.odd-presence-banner-text {
+  flex: 1;
+}

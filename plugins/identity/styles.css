@@ -37,3 +37,44 @@
   outline: 2px solid var(--text-normal);
   outline-offset: 1px;
 }
+
+/* ---- People button: bottom of the left ribbon ---- */
+.odd-people-button {
+  height: auto;
+  padding: 4px 0;
+}
+.odd-people-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.odd-people-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+  box-shadow: 0 0 0 2px var(--ribbon-background, var(--background-secondary));
+}
+/* Stacked: each one tucked a little under the previous one. */
+.odd-people-avatar + .odd-people-avatar {
+  margin-top: -6px;
+}
+.odd-people-avatar.is-idle {
+  opacity: 0.5;
+}
+.odd-people-avatar.is-offline {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+.odd-people-more {
+  margin-top: 2px;
+  font-size: 9px;
+  color: var(--text-muted);
+}

@@ -3,6 +3,7 @@ import { IDENTITY_CHANGED, type IdentityApi } from "@oddsidian/shared/identity";
 import { callPlugins, loadLocal } from "@oddsidian/shared/obsidian";
 import { type App, type EventRef, Notice, Plugin, PluginSettingTab, Setting, debounce } from "obsidian";
 import { type Draft, personName, renderProfileForm } from "./form";
+import { PeopleButton } from "./people-button";
 import { askSetup } from "./setup-modal";
 import { type Adapter, PeopleStore } from "./store";
 
@@ -13,6 +14,7 @@ const RESCAN_MS = 30_000;
 export default class IdentityPlugin extends Plugin {
   store!: PeopleStore;
   private ribbon!: HTMLElement;
+  private button!: PeopleButton;
   private ready = false;
   private settingTab!: IdentitySettingTab;
   private setupOpen: Promise<Person | null> | null = null;
@@ -29,6 +31,19 @@ export default class IdentityPlugin extends Plugin {
     );
     this.ribbon.addClass("odd-identity-missing");
     this.ribbon.hide();
+    // The real button lives at the bottom of the ribbon; the icon above is the fallback.
+    this.button = new PeopleButton(
+      {
+        app: this.app,
+        me: () => this.me(),
+        people: () => this.store.all(),
+        ready: () => this.ready,
+        setUp: () => void this.setUp(),
+        openSettings: () => (this.me() ? this.openSettings() : void this.setUp())
+      },
+      this.ribbon
+    );
+    this.registerEvent(this.app.workspace.on("layout-change", () => this.updateRibbon()));
 
     this.addCommand({
       id: "profile",
@@ -63,7 +78,16 @@ export default class IdentityPlugin extends Plugin {
     });
   }
 
+  override onunload() {
+    this.button?.destroy();
+  }
+
   // ------------------------------------------------------------ public API (see shared/identity)
+
+  /** Odd Presence has news: redraw the people button. */
+  oddPresenceChanged() {
+    this.updateRibbon();
+  }
 
   oddIdentity(): IdentityApi {
     return {
@@ -144,7 +168,7 @@ export default class IdentityPlugin extends Plugin {
 
   private updateRibbon() {
     // Hidden until the first scan, so it doesn't flash on startup.
-    this.ribbon.toggle(this.ready && !this.me());
+    this.button.render();
   }
 }
 

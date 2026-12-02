@@ -58,3 +58,34 @@ export function renderAvatar(parent: HTMLElement, d: PersonDisplay, size = 20): 
   });
   return el;
 }
+
+// ---------------------------------------------------------------- people button (presence)
+
+/**
+ * Odd Identity's people button (bottom of the left ribbon) shows who's around. Odd Presence
+ * answers `oddPresencePeople()` and calls `callPlugins(app, PRESENCE_CHANGED)` when it changes;
+ * without Odd Presence the button just shows you.
+ */
+export const PRESENCE_PEOPLE_METHOD = "oddPresencePeople";
+export const PRESENCE_CHANGED = "oddPresenceChanged";
+
+export interface PersonStatus {
+  /** Profile id. */
+  person: string;
+  /** This computer's own person ("see yourself", or another computer of yours). */
+  self: boolean;
+  status: "active" | "idle" | "offline";
+  /** One line for the menu, e.g. "Combat.md" or "2 files not synced". */
+  detail: string;
+  /** Opened when the line is clicked. */
+  file: string | null;
+}
+
+export interface PresencePeople {
+  /** Teammates to show, active first. */
+  people: PersonStatus[];
+  /** Plugin id of the presence settings tab. */
+  settingsTab: string;
+  /** Short connection state for the tooltip/menu, e.g. "Connected" or "Offline: relay not set up". */
+  connection: string;
+}

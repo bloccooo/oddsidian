@@ -171,3 +171,69 @@ body.odd-minimal-properties .metadata-container:not(:hover):not(:focus-within) .
 .odd-tidy-hidden {
   display: none !important;
 }
+
+/* ---- Badges after names in the file list (published by any Odd plugin) ---- */
+/* The extension tag (PNG, XLSX…) and the badges sit on the right. Only one element may take
+   the free space (margin-left: auto), otherwise it's split and the tag floats. */
+.nav-file-title[data-path] .nav-file-tag {
+  margin-left: auto;
+}
+.odd-badges {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 3px;
+  margin-left: auto;
+  padding-left: var(--size-4-1);
+}
+.nav-file-title:has(.nav-file-tag) .odd-badges {
+  margin-left: 0;
+}
+.odd-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+  user-select: none;
+}
+.odd-badge.is-faded {
+  opacity: 0.45;
+}
+.odd-badge.mod-text {
+  min-width: 1.5em;
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+}
+.odd-badge.mod-icon svg {
+  width: 0.9em;
+  height: 0.9em;
+}
+.odd-badge.mod-icon.is-filled svg {
+  fill: currentColor;
+}
+.odd-badge.mod-avatar {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  color: #fff;
+  font-size: 8px;
+  font-weight: 600;
+  box-shadow: 0 0 0 1.5px var(--background-secondary);
+}
+/* Several people on one row overlap a little. */
+.odd-badge.mod-avatar + .odd-badge.mod-avatar {
+  margin-left: -6px;
+}
+.odd-badge-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-orange);
+  box-shadow: 0 0 0 1.5px var(--background-secondary);
+}

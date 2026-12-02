@@ -15,7 +15,7 @@ through a secret link on the relay. Design: [SHARE-SITE.md](../../SHARE-SITE.md)
   away** (only that file, through Odd Git Sync), the relay publishes, the link is copied.
 - **Once shared**, the page's button becomes a solid accent cloud: click → the Shares panel,
   scrolled to that share, which flashes. Shared files and folders get the same cloud in the
-  file explorer.
+  file list (drawn by Odd Explorer).
 - **What visitors see is what's synced.** Publishing is automatic: after every push (Odd Git
   Sync tells Odd Share, which asks the relay to fetch; on the server the Gitea webhook does it
   too). No manual "Publish" in the panel.
@@ -44,7 +44,6 @@ through a secret link on the relay. Design: [SHARE-SITE.md](../../SHARE-SITE.md)
 - Share format, link helpers and reachability: `shared/src/shares.ts`; renderer:
   `shared/src/markdown.ts`; site: `relay/src/site/`.
 
-Private APIs used: the vault `raw` event (to notice teammates' share files), the explorer's
-`data-path` attributes (badges, via a generated `<style>`), `revealInFolder` of the file
+Private APIs used: the vault `raw` event (to notice teammates' share files), `revealInFolder` of the file
 explorer, `app.setting.open/openTabById` (guarded), the plugin registry through
 `pluginMethod`/`callPlugins`.

@@ -1,4 +1,6 @@
 import {
+  EXPLORER_BADGES_CHANGED,
+  type ExplorerDecorations,
   RELAY_CHANGED,
   type RelayConnection,
   SHARES_DIR,
@@ -10,7 +12,7 @@ import {
   shareUrl
 } from "@oddsidian/shared";
 import { identityApi } from "@oddsidian/shared/identity";
-import { openPluginSettings, pluginMethod, relayConnection, singleLeaf } from "@oddsidian/shared/obsidian";
+import { callPlugins, openPluginSettings, pluginMethod, relayConnection, singleLeaf } from "@oddsidian/shared/obsidian";
 import {
   type EventRef,
   FileView,
@@ -22,7 +24,7 @@ import {
   debounce,
   setIcon
 } from "obsidian";
-import { ExplorerBadges } from "./explorer";
+import { shareDecorations } from "./explorer";
 import { confirmModal, editShareDialog } from "./modals";
 import { publishNow, relayStatus } from "./relay";
 import { DEFAULT_SETTINGS, type ShareSettings, ShareSettingTab } from "./settings";
@@ -39,13 +41,12 @@ export default class SharePlugin extends Plugin {
   store!: ShareStore;
   /** Last answer of the relay about this vault (shown in the settings), null until asked. */
   relayState: { status: VaultStatus | null; error: string | null; checkedAt: number } | null = null;
-  private badges!: ExplorerBadges;
+  private unloaded = false;
   private headerActions = new Map<FileView, HTMLElement>();
 
   override async onload() {
     this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<ShareSettings> | null) };
     this.store = new ShareStore(this.app.vault.adapter as unknown as Adapter);
-    this.badges = new ExplorerBadges();
     this.addSettingTab(new ShareSettingTab(this.app, this));
     this.registerView(SHARES_VIEW_TYPE, (leaf) => new SharesView(leaf, this));
 
@@ -106,7 +107,8 @@ export default class SharePlugin extends Plugin {
   }
 
   override onunload() {
-    this.badges?.destroy();
+    this.unloaded = true;
+    callPlugins(this.app, EXPLORER_BADGES_CHANGED);
     for (const el of this.headerActions.values()) el.remove();
     this.headerActions.clear();
   }
@@ -116,6 +118,11 @@ export default class SharePlugin extends Plugin {
   }
 
   // ------------------------------------------------------------ hooks called by other Odd plugins
+
+  /** File list badges, drawn by Odd Explorer. */
+  oddExplorerBadges(): ExplorerDecorations {
+    return shareDecorations(this.unloaded ? [] : this.store.sharedPaths());
+  }
 
   /** Odd Git Sync pushed something: ask the relay to publish it (no webhook needed). */
   oddPushed() {
@@ -297,7 +304,7 @@ export default class SharePlugin extends Plugin {
   }
 
   refreshUi() {
-    this.badges.update(this.store.sharedPaths());
+    callPlugins(this.app, EXPLORER_BADGES_CHANGED);
     this.renderHeaderActions();
     for (const leaf of this.app.workspace.getLeavesOfType(SHARES_VIEW_TYPE)) {
       if (leaf.view instanceof SharesView) leaf.view.render();

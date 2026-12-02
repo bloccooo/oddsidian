@@ -1,4 +1,5 @@
 import { type App, Platform, Plugin, PluginSettingTab, Setting } from "obsidian";
+import { ExplorerBadges } from "./badges/controller";
 import { NewFileMenu } from "./create/controller";
 import { HiddenFiles } from "./hidden/controller";
 import { DEFAULT_HIDDEN_PATTERNS, parsePatterns } from "./hidden/plan";
@@ -28,6 +29,7 @@ export default class ExplorerPlugin extends Plugin {
   private hidden: HiddenFiles | null = null;
   private icons: PageIcons | null = null;
   private newFiles: NewFileMenu | null = null;
+  private badges: ExplorerBadges | null = null;
   tidy: TidyButtons | null = null;
 
   override async onload() {
@@ -36,6 +38,8 @@ export default class ExplorerPlugin extends Plugin {
 
     this.icons = new PageIcons(this);
     this.icons.load();
+    this.badges = new ExplorerBadges(this);
+    this.badges.load();
     this.newFiles = new NewFileMenu(this);
     this.newFiles.load();
     this.tidy = new TidyButtons(this);
@@ -52,9 +56,15 @@ export default class ExplorerPlugin extends Plugin {
   override onunload() {
     this.hidden?.unload();
     this.icons?.unload();
+    this.badges?.unload();
     this.newFiles?.unload();
     this.tidy?.unload();
     document.body.removeClass("odd-minimal-properties");
+  }
+
+  /** Public: another Odd plugin's file list badges changed (see shared/explorer-badges). */
+  oddExplorerBadgesChanged() {
+    this.badges?.collectSoon();
   }
 
   async persistSettings() {

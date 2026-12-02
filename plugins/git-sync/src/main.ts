@@ -1,9 +1,10 @@
+import { EXPLORER_BADGES_CHANGED, type ExplorerDecorations } from "@oddsidian/shared";
 import { identityApi } from "@oddsidian/shared/identity";
 import { callPlugins, singleLeaf } from "@oddsidian/shared/obsidian";
 import { FileSystemAdapter, Notice, Plugin, TFile, debounce } from "obsidian";
 import { suggestCommitMessage } from "./commit-message";
 import { askCommitMessage, confirmModal } from "./commit-modal";
-import { ExplorerHighlighter } from "./explorer";
+import { gitDecorations } from "./explorer";
 import { FILE_STATE_LABEL, type FileSyncState, fileSyncState, localUnsynced } from "./file-state";
 import { GitSyncError } from "./git/errors";
 import { GitRepo, type OpResult, type RepoState } from "./git/repo";
@@ -20,7 +21,8 @@ export default class GitSyncPlugin extends Plugin {
   private ribbon!: HTMLElement;
   private badge!: HTMLElement;
   private statusBar!: HTMLElement;
-  private explorer!: ExplorerHighlighter;
+  /** Last unsynced list announced to the other plugins (to only announce changes). */
+  private announced = "";
   private fetchTimer: number | null = null;
 
   override async onload() {
@@ -48,8 +50,6 @@ export default class GitSyncPlugin extends Plugin {
     this.statusBar = this.addStatusBarItem();
     this.statusBar.addClass("mod-clickable", "odd-git-sync-statusbar");
     this.statusBar.onclick = () => void this.openView();
-
-    this.explorer = new ExplorerHighlighter();
 
     this.addCommand({
       id: "sync",
@@ -113,7 +113,9 @@ export default class GitSyncPlugin extends Plugin {
 
   override onunload() {
     if (this.fetchTimer !== null) window.clearInterval(this.fetchTimer);
-    this.explorer?.destroy();
+    this.state = null;
+    callPlugins(this.app, EXPLORER_BADGES_CHANGED);
+    callPlugins(this.app, SYNC_STATE_CHANGED);
   }
 
   /** Name and email saved with changes: the Odd Identity profile first, else this plugin's settings. */
@@ -185,6 +187,20 @@ export default class GitSyncPlugin extends Plugin {
       return false;
     }
     return this.exclusive("Pushing", () => this.repo.pushFiles(paths, message));
+  }
+
+  /**
+   * Files with changes not on the server yet: not committed, or committed but not pushed
+   * (deleted files excluded). Odd Presence tells teammates. Called again after each
+   * `oddSyncStateChanged()` this plugin sends.
+   */
+  oddUnsyncedFiles(): string[] {
+    return this.state ? [...localUnsynced(this.state).keys()].sort() : [];
+  }
+
+  /** File list badges, drawn by Odd Explorer. */
+  oddExplorerBadges(): ExplorerDecorations {
+    return gitDecorations(this.state);
   }
 
   async discard(change: FileChange) {
@@ -284,10 +300,20 @@ export default class GitSyncPlugin extends Plugin {
   private render() {
     this.renderRibbon();
     this.renderStatusBar();
-    this.explorer.update(this.state);
+    this.announce();
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       if (leaf.view instanceof GitSyncView) leaf.view.setSyncData(this.state, this.lastError, this.busy);
     }
+  }
+
+  /** Tells Odd Explorer (badges) and Odd Presence (unsynced files) when something changed. */
+  private announce() {
+    const s = this.state;
+    const sig = s ? JSON.stringify([[...localUnsynced(s)], s.incoming]) : "";
+    if (sig === this.announced) return;
+    this.announced = sig;
+    callPlugins(this.app, EXPLORER_BADGES_CHANGED);
+    callPlugins(this.app, SYNC_STATE_CHANGED);
   }
 
   private renderRibbon() {
@@ -331,6 +357,9 @@ export default class GitSyncPlugin extends Plugin {
     this.render();
   }
 }
+
+/** Public method other plugins implement to hear about `oddUnsyncedFiles()` changes. */
+const SYNC_STATE_CHANGED = "oddSyncStateChanged";
 
 function sleep(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));

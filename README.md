@@ -93,7 +93,8 @@ plugins/table/      odd-table: .table files: small tables with tags, dates, sort
 plugins/edits/      odd-edits: / block menu, @ file links, selection toolbar, coloured text
 plugins/identity/   odd-identity: team profiles (name, initial, colour, email) used by the others (.people/)
 plugins/share/      odd-share: share pages/files/folders through a secret link on the relay (.shares/)
-relay/              Node service (Hono): plugin registry, vault clones, share site; presence next
+plugins/presence/   odd-presence: who's on which page, unsynced changes, warnings (relay WebSocket)
+relay/              Node service (Hono): plugin registry, vault clones, share site, presence hub
 shared/             TS types/helpers shared by plugins and relay (lock file, registry, shares, markdown)
 vault-template/     .gitignore, .gitattributes (LFS), shared .obsidian settings for the vault
 install.sh          the one-liner installer (Odd Manager + vault-template/), served from GitHub
@@ -189,6 +190,7 @@ pnpm build-relay-image    # same image CI builds
 | `GET /api/vaults/:vault`              | vault bearer | vault status: served commit, last pull, error |
 | `POST /api/vaults/:vault/sync`        | vault bearer | "Publish now": pull, then status              |
 | `POST /api/vaults/:vault/webhook`     | Gitea HMAC   | push to the branch → pull in background       |
+| `GET /api/vaults/:vault/presence`     | 1st message  | WebSocket: presence hub (PRESENCE.md)         |
 | `GET /:vault/s/:slug-:token/…`        | the link     | share site (`?raw=1`, `&download=1`)          |
 
 **Vaults.** One relay serves several vaults (design + roadmap: [SHARE-SITE.md](SHARE-SITE.md)).

@@ -12,10 +12,12 @@
   "dependencies": {
     "@hono/node-server": "2.1.11",
     "@oddsidian/shared": "workspace:*",
-    "hono": "4.13.23"
+    "hono": "4.13.23",
+    "ws": "8.23.1"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
+    "@types/ws": "8.18.2",
     "tsx": "4.23.15",
     "vitest": "5.1.2"
   }

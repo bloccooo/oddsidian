@@ -57,6 +57,18 @@ Hover above a page title → **Add icon**, pick an emoji (or right-click a page 
 saved in the page's `icon` property, shown big above the title and before the page name in the
 file list. The file name doesn't change, so links and git history stay clean.
 
+## Badges of the other Odd plugins
+
+Odd Explorer is the only plugin that draws in the file list. Other Odd plugins publish badges
+for files and folders, shown after the name in a fixed order: Odd Git Sync (A / M / ↑ / ! / ↓,
+coloured names), Odd Share (cloud), Odd Presence (teammates' avatars, warning sign). Collapsed
+folders show the badges of what's inside (a ● for unsynced changes, teammates' avatars).
+Without Odd Explorer those plugins still work, their badges just don't show in the file list.
+
+For plugins: a public `oddExplorerBadges(): ExplorerDecorations` method and
+`callPlugins(app, "oddExplorerBadgesChanged")` when it changes (types and merging in
+`shared/src/explorer-badges.ts`). Odd Explorer asks every plugin again then.
+
 ## Quiet properties
 
 The properties block at the top of pages is shown small and faded until you hover it, and
@@ -69,5 +81,6 @@ Showing hidden files uses a private Obsidian function (`vault.onChange`); placin
 swap of `fileManager.getNewFileParent` and the private `fileManager.createNewFolder` on button clicks and the core New note / New folder
 commands, via `app.commands.executeCommand`), hiding the canvas icon and the
 auto-reveal button reads Obsidian's left bar and file list internals; the click handling,
-icon placement and paste target read the file list's internal HTML. They're guarded and fail
+icon placement, paste target and badges read the file list's internal HTML (`data-path`,
+`.nav-folder.is-collapsed`; badges are re-applied with a MutationObserver). They're guarded and fail
 silently, but an Obsidian update can break them.

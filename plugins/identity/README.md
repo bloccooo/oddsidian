@@ -13,7 +13,10 @@ changes) and, later, presence (who has which page open).
   The id never changes (renaming yourself keeps your old comments linked to you).
 - **Which profile is me** is remembered on each computer (local storage `odd-identity:me`),
   never in the vault.
-- **No profile yet** → a warning button (person with a cross) on the left ribbon opens
+- **People button** at the bottom of the left ribbon: your avatar, stacked with the teammates
+  Odd Presence sees (idle ones faded, offline ones grey). Click → who's on which page (click a
+  line to open it), Edit my profile, Presence settings. Without Odd Presence it just shows you.
+- **No profile yet** → the people button is a warning (person with a cross) and opens
   "Who are you?": pick your existing profile ("This is me", for a second computer) or create
   one. The fields are prefilled with the name/email already typed in Odd Comments / Odd Git
   Sync. The same form is in _Settings → Odd Identity_, with the team list.
@@ -28,6 +31,9 @@ changes) and, later, presence (who has which page open).
 - `personDisplay(app, { id, name })` → name, initial, colour (profile by id, else by name,
   else the stored name with a colour derived from it); `renderAvatar(parentEl, display, size)`.
 - Implement a public `oddIdentityChanged()` method to redraw when a profile changes.
+- People button: Odd Presence answers `oddPresencePeople(): PresencePeople` and calls
+  `oddPresenceChanged()` on every plugin when it changes.
 
-Private APIs used: the vault `raw` event, `app.setting.open/openTabById` (guarded),
+Private APIs used: the vault `raw` event, the left ribbon's `.side-dock-settings` (people button;
+if missing, a normal ribbon icon for setup only), `app.setting.open/openTabById` (guarded),
 the plugin registry through `pluginMethod`/`callPlugins`.
