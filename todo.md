@@ -1,12 +1,12 @@
 # To do (share site, picked up 2026-11-30)
 
-## Odd Files 0.5.0 = File Views + File Info merged (done 2026-12-02)
+## Odd Files 0.5.1 = File Views + File Info merged (done 2026-12-02)
 
 New plugin `odd-files` (folder `plugins/files/`); `odd-file-views` and `odd-file-info` are retired
 (`shared/src/retired.ts`). Odd Manager 0.2.3 turns off retired plugins before enabling the others,
 so the old and new ones never run together.
 
-- [ ] Commit + push (CI releases odd-files 0.5.0 and odd-manager 0.2.3).
+- [ ] Commit + push (CI releases odd-files 0.5.1; 0.5.0 never showed in GitHub's release list).
 - [ ] In cembro: Odd Manager → update the manager first, reload Obsidian → pin **odd-files** in
       the table → **Remove** on the Odd File Views and Odd File Info rows → push cembro.
 - [ ] Check: code file, spreadsheet, SVG, 3D model, HTML, `.figma` (also `![[x.figma]]` in a note)
