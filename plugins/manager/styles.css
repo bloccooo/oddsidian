@@ -19,3 +19,18 @@
   font-size: var(--font-ui-smaller);
   color: var(--text-faint);
 }
+.odd-manager-self-update {
+  margin-bottom: var(--size-4-4);
+  padding: 0 var(--size-4-3);
+  border: 1px solid var(--interactive-accent);
+  border-left-width: 4px;
+  border-radius: var(--radius-m);
+  background-color: hsla(var(--interactive-accent-hsl), 0.1);
+}
+.odd-manager-self-update .setting-item {
+  border-top: none;
+}
+.odd-manager-self-update .setting-item-name {
+  font-weight: var(--font-semibold);
+  color: var(--text-accent);
+}

@@ -1,6 +1,6 @@
 import { MANAGER_PLUGIN_ID, TESTED_OBSIDIAN_VERSION, compareVersions, shortCommit } from "@oddsidian/shared";
-import { type App, Notice, PluginSettingTab, Setting, apiVersion } from "obsidian";
-import type ManagerPlugin from "./main";
+import { type App, type ButtonComponent, Notice, PluginSettingTab, Setting, apiVersion } from "obsidian";
+import type { default as ManagerPlugin, PluginStatus } from "./main";
 
 /** Saved in data.json, which is committed: shared by the whole team. No secrets here. */
 export interface ManagerSettings {
@@ -36,9 +36,17 @@ export class ManagerSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
+  /** Top of the tab: "Odd Manager x.y.z is available", filled once the registry is fetched. */
+  private updateEl!: HTMLElement;
+  private tableEl!: HTMLElement;
+  private refreshButton?: ButtonComponent;
+  /** Bumped on each refresh so a slow, older refresh can't overwrite a newer one. */
+  private refreshRun = 0;
+
   override display(): void {
     const { containerEl } = this;
     containerEl.empty();
+    this.updateEl = containerEl.createDiv();
 
     const same = compareVersions(apiVersion, TESTED_OBSIDIAN_VERSION) === 0;
     const version = new Setting(containerEl)
@@ -56,14 +64,17 @@ export class ManagerSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Pinned versions")
       .setDesc("Pinned versions live in .obsidian/team-plugins.json. Push it after changes so teammates get them.")
-      .addButton((b) => b.setButtonText("Refresh").onClick(() => void this.loadTable(tableEl)))
+      .addButton((b) => {
+        this.refreshButton = b;
+        b.setButtonText("Refresh").onClick(() => void this.refresh());
+      })
       .addButton((b) =>
         b
           .setButtonText("Install now")
           .setTooltip("Install the pinned versions on this computer (doesn't change the lock file)")
           .onClick(async () => {
             await this.plugin.installFromLockfile(true);
-            await this.loadTable(tableEl);
+            await this.refresh();
           })
       )
       .addButton((b) =>
@@ -73,12 +84,13 @@ export class ManagerSettingTab extends PluginSettingTab {
           .setCta()
           .onClick(async () => {
             await this.plugin.updateAll();
-            await this.loadTable(tableEl);
+            await this.refresh();
           })
       );
 
-    const tableEl = containerEl.createDiv();
-    void this.loadTable(tableEl);
+    this.tableEl = containerEl.createDiv();
+    new Setting(this.tableEl).setName("Team plugins").setDesc("Loading…");
+    void this.refresh();
   }
 
   /** The Relay section: one connection used by every Odd plugin that needs the relay. */
@@ -168,9 +180,13 @@ export class ManagerSettingTab extends PluginSettingTab {
       );
   }
 
-  private async loadTable(el: HTMLElement) {
-    el.empty();
-    new Setting(el).setName("Team plugins").setDesc("Loading…");
+  /**
+   * Fetches the registry, then swaps in the new update banner and table in one go.
+   * The old table stays on screen while checking, so the layout doesn't jump.
+   */
+  private async refresh() {
+    const run = ++this.refreshRun;
+    this.refreshButton?.setDisabled(true).setButtonText("Checking…");
     let registryError = "";
     try {
       await this.plugin.fetchRegistry();
@@ -178,20 +194,39 @@ export class ManagerSettingTab extends PluginSettingTab {
       registryError = e instanceof Error ? e.message : String(e);
     }
     const rows = await this.plugin.status();
-    el.empty();
+    if (run !== this.refreshRun) return;
+    this.refreshButton?.setDisabled(false).setButtonText("Refresh");
+
+    this.updateEl.replaceChildren(...this.renderSelfUpdate());
+    const next = createDiv();
+    this.renderTable(next, rows, registryError);
+    this.tableEl.replaceChildren(...Array.from(next.childNodes));
+  }
+
+  /** The accented "new manager available" banner, or nothing. */
+  private renderSelfUpdate(): Node[] {
+    const self = this.plugin.registry?.plugins[MANAGER_PLUGIN_ID]?.latest;
+    if (!self || compareVersions(self, this.plugin.manifest.version) <= 0) return [];
+    const box = createDiv({ cls: "odd-manager-self-update" });
+    new Setting(box)
+      .setName(`Odd Manager ${self} is available`)
+      .setDesc(
+        `You have ${this.plugin.manifest.version}. Update the manager first, then the other plugins. ` +
+          "The manager is saved in the vault, so push after updating."
+      )
+      .addButton((b) =>
+        b
+          .setButtonText("Update manager")
+          .setCta()
+          .onClick(() => void this.plugin.updateSelf(self))
+      );
+    return [box];
+  }
+
+  private renderTable(el: HTMLElement, rows: PluginStatus[], registryError: string) {
     if (registryError) {
       const row = new Setting(el).setName("Couldn't reach the relay").setDesc(registryError);
       row.descEl.addClass("mod-warning");
-    }
-
-    const self = this.plugin.registry?.plugins[MANAGER_PLUGIN_ID]?.latest;
-    if (self && compareVersions(self, this.plugin.manifest.version) > 0) {
-      new Setting(el)
-        .setName(`Odd Manager ${self} is available`)
-        .setDesc(
-          `You have ${this.plugin.manifest.version}. The manager is committed in the vault, so push after updating.`
-        )
-        .addButton((b) => b.setButtonText("Update manager").onClick(() => void this.plugin.updateSelf(self)));
     }
 
     const table = el.createEl("table", { cls: "odd-manager-table" });
@@ -200,7 +235,7 @@ export class ManagerSettingTab extends PluginSettingTab {
     for (const r of rows) {
       const tr = table.createEl("tr");
       if (r.retired !== undefined) {
-        this.retiredRow(tr, r.id, r.retired, r.locked, r.installed, el);
+        this.retiredRow(tr, r.id, r.retired, r.locked, r.installed);
         continue;
       }
       tr.createEl("td", { text: r.id });
@@ -217,7 +252,7 @@ export class ManagerSettingTab extends PluginSettingTab {
         } catch (e) {
           new Notice(e instanceof Error ? e.message : String(e));
         }
-        await this.loadTable(el);
+        await this.refresh();
       };
     }
     if (rows.length === 0) new Setting(el).setName("Team plugins").setDesc("No team plugins published yet.");
@@ -229,8 +264,7 @@ export class ManagerSettingTab extends PluginSettingTab {
     id: string,
     reason: string,
     locked: string | undefined,
-    installed: string | undefined,
-    el: HTMLElement
+    installed: string | undefined
   ) {
     tr.addClass("odd-manager-retired");
     const name = tr.createEl("td", { text: id });
@@ -247,7 +281,7 @@ export class ManagerSettingTab extends PluginSettingTab {
       } catch (e) {
         new Notice(e instanceof Error ? e.message : String(e));
       }
-      await this.loadTable(el);
+      await this.refresh();
     };
   }
 }

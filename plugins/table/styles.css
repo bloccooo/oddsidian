@@ -689,8 +689,9 @@ body.odd-table-resizing {
 input.odd-table-pill-input,
 input.odd-table-pill-input:focus {
   height: 18px;
-  padding: 0 2px;
+  padding: 0 var(--size-2-3);
   border: none;
+  border-radius: 999px;
   background: var(--background-primary);
   font-size: var(--font-ui-smaller);
 }

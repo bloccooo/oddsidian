@@ -11,7 +11,8 @@ every teammate runs the same plugins at the same versions.
   from the lock. It only ever touches `odd-*` plugins.
 - Settings: a table of team plugins with pin/unpin, **Install now**, **Update all** (bump the
   lock to the latest releases, then install; push the vault so everyone gets them) and a
-  self-update button for the manager itself.
+  self-update banner for the manager itself, shown at the very top of the tab when a newer
+  manager is out. **Refresh** keeps the old table on screen until the new one is ready.
 - **Retired plugins** (`RETIRED_PLUGINS` in `shared/src/retired.ts`, e.g. `odd-xlsx`, now part
   of Odd File Views) are hidden from the table unless they're still pinned or installed on this
   computer. Then the row says why and has a **Remove** button (unpin, turn off, delete its
