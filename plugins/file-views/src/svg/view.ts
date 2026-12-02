@@ -1,4 +1,5 @@
 import { FileView, type TFile, type WorkspaceLeaf, debounce } from "obsidian";
+import type { Backdrops } from "../backdrop";
 import { CODE_VIEW_TYPE } from "../code/view";
 
 export const SVG_VIEW_TYPE = "odd-svg";
@@ -11,7 +12,12 @@ export class SvgView extends FileView {
   private img: HTMLImageElement | null = null;
   private actualSize = false;
 
-  constructor(leaf: WorkspaceLeaf) {
+  private stage: HTMLElement | null = null;
+
+  constructor(
+    leaf: WorkspaceLeaf,
+    private readonly backdrops: Backdrops
+  ) {
     super(leaf);
   }
 
@@ -33,6 +39,8 @@ export class SvgView extends FileView {
 
   override async onOpen() {
     this.contentEl.addClass("odd-svg-view");
+    this.stage = this.contentEl.createDiv({ cls: "odd-svg-stage" });
+    this.backdrops.attach(this, this.stage);
     this.addAction("code", "Edit the code", () => {
       if (this.file) void this.leaf.setViewState({ type: CODE_VIEW_TYPE, state: { file: this.file.path } });
     });
@@ -45,6 +53,10 @@ export class SvgView extends FileView {
     );
   }
 
+  override async onClose() {
+    this.backdrops.detach(this);
+  }
+
   override async onLoadFile(file: TFile) {
     await super.onLoadFile(file);
     this.actualSize = false;
@@ -52,25 +64,24 @@ export class SvgView extends FileView {
   }
 
   override async onUnloadFile(file: TFile) {
-    this.contentEl.empty();
+    this.stage?.empty();
     this.img = null;
     await super.onUnloadFile(file);
   }
 
   private render() {
     const file = this.file;
-    if (!file) return;
-    const el = this.contentEl;
-    el.empty();
-    const stage = el.createDiv({ cls: "odd-svg-stage" });
+    const stage = this.stage;
+    if (!file || !stage) return;
+    stage.empty();
     // The resource URL changes with the file's modified time, so a saved file isn't cached.
     this.img = stage.createEl("img", {
       cls: "odd-svg-img",
       attr: { src: this.app.vault.getResourcePath(file), alt: file.name, draggable: "false" }
     });
     this.img.onerror = () => {
-      el.empty();
-      el.createDiv({
+      stage.empty();
+      stage.createDiv({
         cls: "odd-svg-error",
         text: "This picture can't be shown. The file may be broken: use the code button (top right) to look at it."
       });

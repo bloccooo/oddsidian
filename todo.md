@@ -1,5 +1,15 @@
 # To do (share site, picked up 2026-11-30)
 
+## Odd File Views 0.4.1: background button (done 2026-12-02)
+
+Pictures and 3D models now sit on the page colour; a paint bucket button (top right) cycles page
+colour → checkerboard → black → white, on SVGs, 3D models and Obsidian's own picture tabs.
+
+- [ ] Commit + push oddsidian (CI releases odd-file-views 0.4.1), Odd Manager → **Update all**.
+- [ ] Check: a transparent PNG, an SVG and a 3D model each show the button; clicking it changes
+      all open tabs at once; it's remembered after a restart; turning File Views off removes the
+      button from picture tabs.
+
 ## Odd File Views 0.4.0: 3D models (done 2026-12-02)
 
 `.glb .gltf .fbx .obj .stl .dae` open in a 3D viewer (three.js, loaded on first use).

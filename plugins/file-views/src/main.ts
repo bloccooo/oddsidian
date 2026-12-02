@@ -6,6 +6,7 @@ import { nameFromFigmaUrl, safeFileName, serializeFigmaFile } from "./figma/file
 import { registerFigmaEmbed } from "./figma/embed";
 import { FIGMA_VIEW_TYPE, FigmaLinkModal, FigmaView } from "./figma/view";
 import { HTML_VIEW_TYPE, HtmlView } from "./html/view";
+import { Backdrops } from "./backdrop";
 import { MODEL_EXTENSIONS } from "./model/formats";
 import { MODEL_VIEW_TYPE, ModelView } from "./model/view";
 import { SHEET_EXTENSIONS, SHEET_VIEW_TYPE, SheetView } from "./sheet/view";
@@ -15,6 +16,7 @@ import { DEFAULT_SETTINGS, type FileViewsSettings, FileViewsSettingTab } from ".
 
 export default class FileViewsPlugin extends Plugin {
   override settings: FileViewsSettings = DEFAULT_SETTINGS;
+  readonly backdrops = new Backdrops(this.app);
 
   override async onload() {
     this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<FileViewsSettings> | null) };
@@ -36,12 +38,14 @@ export default class FileViewsPlugin extends Plugin {
 
     // .svg belongs to Obsidian's image view: take it over (private registry, guarded) and give it
     // back when this plugin is turned off. If that fails, SVGs open in Obsidian's image view.
-    this.registerView(SVG_VIEW_TYPE, (leaf) => new SvgView(leaf));
+    this.registerView(SVG_VIEW_TYPE, (leaf) => new SvgView(leaf, this.backdrops));
     const giveBackSvg = takeOverExtension(this.viewRegistry(), "svg", "image", SVG_VIEW_TYPE);
     if (giveBackSvg) this.register(giveBackSvg);
     else console.warn("[odd-file-views] Couldn't take over .svg files; they open in Obsidian's image view.");
 
-    this.registerView(MODEL_VIEW_TYPE, (leaf) => new ModelView(leaf));
+    this.registerView(MODEL_VIEW_TYPE, (leaf) => new ModelView(leaf, this.backdrops));
+    // Background button on pictures (ours and Obsidian's own) and 3D models.
+    this.backdrops.watchImageViews((unhook) => this.register(unhook));
     this.claim(MODEL_EXTENSIONS, MODEL_VIEW_TYPE);
 
     this.claim(["html", "htm"], HTML_VIEW_TYPE);

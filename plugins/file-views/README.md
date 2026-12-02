@@ -46,7 +46,7 @@ Tests use a normal import instead (`vitest.config.ts` → `test/lazy/`).
 
 ## SVG pictures
 
-`.svg` files open as a picture on a checkerboard (so transparent parts show). Click the picture
+`.svg` files open as a picture. Click the picture
 for its actual size, click again to fit the window. The **code** button opens the SVG in the code
 editor, **Show the picture** goes back; saving reloads the picture. The picture is shown as an
 image, not inside the page, so scripts or links inside an SVG never run. Double-click in the file
@@ -73,6 +73,14 @@ line shows triangles, parts and animations. Saving the file in another app reloa
 
 three.js 0.187 and its loaders load on first use, like SheetJS (`lazy:three` →
 `src/model/three-lib.ts`). One WebGL context per open 3D tab, freed when the tab closes.
+
+## Background behind pictures and 3D models
+
+SVGs, 3D models and Obsidian's own picture tabs (png, jpg, webp…) get a **paint bucket** button at
+the top right. It switches the background behind the picture: page colour (default) →
+checkerboard → black → white, handy for transparent pictures. The choice applies to every such
+tab and is remembered on this device only (local storage). Adding the button to Obsidian's own
+picture tabs uses only public APIs (`getLeavesOfType("image")`, `addAction`).
 
 ## HTML sketches
 

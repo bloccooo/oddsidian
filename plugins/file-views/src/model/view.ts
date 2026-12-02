@@ -1,4 +1,5 @@
 import { FileView, TFile, type WorkspaceLeaf, debounce, setIcon } from "obsidian";
+import type { Backdrops } from "../backdrop";
 import { MODEL_EXTENSIONS } from "./formats";
 import { loadModel } from "./load";
 import { type ModelStats, ModelViewer } from "./viewer";
@@ -14,7 +15,10 @@ export class ModelView extends FileView {
   /** Bumped on every load, so a slow load that's been replaced is dropped. */
   private loadId = 0;
 
-  constructor(leaf: WorkspaceLeaf) {
+  constructor(
+    leaf: WorkspaceLeaf,
+    private readonly backdrops: Backdrops
+  ) {
     super(leaf);
   }
 
@@ -38,6 +42,7 @@ export class ModelView extends FileView {
     this.contentEl.addClass("odd-model-view");
     this.stage = this.contentEl.createDiv({ cls: "odd-model-stage" });
     this.footer = this.contentEl.createDiv({ cls: "odd-model-footer" });
+    this.backdrops.attach(this, this.stage);
     this.addAction("rotate-ccw", "Back to the starting view", () => this.viewer?.resetView());
     // Saving the file (in another app) reloads the model.
     const reload = debounce(() => void this.showFile(), 500, true);
@@ -49,6 +54,7 @@ export class ModelView extends FileView {
   }
 
   override async onClose() {
+    this.backdrops.detach(this);
     this.loadId++;
     this.viewer?.dispose();
     this.viewer = null;
