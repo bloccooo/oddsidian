@@ -170,7 +170,7 @@ Conventions:
 - **Code colouring** uses our own tokenizer emitting `odd-tok-*` classes
   (`plugins/files/src/code/tokenize.ts`). CodeMirror's `HighlightStyle` does NOT show in
   Obsidian (version mismatch); don't go back to it.
-- Before handing back a change: `pnpm format && pnpm lint && pnpm test && pnpm build-plugins`.
+- Before handing back a change: `pnpm format && pnpm lint && pnpm test:changed && pnpm build-plugins`.
 
 ## Releasing plugins
 
@@ -228,8 +228,11 @@ with `ODDSIDIAN_REF=my-branch`.
 
 ## Tests
 
-`pnpm test`. git-sync's tests run real git against a bare remote and two clones
-(needs `git` and `git-lfs` installed).
+`pnpm test` runs everything (CI does this). `pnpm test:changed` runs only the packages with
+uncommitted changes (new files included) plus those depending on them: a change to `shared/`
+or to root config (`package.json`, lockfile, `tsconfig.base.json`) tests everything.
+git-sync's tests run real git against a bare remote and two clones (needs `git` and
+`git-lfs` installed) and take a few minutes; the rest take seconds.
 
 ## Decisions
 
