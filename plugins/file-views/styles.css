@@ -401,11 +401,17 @@
 .odd-backdrop.odd-backdrop-none {
   background: var(--background-primary);
 }
+/* Black and white get a frame in the opposite colour, so you can tell them from the page colour
+   (a dark theme is almost black). Outline, not border: it's drawn over the 3D canvas too. */
 .odd-backdrop.odd-backdrop-black {
   background: #000;
+  outline: 2px solid #fff;
+  outline-offset: -2px;
 }
 .odd-backdrop.odd-backdrop-white {
   background: #fff;
+  outline: 2px solid #000;
+  outline-offset: -2px;
 }
 .odd-backdrop.odd-backdrop-checkers {
   background-color: #fff;

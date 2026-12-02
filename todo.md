@@ -1,5 +1,10 @@
 # To do (share site, picked up 2026-11-30)
 
+## Odd File Views 0.4.2: frames on black/white backgrounds (done 2026-12-02)
+
+- [ ] Commit + push (CI releases 0.4.2), **Update all**. Check black shows a white frame and white a
+      black frame, on a PNG, an SVG and a 3D model (the frame must show over the 3D view too).
+
 ## Odd File Views 0.4.1: background button (done 2026-12-02)
 
 Pictures and 3D models now sit on the page colour; a paint bucket button (top right) cycles page

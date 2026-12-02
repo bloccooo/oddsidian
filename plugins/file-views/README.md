@@ -78,7 +78,8 @@ three.js 0.187 and its loaders load on first use, like SheetJS (`lazy:three` →
 
 SVGs, 3D models and Obsidian's own picture tabs (png, jpg, webp…) get a **paint bucket** button at
 the top right. It switches the background behind the picture: page colour (default) →
-checkerboard → black → white, handy for transparent pictures. The choice applies to every such
+checkerboard → black (with a thin white frame) → white (with a thin black frame), handy for
+transparent pictures; the frames make black and white easy to tell from the page colour. The choice applies to every such
 tab and is remembered on this device only (local storage). Adding the button to Obsidian's own
 picture tabs uses only public APIs (`getLeavesOfType("image")`, `addAction`).
 
