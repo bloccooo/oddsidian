@@ -1,4 +1,5 @@
 import { type App, Modal, Setting } from "obsidian";
+import { attachMentionPicker, mentionablePeople } from "./mentions";
 
 export interface ComposeResult {
   text: string;
@@ -44,8 +45,14 @@ export class ComposeModal extends Modal {
 
     const area = contentEl.createEl("textarea", {
       cls: "odd-comment-input",
-      attr: { placeholder: "Write a comment…", rows: "4" }
+      attr: {
+        placeholder: mentionablePeople(this.app).length
+          ? "Write a comment… (@ to mention someone)"
+          : "Write a comment…",
+        rows: "4"
+      }
     });
+    attachMentionPicker(this.app, area);
     const send = () => {
       const text = area.value.trim();
       if (!text) return;

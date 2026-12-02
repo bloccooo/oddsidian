@@ -233,3 +233,84 @@
   width: 100%;
   resize: vertical;
 }
+
+/* ---------- mentions */
+.odd-comments-ribbon {
+  position: relative;
+}
+.odd-comments-ribbon-badge:empty {
+  display: none;
+}
+.odd-comments-ribbon-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 8px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+.odd-mention {
+  --odd-mention-color: var(--interactive-accent);
+  padding: 0 4px;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--odd-mention-color) 18%, transparent);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+}
+.odd-mention.is-checked::after {
+  content: " ✓";
+  color: var(--text-muted);
+  font-weight: normal;
+}
+.odd-mention-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  margin-top: var(--size-4-1);
+  padding: 2px 8px;
+  height: auto;
+  font-size: var(--font-ui-smaller);
+}
+.odd-mention-check svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+.odd-mention-check:not(.is-checked) {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.odd-mention-check.is-checked {
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-muted);
+}
+.odd-mention-picker {
+  position: fixed;
+  z-index: var(--layer-popover);
+}
+.odd-mention-item {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+.odd-mention-item-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 600;
+  flex-shrink: 0;
+}

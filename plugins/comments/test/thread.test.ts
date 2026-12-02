@@ -4,17 +4,24 @@ import {
   appendMarker,
   canvasNodeWithMarker,
   editCanvasNodeText,
+  encodeMentions,
   findMarkers,
   isExpired,
   makeQuote,
   markerInsertion,
+  mentionIds,
+  mentionQuery,
+  mentionsAsNames,
   newId,
+  openMentions,
   parseThread,
   parseThreadPath,
   removeMarker,
   renamedPath,
   serializeThread,
+  setChecked,
   sortForFile,
+  splitMentions,
   stripMarkers,
   type Thread
 } from "../src/thread";
@@ -237,5 +244,76 @@ describe("table cell anchors", () => {
 
   it("falls back to a file comment without a row", () => {
     expect(parseThread('{"id":"abc123","path":"a.table","anchor":"cell","messages":[]}')!.anchor).toBe("file");
+  });
+});
+
+describe("mentions", () => {
+  const people = [
+    { id: "ada-k3f9", name: "Ada" },
+    { id: "ada-l-0001", name: "Ada Lovelace" },
+    { id: "sam-0a1b", name: "Sam" }
+  ];
+
+  it("turns typed @names into tokens, longest name first, at word boundaries", () => {
+    expect(encodeMentions("@Ada Lovelace and @ada, see this", people)).toBe("<@ada-l-0001> and <@ada-k3f9>, see this");
+    expect(encodeMentions("@Adam hi", people)).toBe("@Adam hi");
+    expect(encodeMentions("mail me at x@Sam.io", people)).toBe("mail me at x@Sam.io");
+    expect(encodeMentions("(@Sam)", people)).toBe("(<@sam-0a1b>)");
+    expect(encodeMentions("no people", [])).toBe("no people");
+  });
+
+  it("lists and splits mentions", () => {
+    const text = "Hi <@sam-0a1b> and <@ada-k3f9>, <@sam-0a1b>!";
+    expect(mentionIds(text)).toEqual(["sam-0a1b", "ada-k3f9"]);
+    expect(splitMentions("Hi <@sam-0a1b>!")).toEqual([{ text: "Hi " }, { mention: "sam-0a1b" }, { text: "!" }]);
+    expect(mentionsAsNames(text, (id) => id.split("-")[0]!)).toBe("Hi @sam and @ada, @sam!");
+  });
+
+  it("finds the @query being typed", () => {
+    expect(mentionQuery("Hey @Ad")).toEqual({ start: 4, query: "Ad" });
+    expect(mentionQuery("@")).toEqual({ start: 0, query: "" });
+    expect(mentionQuery("Hey @Ada Lo")).toEqual({ start: 4, query: "Ada Lo" });
+    expect(mentionQuery("mail x@y")).toBeNull();
+    expect(mentionQuery("Hey @Ada is here")).toBeNull();
+  });
+
+  it("stores mentions and checks in the file", () => {
+    const t = thread({
+      messages: [
+        {
+          author: "Alex",
+          at: "2026-11-01T10:00:00.000Z",
+          text: "<@sam-0a1b> look",
+          mentions: ["sam-0a1b"],
+          checkedBy: ["sam-0a1b"]
+        }
+      ]
+    });
+    const json = serializeThread(t);
+    expect(JSON.parse(json).messages[0]).toEqual({
+      author: "Alex",
+      at: "2026-11-01T10:00:00.000Z",
+      text: "<@sam-0a1b> look",
+      mentions: ["sam-0a1b"],
+      checkedBy: ["sam-0a1b"]
+    });
+    expect(parseThread(json)).toEqual(t);
+  });
+
+  it("keeps a mention open until ✓, even after a reply; resolving closes it", () => {
+    const t = thread({
+      messages: [
+        { author: "Alex", at: "2026-11-01T10:00:00.000Z", text: "<@sam-0a1b> look" },
+        { author: "Sam", authorId: "sam-0a1b", at: "2026-11-01T11:00:00.000Z", text: "on it" }
+      ]
+    });
+    expect(openMentions([t], "sam-0a1b").map((m) => m.index)).toEqual([0]);
+    expect(openMentions([t], "ada-k3f9")).toEqual([]);
+    const checked = setChecked(t, 0, "sam-0a1b", true);
+    expect(checked.messages[0]!.checkedBy).toEqual(["sam-0a1b"]);
+    expect(openMentions([checked], "sam-0a1b")).toEqual([]);
+    const undone = setChecked(checked, 0, "sam-0a1b", false);
+    expect(undone.messages[0]!.checkedBy).toBeUndefined();
+    expect(openMentions([{ ...t, resolved: { by: "Alex", at: "2026-11-02T00:00:00.000Z" } }], "sam-0a1b")).toEqual([]);
   });
 });

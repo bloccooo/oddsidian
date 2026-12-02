@@ -17,7 +17,12 @@ export interface CommentMessage {
   authorId?: string;
   /** ISO date. */
   at: string;
+  /** Text as written; mentions are stored as `<@personId>` (see MENTION_RE). */
   text: string;
+  /** Odd Identity ids mentioned in `text` (kept next to it so other plugins needn't parse). */
+  mentions?: string[];
+  /** Mentioned people who ticked ✓ "checked" on this message. */
+  checkedBy?: string[];
 }
 
 /**
@@ -97,6 +102,10 @@ export function parseThread(text: string, fallbackId?: string): Thread | null {
       text: msg.text
     };
     if (typeof msg.authorId === "string" && msg.authorId) message.authorId = msg.authorId;
+    const mentions = mentionIds(message.text);
+    if (mentions.length) message.mentions = mentions;
+    const checked = strings(msg.checkedBy);
+    if (checked.length) message.checkedBy = checked;
     messages.push(message);
   }
   const anchor: Anchor =
@@ -135,12 +144,137 @@ export function serializeThread(t: Thread): string {
       ? { by: t.resolved.by, byId: t.resolved.byId, at: t.resolved.at }
       : { by: t.resolved.by, at: t.resolved.at };
   }
-  out.messages = t.messages.map((m) =>
-    m.authorId
-      ? { author: m.author, authorId: m.authorId, at: m.at, text: m.text }
-      : { author: m.author, at: m.at, text: m.text }
-  );
+  out.messages = t.messages.map((m) => {
+    const o: Record<string, unknown> = { author: m.author };
+    if (m.authorId) o.authorId = m.authorId;
+    o.at = m.at;
+    o.text = m.text;
+    const mentions = mentionIds(m.text);
+    if (mentions.length) o.mentions = mentions;
+    if (m.checkedBy?.length) o.checkedBy = m.checkedBy;
+    return o;
+  });
   return `${JSON.stringify(out, null, 2)}\n`;
+}
+
+function strings(v: unknown): string[] {
+  return Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && x !== ""))] : [];
+}
+
+// ---------------------------------------------------------------- mentions
+
+/** `<@ada-k3f9>`: a mention of an Odd Identity profile inside a message's text. */
+export const MENTION_RE = /<@([a-z0-9][a-z0-9-]{0,39})>/g;
+
+export function mentionToken(personId: string): string {
+  return `<@${personId}>`;
+}
+
+/** Profile ids mentioned in a text, in order, without repeats. */
+export function mentionIds(text: string): string[] {
+  return [...new Set(Array.from(text.matchAll(MENTION_RE), (m) => m[1]!))];
+}
+
+export type TextPart = { text: string } | { mention: string };
+
+/** A message's text cut into plain text and mentions, for drawing name pills. */
+export function splitMentions(text: string): TextPart[] {
+  const out: TextPart[] = [];
+  let last = 0;
+  for (const m of text.matchAll(MENTION_RE)) {
+    if (m.index > last) out.push({ text: text.slice(last, m.index) });
+    out.push({ mention: m[1]! });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last) });
+  return out;
+}
+
+/** The text with mentions written back as `@Name`, for tooltips and previews. */
+export function mentionsAsNames(text: string, nameOf: (id: string) => string): string {
+  return text.replace(MENTION_RE, (_, id: string) => `@${nameOf(id)}`);
+}
+
+/**
+ * What the person typed (`@Ada Lovelace`, picked from the list or typed by hand) → stored text
+ * (`<@ada-k3f9>`). Longest names first, so "@Ada Lovelace" wins over "@Ada"; case-insensitive;
+ * the name must end at a word boundary ("@Adam" isn't Ada).
+ */
+export function encodeMentions(text: string, people: { id: string; name: string }[]): string {
+  const named = people.filter((p) => p.name.trim()).sort((a, b) => b.name.length - a.name.length);
+  if (!named.length || !text.includes("@")) return text;
+  let out = "";
+  let i = 0;
+  while (i < text.length) {
+    const at = text.indexOf("@", i);
+    if (at === -1) break;
+    out += text.slice(i, at);
+    const before = at > 0 ? text[at - 1]! : "";
+    const rest = text.slice(at + 1);
+    const p = /[\p{L}\p{N}_]/u.test(before)
+      ? undefined
+      : named.find((x) => {
+          const n = x.name.trim();
+          return (
+            rest.slice(0, n.length).toLowerCase() === n.toLowerCase() && !/^[\p{L}\p{N}_]/u.test(rest.slice(n.length))
+          );
+        });
+    if (p) {
+      out += mentionToken(p.id);
+      i = at + 1 + p.name.trim().length;
+    } else {
+      out += "@";
+      i = at + 1;
+    }
+  }
+  return out + text.slice(i);
+}
+
+/** The `@query` being typed right before the caret (start of text or after a space), if any. */
+export function mentionQuery(before: string): { start: number; query: string } | null {
+  const m = /(^|\s)@([^\s@]{0,30}(?: [^\s@]{0,30})?)$/u.exec(before);
+  if (!m) return null;
+  return { start: m.index + m[1]!.length, query: m[2]! };
+}
+
+export interface OpenMention {
+  thread: Thread;
+  /** Index of the message in `thread.messages`. */
+  index: number;
+  message: CommentMessage;
+}
+
+/**
+ * Mentions of `personId` still waiting for them: in an open thread and not ticked ✓.
+ * Only an explicit ✓ (or resolving the thread) closes a mention; a reply doesn't. Oldest first.
+ */
+export function openMentions(threads: Thread[], personId: string): OpenMention[] {
+  const out: OpenMention[] = [];
+  for (const thread of threads) {
+    if (thread.resolved) continue;
+    thread.messages.forEach((message, index) => {
+      if (mentionIds(message.text).includes(personId) && !message.checkedBy?.includes(personId)) {
+        out.push({ thread, index, message });
+      }
+    });
+  }
+  return out.sort((a, b) => a.message.at.localeCompare(b.message.at));
+}
+
+/** The thread with `personId` added to (or removed from) one message's `checkedBy`. */
+export function setChecked(t: Thread, index: number, personId: string, checked: boolean): Thread {
+  return {
+    ...t,
+    messages: t.messages.map((m, i) => {
+      if (i !== index) return m;
+      const rest = (m.checkedBy ?? []).filter((id) => id !== personId);
+      const next = checked ? [...rest, personId] : rest;
+      const out: CommentMessage = { ...m };
+      if (next.length) out.checkedBy = next;
+      else delete out.checkedBy;
+      return out;
+    })
+  };
 }
 
 // ---------------------------------------------------------------- markers

@@ -11,6 +11,8 @@ export interface MarkerHost {
   openThread(id: string): void;
   /** The author's current name (from their profile when there is one). */
   authorName(m: CommentMessage): string;
+  /** The message text for a tooltip (mentions as "@Name"). */
+  plainText(m: CommentMessage): string;
 }
 
 /** Dispatched to every editor when threads change, so badges update their counts. */
@@ -28,7 +30,7 @@ export function createBadge(host: MarkerHost, id: string): HTMLElement {
     if (t.resolved) el.addClass("is-resolved");
     if (t.messages.length > 1) el.createSpan({ cls: "odd-comment-badge-count", text: String(t.messages.length) });
     const first = t.messages[0];
-    if (first) el.setAttr("aria-label", `${host.authorName(first)}: ${first.text.slice(0, 200)}`);
+    if (first) el.setAttr("aria-label", `${host.authorName(first)}: ${host.plainText(first).slice(0, 200)}`);
   }
   el.addEventListener("mousedown", (e) => {
     // Don't move the cursor into the marker (that would reveal the raw text).

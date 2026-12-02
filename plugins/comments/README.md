@@ -20,6 +20,12 @@ Notes to teammates that get dealt with and then disappear.
   comments): _This page_ shows the threads of the open file, in page order, with a reply box
   (Enter sends, Shift+Enter new line) and ✓ _Resolve_. _All open_ shows the same cards for every
   unresolved comment in the vault, grouped by file. Click a card to jump to the commented spot.
+- **Mentions**: type `@` in a new comment or a reply and pick a teammate (Odd Identity profiles; typing
+  the full name by hand works too). Their name shows as a coloured pill. For them the mention stays
+  **open** until they click **✓ Mark as checked** under that message (undoable), or the comment is
+  resolved. Replying doesn't close it. Open mentions are listed under **For you** in the panel and
+  counted on the 💬 ribbon button (which then opens _For you_). A ✓ after a name in a pill means that
+  person checked it.
 - **Resolve** removes the 💬 mark from the page and moves the thread to the resolved list (under
   _Resolved_ in the panel, with _Reopen_). Resolved threads are deleted after a month (checked when
   Obsidian starts).
@@ -45,6 +51,11 @@ One JSON file per thread, so two people commenting at once never edit the same f
   "messages": [{ "author": "Alex", "at": "2026-11-29T10:00:00.000Z", "text": "How tall?" }]
 }
 ```
+
+A mention is stored in the text as `<@person-id>` (shown with the person's current name), and each
+message also lists them: `"mentions": ["sam-0a1b"]`, plus `"checkedBy": ["sam-0a1b"]` once ticked. Both
+are synced, so checks follow you to other computers. Public methods for other plugins (Odd Activity):
+`myId()`, `myOpenMentions()`, `checkMention(threadId, messageIndex, checked)`.
 
 `anchor` is `marker` (a `[💬id]` in the text of a note or canvas text card), `node` (a canvas
 card, `node` = its id), `cell` (an Odd Tables cell, `row` + `col` ids) or `file`. `path` is updated when files are renamed in Obsidian; when a

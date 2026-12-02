@@ -37,15 +37,22 @@ import {
   canvasNodeWithMarker,
   editCanvasNodeText,
   findMarkers,
+  encodeMentions,
   makeQuote,
   markerInsertion,
+  mentionIds,
+  mentionsAsNames,
+  openMentions,
   markerRemovalRange,
   markerText,
   removeMarker,
   renamedPath,
+  setChecked,
   type CommentMessage,
+  type OpenMention,
   type Thread
 } from "./thread";
+import { mentionablePeople } from "./mentions";
 import { COMMENTS_VIEW_TYPE, CommentsView } from "./view";
 
 const AUTHOR_KEY = "odd-comments:author";
@@ -67,6 +74,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
   store!: ThreadStore;
   private headerActions = new Map<FileView, HTMLElement>();
   private ribbon!: HTMLElement;
+  private ribbonBadge!: HTMLElement;
   private readonly refreshSoon = debounce(() => this.refreshUi(), 100, true);
   private readonly repairSoon = debounce(() => void this.repairOrphans(), 2000, true);
 
@@ -78,7 +86,14 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     this.registerEditorExtension(commentMarkers(this));
     this.registerMarkdownPostProcessor((el) => renderMarkers(el, this));
 
-    this.ribbon = this.addRibbonIcon("message-square", "Comments", () => void this.openPanel({ all: true }));
+    // With mentions waiting for me, the ribbon shows how many and opens "For you".
+    this.ribbon = this.addRibbonIcon(
+      "message-square",
+      "Comments",
+      () => void this.openPanel(this.myOpenMentions().length ? { mine: true } : { all: true })
+    );
+    this.ribbon.addClass("odd-comments-ribbon");
+    this.ribbonBadge = this.ribbon.createSpan({ cls: "odd-comments-ribbon-badge" });
     this.addCommands();
     this.addMenus();
 
@@ -132,6 +147,36 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
 
   authorName(m: CommentMessage): string {
     return personDisplay(this.app, { id: m.authorId, name: m.author }).name;
+  }
+
+  plainText(m: CommentMessage): string {
+    return mentionsAsNames(m.text, (id) => personDisplay(this.app, { id }).name);
+  }
+
+  // ------------------------------------------------------------ mentions (public: Odd Activity uses these)
+
+  /** This device's Odd Identity profile id; null without a profile (then nobody can mention you). */
+  myId(): string | null {
+    return identityApi(this.app)?.me()?.id ?? null;
+  }
+
+  /** Mentions of me still waiting for a ✓, oldest first. */
+  myOpenMentions(): OpenMention[] {
+    const me = this.myId();
+    return me ? openMentions(this.store.open(), me) : [];
+  }
+
+  /** Ticks (or unticks) ✓ on a message that mentions me. Synced: stored in the thread file. */
+  async checkMention(threadId: string, index: number, checked: boolean) {
+    const me = this.myId();
+    const t = this.store.get(threadId);
+    if (!me || !t || !t.messages[index]) return;
+    await this.store.save(setChecked(t, index, me, checked));
+  }
+
+  /** "@Ada" typed in a box → `<@ada-k3f9>` stored. */
+  private encode(text: string): string {
+    return encodeMentions(text, mentionablePeople(this.app));
   }
 
   // ------------------------------------------------------------ identity
@@ -216,6 +261,11 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     });
     this.addCommand({ id: "show", name: "Show this page's comments", callback: () => void this.openPanel({}) });
     this.addCommand({
+      id: "show-mine",
+      name: "Show comments where I'm mentioned",
+      callback: () => void this.openPanel({ mine: true })
+    });
+    this.addCommand({
       id: "show-all",
       name: "Show all open comments",
       callback: () => void this.openPanel({ all: true })
@@ -292,7 +342,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
       path,
       anchor: "file",
       created: now,
-      messages: [{ ...authorFields(first), at: now, text: first.text }],
+      messages: [withMentions({ ...authorFields(first), at: now, text: this.encode(first.text) })],
       ...extra
     };
   }
@@ -371,7 +421,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     if (!t) return false;
     const author = await this.ensureAuthor();
     if (!author) return false;
-    const message = { ...authorFields(author), at: new Date().toISOString(), text };
+    const message = withMentions({ ...authorFields(author), at: new Date().toISOString(), text: this.encode(text) });
     const next: Thread = { ...t, messages: [...t.messages, message] };
     await this.store.save(next);
     return true;
@@ -438,13 +488,14 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
 
   // ------------------------------------------------------------ navigation
 
-  async openPanel(opts: { thread?: string; all?: boolean }) {
+  async openPanel(opts: { thread?: string; all?: boolean; mine?: boolean }) {
     const leaf = await singleLeaf(this.app, COMMENTS_VIEW_TYPE);
     if (!leaf) return;
     await this.app.workspace.revealLeaf(leaf);
     const view = leaf.view;
     if (!(view instanceof CommentsView)) return;
     if (opts.thread) await view.focusThread(opts.thread);
+    else if (opts.mine) view.showMine();
     else if (opts.all) view.showAll();
     else await view.setFile(this.app.workspace.getActiveFile()?.path ?? null);
   }
@@ -540,7 +591,10 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     this.decorateCanvases();
     callPlugins(this.app, "commentsChanged");
     const open = this.store.open().length;
-    this.ribbon.setAttr("aria-label", open ? `Comments (${open} open)` : "Comments");
+    const mine = this.myOpenMentions().length;
+    this.ribbonBadge.setText(mine ? String(mine) : "");
+    const parts = [open ? `${open} open` : "", mine ? `${mine} for you` : ""].filter(Boolean);
+    this.ribbon.setAttr("aria-label", parts.length ? `Comments (${parts.join(", ")})` : "Comments");
   }
 
   private decorateCanvases() {
@@ -608,6 +662,12 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     if (open) await this.openPanel({});
     else await this.commentOnFile(file);
   }
+}
+
+/** Sets `mentions` from the text (the file keeps both, for other plugins). */
+function withMentions(m: CommentMessage): CommentMessage {
+  const ids = mentionIds(m.text);
+  return ids.length ? { ...m, mentions: ids } : m;
 }
 
 /** Just the author fields, in file order (no stray `authorId: undefined`). */
@@ -678,6 +738,12 @@ class CommentsSettingTab extends PluginSettingTab {
         "The Comments panel (💬 in the left ribbon) shows the open page's comments and all open comments; click one to jump to it. " +
           "Resolve a comment when it's dealt with: its mark disappears from the page, and it's deleted for " +
           "good after a month."
+      );
+    new Setting(containerEl)
+      .setName("Mention a teammate")
+      .setDesc(
+        "Type @ in a comment and pick a name. They see it under For you in the Comments panel, and as a " +
+          "number on the 💬 button, until they tick ✓ Mark as checked on that message (or the comment is resolved)."
       );
     new Setting(containerEl)
       .setName("Where comments are kept")

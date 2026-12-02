@@ -1,12 +1,13 @@
 import { personDisplay, renderAvatar } from "@oddsidian/shared/identity";
 import { ItemView, TFile, type WorkspaceLeaf, setIcon } from "obsidian";
 import { enterSends } from "./compose";
+import { attachMentionPicker, renderMessageText } from "./mentions";
 import type CommentsPlugin from "./main";
-import { markerText, sortForFile, timeAgo, type Thread } from "./thread";
+import { markerText, mentionIds, openMentions, sortForFile, timeAgo, type Thread } from "./thread";
 
 export const COMMENTS_VIEW_TYPE = "odd-comments";
 
-type Mode = "page" | "all";
+type Mode = "page" | "mine" | "all";
 
 /** Right-sidebar panel: the open page's threads (reply, resolve), or every open comment. */
 export class CommentsView extends ItemView {
@@ -92,6 +93,11 @@ export class CommentsView extends ItemView {
     this.render();
   }
 
+  showMine() {
+    this.mode = "mine";
+    this.render();
+  }
+
   render() {
     const root = this.contentEl;
     // Keep what's being typed (and where) across re-renders.
@@ -101,6 +107,8 @@ export class CommentsView extends ItemView {
         ? { id: active.dataset.id, start: active.selectionStart, end: active.selectionEnd }
         : null;
     const scroll = root.scrollTop;
+    // The "@" list belongs to a textarea that's about to be redrawn.
+    for (const el of Array.from(document.body.querySelectorAll(".odd-mention-picker"))) el.remove();
     root.empty();
 
     const tabs = root.createDiv({ cls: "odd-comments-tabs" });
@@ -114,9 +122,17 @@ export class CommentsView extends ItemView {
       };
     };
     tab("page", "This page");
+    const me = this.plugin.myId();
+    if (me) {
+      const mine = this.plugin.myOpenMentions().length;
+      tab("mine", mine ? `For you (${mine})` : "For you");
+    } else if (this.mode === "mine") {
+      this.mode = "all";
+    }
     tab("all", openCount ? `All open (${openCount})` : "All open");
 
     if (this.mode === "page") this.renderPage(root);
+    else if (this.mode === "mine") this.renderMine(root);
     else this.renderAll(root);
 
     root.scrollTop = scroll;
@@ -201,7 +217,7 @@ export class CommentsView extends ItemView {
       }
       card.addClass("is-focused");
       // On "This page", a whole-page comment is already "shown"; elsewhere, open its file.
-      if (t.anchor !== "file" || this.mode === "all") void this.plugin.jumpTo(t);
+      if (t.anchor !== "file" || this.mode !== "page") void this.plugin.jumpTo(t);
     });
 
     const head = card.createDiv({ cls: "odd-comment-card-head" });
@@ -228,7 +244,7 @@ export class CommentsView extends ItemView {
     }
 
     const now = new Date();
-    for (const m of t.messages) {
+    t.messages.forEach((m, index) => {
       const msg = card.createDiv({ cls: "odd-comment-message" });
       const meta = msg.createDiv({ cls: "odd-comment-meta" });
       const who = personDisplay(this.app, { id: m.authorId, name: m.author });
@@ -239,8 +255,24 @@ export class CommentsView extends ItemView {
         text: timeAgo(m.at, now),
         attr: { "aria-label": m.at ? new Date(m.at).toLocaleString() : "" }
       });
-      msg.createDiv({ cls: "odd-comment-text", text: m.text });
-    }
+      renderMessageText(this.app, msg.createDiv({ cls: "odd-comment-text" }), m.text, m.checkedBy);
+      const me = this.plugin.myId();
+      if (me && !t.resolved && mentionIds(m.text).includes(me)) {
+        const done = m.checkedBy?.includes(me) ?? false;
+        const btn = msg.createEl("button", { cls: "odd-mention-check" });
+        btn.toggleClass("is-checked", done);
+        setIcon(btn.createSpan(), done ? "check-check" : "check");
+        btn.createSpan({ text: done ? "Checked (undo)" : "Mark as checked" });
+        btn.setAttr(
+          "aria-label",
+          done ? "You checked this mention. Click to undo." : "You were mentioned here. Tick when you've dealt with it."
+        );
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          void this.plugin.checkMention(t.id, index, !done);
+        };
+      }
+    });
     if (t.resolved) {
       const resolver =
         t.resolved.by || t.resolved.byId
@@ -255,8 +287,9 @@ export class CommentsView extends ItemView {
 
     const area = card.createEl("textarea", {
       cls: "odd-comment-reply",
-      attr: { placeholder: "Reply…", rows: "1", "data-id": t.id }
+      attr: { placeholder: "Reply… (@ to mention someone)", rows: "1", "data-id": t.id }
     });
+    attachMentionPicker(this.app, area);
     area.value = this.drafts.get(t.id) ?? "";
     const grow = () => {
       area.style.height = "auto";
@@ -277,6 +310,34 @@ export class CommentsView extends ItemView {
         this.render();
       });
     });
+  }
+
+  // ------------------------------------------------------------ for you
+
+  /** Threads where someone mentioned me and I haven't ticked ✓ yet, oldest mention first. */
+  private renderMine(root: HTMLElement) {
+    const me = this.plugin.myId();
+    const waiting = me ? openMentions(this.plugin.store.open(), me) : [];
+    root.createDiv({
+      cls: "odd-comments-hint",
+      text: "Comments where someone mentioned you. Tick ✓ Mark as checked on the message once you've dealt with it."
+    });
+    if (!waiting.length) {
+      root.createDiv({ cls: "odd-comments-empty", text: "Nobody's waiting on you. All done!" });
+      return;
+    }
+    const seen = new Set<string>();
+    for (const { thread } of waiting) {
+      if (seen.has(thread.id)) continue;
+      seen.add(thread.id);
+      const file = this.app.vault.getFileByPath(thread.path);
+      const group = root.createDiv({ cls: "odd-comments-group" });
+      const title = group.createDiv({ cls: "odd-comments-group-title" });
+      title.createSpan({ text: file ? file.basename : (thread.path.split("/").pop() ?? thread.path) });
+      const folder = thread.path.includes("/") ? thread.path.slice(0, thread.path.lastIndexOf("/")) : "";
+      if (folder) title.createSpan({ cls: "odd-comments-group-folder", text: folder });
+      this.card(group, thread, thread.path === this.filePath ? this.fileText : null);
+    }
   }
 
   // ------------------------------------------------------------ all open

@@ -16,7 +16,7 @@ What's already built, conventions and decisions: [README.md](README.md) and each
    user tries it (todo.md "Try Odd Presence"), then fix feedback. Design: [PRESENCE.md](PRESENCE.md).
 4. The smaller items in todo.md ("Backlog").
 5. **git-sync conflict resolution UI** (§2).
-6. Backlog designs in §3: odd-doctor, big file warning, odd-activity, mentions.
+6. Backlog designs in §3: odd-doctor, big file warning, odd-activity (mentions are built).
 7. **Odd Claude**: Claude Code chat panel (§4).
 8. Manager: third-party community plugins pinned in the lock file and installed by the manager;
    anything unlisted gets disabled ("no plugin drift").
@@ -66,18 +66,42 @@ important is wrong. Each check = one `Setting` row: ✓ / ⚠ / ✗, plain-langu
 "Big file: X is 350 MB. Everyone will have to download it. Push anyway / Leave it out (keep it
 unsynced)". Optionally a hard cap.
 
-**Odd Activity `odd-activity`** (medium). Recap of what happened, newest first, grouped by day
-and person ("Ada · today: edited Combat.md, added 12 pictures in Art/Concepts, commented on
-Level 2"). Events: file edits/new/deleted/renamed (`git log --name-status`, authors → Odd Identity),
-comments (from `.comments/`), shares, settings changes (lock bumps = "plugins updated"), profile
-changes. "Since you last looked" marker (last seen commit per device, localStorage). Click → open
-the file (later: its diff). To decide: side panel vs full tab, how far back, collapsing small commits.
+**Odd Activity `odd-activity`** (medium; agreed 2026-12-02; **needs mentions first**). A full tab
+"what happened", **in time order, newest first**. Opens at startup (personal setting, on by
+default) and from a left-ribbon button.
+- **Pinned on top**: only your **open mentions** (with their ✓). Everything else is one timeline.
+- **Timeline items**: comments (new threads + replies, from `.comments/`), plugin & settings
+  updates (lock-file diff → "Odd Table 0.3 → 0.4"; `.obsidian` changes → "shared settings
+  changed"), file add/delete/edit/rename (`git log --name-status -M`). Authors: commit email →
+  Odd Identity `email`, then `github`, then the raw git name. Ignored: `.people/` (profile changes),
+  git-sync housekeeping, shares.
+- **File changes are grouped by person + work session**: a session continues until the person
+  pauses for more than **~7 h** (so 11pm–4am is one session). One collapsed summary per session
+  ("edited Combat, Level 2 · added 12 pictures in Art/Concepts"), placed at the session's **last**
+  change; click to expand. Day headers follow that end time.
+  - A session running **longer than a day** is cut into one summary per day at that point.
+  - **"Mark all as seen" cuts open sessions**: what you saw stays one (seen) summary; their later
+    changes start a new session. These cut points live only in the local cache, so rebuilding the
+    cache loses them (sessions regroup from git alone). Accepted.
+- **Filter chips** at the top: All · Comments & mentions · Plugins & settings · Files.
+- **How far back depends on density**: walk back until ~N file changes (setting: less / normal /
+  more, default ~1000), at least 7 days, at most 6 months (setting). "Show older" goes further.
+- **New vs seen**: nothing ever leaves the feed; seen items just lose the "new" look (slightly
+  greyed). "Mark all as seen" button; clicking an item (or opening its comment thread anywhere)
+  marks it seen. Ribbon button gets a dot while anything is unseen. "New" = **arrived** since,
+  not written since: the seen point is a commit hash (`git log seen..HEAD`), comments keep a seen
+  message count per thread. Per device, not synced. Mentions only go away through their own ✓.
+- **Personal settings live on the device** (localStorage), not in `data.json` (committed, shared):
+  open at startup, show my own activity, amount of history.
+- **Ephemeral cache** in `.obsidian/plugins/odd-activity/cache.json` (already gitignored): parsed
+  commits inside the window only; refresh reads just new commits, prunes what falls out. Never a
+  permanent log. Refresh after each Sync pull and on window focus. Desktop only (needs git):
+  move git-sync's git helpers to `shared/` rather than copying them.
+- Click → open the file / jump to the comment thread; deleted files greyed. Later: open the diff.
 
-**Mentions in comments** (medium, part of odd-comments). `@` in a reply picks a teammate; stored
-as `mentions: [id]`, shown as a coloured name pill. A mention is **open for you** until you reply
-in that thread or **check it** (✓, undoable; `checkedBy: [id]` per message, so it syncs).
-Resolving the thread clears its mentions. **Left ribbon "@" icon with a count, only while you have
-open mentions** → comments panel filtered to "For you".
+**Mentions in comments**: built 2026-12-02 in odd-comments 0.2.0 (see its README), untried in
+Obsidian. Change from the first design: a reply does **not** close a mention, only ✓ (or resolving);
+the count is a badge on the existing 💬 ribbon button (opens "For you"), not a separate "@" icon.
 
 ---
 

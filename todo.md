@@ -63,6 +63,14 @@ first time a spreadsheet is opened. `.svg` files now open as a picture with a co
       ↔ **Show the picture**, edit + save in the code view reloads the picture, double-click opens
       the default app. Turn File Views off → SVGs open in Obsidian's image view again.
 
+## Try mentions (odd-comments 0.2.0, built 2026-12-02)
+
+- [ ] Commit + push oddsidian (CI releases odd-comments 0.2.0); in cembro, Odd Manager → Update all.
+- [ ] In a reply, type `@` → teammates list (↑ ↓, Enter/Tab picks, Esc closes); send → coloured pill.
+- [ ] Mention yourself: 💬 ribbon shows a count and opens _For you_; ✓ Mark as checked clears it,
+      _Checked (undo)_ brings it back; resolving the comment clears it too.
+- [ ] Badge tooltip on a page's 💬 mark shows `@Name`, not `<@id>`.
+
 ## Try Odd Presence (built 2026-12-02)
 
 - [ ] `pnpm install` (the relay got the `ws` dependency; Claude couldn't install it from the sandbox).
