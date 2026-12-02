@@ -1,0 +1,9 @@
+{
+  "id": "odd-agent",
+  "name": "Odd Agent",
+  "version": "0.1.0",
+  "minAppVersion": "1.8.0",
+  "description": "Chat with Claude Code about your vault, in the right sidebar.",
+  "author": "blocco",
+  "isDesktopOnly": true
+}

@@ -83,6 +83,9 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
 - **Edits**: type `/` at the start of a line to add a heading, list, checkbox, callout, table, Figma
   preview or gallery. Type `@` and part of a file name to link that file. Select text for a toolbar:
   bold, italic, headings, highlight and text colours, footnotes, callouts…
+- **Agent**: chat with Claude about the vault in the right sidebar (robot button in the left bar).
+  It uses Claude Code on your computer with your own Claude account; the panel shows how to set it
+  up. Claude reads and changes notes without asking, asks before running commands, and never syncs.
 
 ## What's in this repo
 
@@ -97,6 +100,7 @@ plugins/images/     odd-images: drag-to-resize pictures in notes, added pictures
 plugins/table/      odd-table: .table files: small tables with tags, dates, sort/filter/group
 plugins/edits/      odd-edits: / block menu, @ file links, selection toolbar, coloured text
 plugins/activity/   odd-activity: the Activity tab (git history + comments, summed up per work session)
+plugins/agent/      odd-agent: Claude Code chat panel (Claude Agent SDK, the teammate's own `claude`)
 plugins/identity/   odd-identity: team profiles (name, initial, colour, email) used by the others (.people/)
 plugins/share/      odd-share: share pages/files/folders through a secret link on the relay (.shares/)
 plugins/presence/   odd-presence: who's on which note, unsynced changes, warnings (relay WebSocket)

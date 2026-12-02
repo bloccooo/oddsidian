@@ -160,6 +160,10 @@ for (const dir of plugins) {
     treeShaking: true,
     minify: false,
     banner: { js: `/* ${id} ${manifest.version} — built from the oddsidian monorepo. */` },
+    // ESM packages bundled into CJS lose `import.meta` (esbuild makes it `{}`), and some call
+    // `createRequire(import.meta.url)` when they load (the Claude Agent SDK in odd-agent): give them
+    // a placeholder file URL so they load. Only builtins are required through it.
+    define: { "import.meta.url": JSON.stringify(`file:///obsidian-plugins/${id}/main.js`) },
     plugins: [
       lazyLibsPlugin(dir, id),
       {

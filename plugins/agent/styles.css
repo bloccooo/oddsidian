@@ -1,0 +1,246 @@
+/* Odd Agent: the Claude chat panel. */
+.odd-agent.view-content {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.odd-agent-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.odd-agent-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--font-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.odd-agent-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--size-4-3);
+}
+.odd-agent-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+.odd-agent-working {
+  margin-top: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.odd-agent-empty {
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  padding: var(--size-4-4) 0;
+}
+.odd-agent-empty-hint {
+  font-size: var(--font-ui-small);
+  color: var(--text-faint);
+}
+
+/* Messages */
+.odd-agent-user {
+  display: flex;
+  justify-content: flex-end;
+}
+.odd-agent-bubble {
+  background: var(--background-modifier-hover);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-2) var(--size-4-3);
+  white-space: pre-wrap;
+  max-width: 90%;
+  user-select: text;
+}
+.odd-agent-text {
+  user-select: text;
+}
+.odd-agent-text .markdown-rendered > :first-child {
+  margin-top: 0;
+}
+.odd-agent-text .markdown-rendered > :last-child {
+  margin-bottom: 0;
+}
+.odd-agent-notice {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.odd-agent-notice.is-error {
+  color: var(--text-error);
+}
+
+/* Tool rows */
+.odd-agent-tool {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.odd-agent-tool-line {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  cursor: pointer;
+  min-width: 0;
+}
+.odd-agent-tool-line:hover {
+  color: var(--text-normal);
+}
+.odd-agent-tool-icon,
+.odd-agent-tool-chevron {
+  display: flex;
+  flex-shrink: 0;
+}
+.odd-agent-tool-icon svg,
+.odd-agent-tool-chevron svg {
+  width: 14px;
+  height: 14px;
+}
+.odd-agent-tool.is-running .odd-agent-tool-icon svg {
+  animation: odd-agent-spin 1.2s linear infinite;
+}
+.odd-agent-tool.is-failed .odd-agent-tool-icon,
+.odd-agent-tool.is-refused .odd-agent-tool-icon {
+  color: var(--text-error);
+}
+.odd-agent-tool-verb {
+  flex-shrink: 0;
+}
+.odd-agent-tool-file {
+  font-style: italic;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.odd-agent-tool-detail {
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.odd-agent-tool-chevron {
+  margin-left: auto;
+  opacity: 0;
+}
+.odd-agent-tool-line:hover .odd-agent-tool-chevron {
+  opacity: 1;
+}
+.odd-agent-tool-details pre {
+  margin: var(--size-4-1) 0 0 var(--size-4-5);
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
+@keyframes odd-agent-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Cards */
+.odd-agent-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  background: var(--background-secondary);
+}
+.odd-agent-card-title {
+  font-weight: var(--font-semibold);
+}
+.odd-agent-card ol {
+  margin: 0;
+  padding-left: var(--size-4-5);
+}
+.odd-agent-card li + li {
+  margin-top: var(--size-4-1);
+}
+.odd-agent-card > button {
+  align-self: flex-start;
+}
+.odd-agent-code {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  margin-top: var(--size-4-1);
+}
+.odd-agent-code code {
+  flex: 1;
+  user-select: all;
+  word-break: break-all;
+}
+.odd-agent-bottom:not(:empty) {
+  padding: 0 var(--size-4-3) var(--size-4-2);
+}
+.odd-agent-approval {
+  border-color: var(--interactive-accent);
+}
+.odd-agent-approval-why {
+  color: var(--text-muted);
+}
+.odd-agent-command {
+  margin: 0;
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: var(--font-ui-small);
+}
+.odd-agent-reason {
+  width: 100%;
+}
+.odd-agent-approval-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+/* Queue + composer */
+.odd-agent-queue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  margin-top: var(--size-4-2);
+}
+.odd-agent-queued {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.odd-agent-queued-label {
+  color: var(--text-faint);
+}
+.odd-agent-composer {
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: flex-end;
+  padding: var(--size-4-2) var(--size-4-3) var(--size-4-3);
+  border-top: 1px solid var(--background-modifier-border);
+}
+.odd-agent-composer textarea {
+  flex: 1;
+  resize: none;
+  min-height: 3.5em;
+  max-height: 40vh;
+}
+.odd-agent-composer-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+}

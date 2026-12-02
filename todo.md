@@ -1,5 +1,22 @@
 # To do (share site, picked up 2026-11-30)
 
+## Odd Agent 0.1.0: Claude chat, phase 1 (built 2026-12-02, untried in Obsidian)
+
+Design: HANDOFF.md §4; details in `plugins/agent/README.md`.
+
+- [ ] Try it in a test vault first (`pnpm dev-plugins <vault> --only agent`): setup card (rename
+      `claude` away / log out), Check again, a chat that streams, tool rows, open a file from a row,
+      a command approval (Allow once / Always allow / Deny with a reason), `git push` refused,
+      edit in `.obsidian/` refused, Stop + Esc, queued message, usage-limit text, New chat.
+- [ ] Outside the vault is always refused: ask it to read `~/.zshrc`, list `/`, `cat ../x`, and a
+      sneaky one (a script in the vault that reads `/etc/hosts`: the sandbox must block it). Check
+      ordinary commands still work in the sandbox (`ls`, `npm test`), and what network access
+      sandboxed commands get by default (curl to a site): may need `sandbox.network` settings.
+- [ ] Check `main.js` loads fine in Obsidian (SDK bundled, ~1.4 MB) and Claude Code starts from
+      an Obsidian launched from the Dock (PATH).
+- [ ] Commit + push (CI releases odd-agent 0.1.0), cembro: Update all, tick **odd-agent**.
+- [ ] Phases 2–4 (HANDOFF.md §4).
+
 ## Git sync 0.5.0: conflict mode, phase 1 (built 2026-12-02, untried in Obsidian)
 
 Design: HANDOFF.md §2.
