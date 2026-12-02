@@ -84,30 +84,33 @@ function copyAssets(srcDir, id) {
   }
 }
 
-// Lazy libraries (opt-in per plugin: "oddsidian": { "lazyLibs": [...] } in its package.json).
-// `import load from "lazy:<pkg>"` gets the package bundled separately and stored as text inside
+// Lazy libraries (opt-in per plugin: "oddsidian": { "lazyLibs": { "<name>": "<entry>" } } in its
+// package.json; the entry is a package name or a file like "./src/model/three-lib.ts").
+// `import load from "lazy:<name>"` gets the entry bundled separately and stored as text inside
 // main.js; `load()` runs it the first time and returns its exports. Obsidian then skips reading
 // that code at startup. Only meant for odd-file-views' heavy, less common viewers.
 function lazyLibsPlugin(dir, id) {
   const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
-  const allowed = new Set(pkg.oddsidian?.lazyLibs ?? []);
+  const entries = new Map(Object.entries(pkg.oddsidian?.lazyLibs ?? {}));
   const packed = new Map();
   return {
     name: "lazy-libs",
     setup(build) {
       build.onResolve({ filter: /^lazy:/ }, (args) => {
         const name = args.path.slice("lazy:".length);
-        if (!allowed.has(name)) {
+        if (!entries.has(name)) {
           return { errors: [{ text: `"${name}" isn't in "oddsidian.lazyLibs" of ${id}'s package.json` }] };
         }
         return { path: name, namespace: "lazy-lib" };
       });
       build.onLoad({ filter: /.*/, namespace: "lazy-lib" }, async (args) => {
         const name = args.path;
-        if (!packed.has(name)) {
+        const entry = entries.get(name);
+        // Packages are packed once per run; local entry files again on every (watch) rebuild.
+        if (!packed.has(name) || entry.startsWith(".")) {
           const result = await esbuild.build({
             // ESM entry (`export *`): picks the package's browser/ESM build, like a normal import would.
-            stdin: { contents: `export * from ${JSON.stringify(name)};`, resolveDir: dir },
+            stdin: { contents: `export * from ${JSON.stringify(entry)};`, resolveDir: dir },
             bundle: true,
             format: "cjs",
             platform: "browser",

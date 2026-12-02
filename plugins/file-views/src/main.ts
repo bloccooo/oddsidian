@@ -6,6 +6,8 @@ import { nameFromFigmaUrl, safeFileName, serializeFigmaFile } from "./figma/file
 import { registerFigmaEmbed } from "./figma/embed";
 import { FIGMA_VIEW_TYPE, FigmaLinkModal, FigmaView } from "./figma/view";
 import { HTML_VIEW_TYPE, HtmlView } from "./html/view";
+import { MODEL_EXTENSIONS } from "./model/formats";
+import { MODEL_VIEW_TYPE, ModelView } from "./model/view";
 import { SHEET_EXTENSIONS, SHEET_VIEW_TYPE, SheetView } from "./sheet/view";
 import { type ViewRegistryLike, takeOverExtension } from "./svg/takeover";
 import { SVG_VIEW_TYPE, SvgView } from "./svg/view";
@@ -38,6 +40,9 @@ export default class FileViewsPlugin extends Plugin {
     const giveBackSvg = takeOverExtension(this.viewRegistry(), "svg", "image", SVG_VIEW_TYPE);
     if (giveBackSvg) this.register(giveBackSvg);
     else console.warn("[odd-file-views] Couldn't take over .svg files; they open in Obsidian's image view.");
+
+    this.registerView(MODEL_VIEW_TYPE, (leaf) => new ModelView(leaf));
+    this.claim(MODEL_EXTENSIONS, MODEL_VIEW_TYPE);
 
     this.claim(["html", "htm"], HTML_VIEW_TYPE);
     this.claim(["figma"], FIGMA_VIEW_TYPE);

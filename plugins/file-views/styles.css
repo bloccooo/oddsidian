@@ -363,3 +363,50 @@
   padding: var(--size-4-4);
   color: var(--text-muted);
 }
+
+/* ---- 3D models ---- */
+.odd-model-view {
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.odd-model-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: radial-gradient(circle at 50% 40%, var(--background-secondary), var(--background-primary));
+}
+.odd-model-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  touch-action: none;
+}
+.odd-model-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--size-4-4);
+  text-align: center;
+  color: var(--text-muted);
+}
+.odd-model-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--size-4-4);
+  padding: var(--size-2-2) var(--size-4-3);
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.odd-model-footer:empty {
+  display: none;
+}
+.odd-model-hint {
+  color: var(--text-faint);
+}

@@ -51,7 +51,8 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
 - **File views**: code and text files (`.ts`, `.py`, `.gd`, `.cs`, `.shader`, `.json`, `.gitignore`…)
   open in an editor with colours, line numbers and several cursors. Spreadsheets (`.xlsx`,
   `.xls`, `.ods`, `.csv`) show as a read-only table you can select and copy. SVGs show as a picture
-  with a switch to their code. HTML sketches open as a
+  with a switch to their code. 3D models (`.glb`, `.gltf`, `.fbx`, `.obj`, `.stl`, `.dae`) open in a
+  viewer you can turn around. HTML sketches open as a
   live page. **New Figma link** (right-click a folder) makes a `.figma` file with Figma's live
   preview; `![[name.figma]]` shows it inside a note.
 - **Gallery**: clicking a folder that's mostly images shows it as a gallery. Click a picture to see
@@ -82,7 +83,7 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
 ````
 plugins/manager/    odd-manager: the only plugin committed into the vault; installs the rest
 plugins/git-sync/   odd-git-sync: one Sync button, per-file push/discard, always on main
-plugins/file-views/ odd-file-views: code/text editor, spreadsheet preview (SheetJS), SVG view, HTML runner, .figma link files
+plugins/file-views/ odd-file-views: code/text editor, spreadsheet preview (SheetJS), SVG view, 3D viewer (three.js), HTML runner, .figma link files
 plugins/gallery/    odd-gallery: gallery view, lightbox, ```gallery code block
 plugins/file-info/  odd-file-info: File info sidebar tab
 plugins/explorer/   odd-explorer: show hidden dot-files, paste files from the OS, emoji page icons

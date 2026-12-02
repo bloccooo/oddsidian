@@ -39,7 +39,9 @@ still on, it keeps handling spreadsheets: turn it off in Odd Manager.
 SheetJS is big, so it's stored as text inside `main.js` and only run the first time a
 spreadsheet is opened (`import load from "lazy:xlsx"`, listed under `"oddsidian".lazyLibs` in
 `package.json`, packed by `scripts/build-plugins.mjs`, types in `src/lazy-libs.d.ts`). Only for
-this plugin's heavy, less common viewers (later: 3D); everything else is a normal import.
+this plugin's heavy, less common viewers (spreadsheets, 3D); everything else is a normal import.
+An entry is a package name (`"xlsx": "xlsx"`) or a local file bundling several imports
+(`"three": "./src/model/three-lib.ts"`).
 Tests use a normal import instead (`vitest.config.ts` → `test/lazy/`).
 
 ## SVG pictures
@@ -54,6 +56,23 @@ Obsidian's own image view normally owns `.svg`. This plugin takes it over throug
 private view registry (`app.viewRegistry` `typeByExtension` / `registerExtensions` /
 `unregisterExtensions`, guarded) and gives it back when the plugin is turned off. If that ever
 fails, SVGs simply open in Obsidian's image view again.
+
+## 3D models
+
+`.glb`, `.gltf`, `.fbx`, `.obj` (with its `.mtl` and textures), `.stl` and `.dae` open in a 3D
+viewer: drag to turn, scroll to zoom, right-drag to move. The **↺** button goes back to the
+starting view. If the model has animations, the first one plays, with a pause button. The bottom
+line shows triangles, parts and animations. Saving the file in another app reloads it.
+
+- Textures are looked up next to the model even when the file points to the artist's own computer
+  (`C:\Users\…\wood.png`), and in a `textures` folder next to it. `.tga` textures work.
+- glTF files compressed with Draco or KTX2 can't be opened yet (meshopt can); the view says so.
+- A Git LFS placeholder (big file not downloaded) shows a plain message instead of an error.
+- `.blend` can't be shown (no viewer reads Blender files): export a `.glb` from Blender.
+- Double-click in the file list still opens the file in its own app (Odd Explorer).
+
+three.js 0.187 and its loaders load on first use, like SheetJS (`lazy:three` →
+`src/model/three-lib.ts`). One WebGL context per open 3D tab, freed when the tab closes.
 
 ## HTML sketches
 

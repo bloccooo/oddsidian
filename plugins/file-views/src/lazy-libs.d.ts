@@ -7,3 +7,9 @@ declare module "lazy:xlsx" {
   const load: () => typeof import("xlsx");
   export default load;
 }
+
+declare module "lazy:three" {
+  /** Runs three.js and the 3D viewer's add-ons on the first call, then returns the same copy. */
+  const load: () => typeof import("./model/three-lib");
+  export default load;
+}

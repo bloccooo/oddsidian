@@ -1,5 +1,15 @@
 # To do (share site, picked up 2026-11-30)
 
+## Odd File Views 0.4.0: 3D models (done 2026-12-02)
+
+`.glb .gltf .fbx .obj .stl .dae` open in a 3D viewer (three.js, loaded on first use).
+
+- [ ] Commit + push oddsidian (CI releases odd-file-views 0.4.0), Odd Manager → **Update all**.
+- [ ] Try real team files: a glb with textures + animation, an fbx with `.tga` textures, an obj with
+      `.mtl`. Turn, zoom, move, ↺, pause/play, resize the tab, open several 3D tabs, close them.
+      Also a file inside a folder with spaces, and on the phone if you use one.
+- [ ] Optional: add `*.stl` and `*.dae` to cembro's `.gitattributes` (LFS), like the vault template.
+
 ## Odd Manager 0.2.1: retired plugins (done 2026-12-02)
 
 Retired plugins (`shared/src/retired.ts`, today only `odd-xlsx`) are hidden in Odd Manager unless
@@ -116,8 +126,6 @@ plugin). Ask the open questions in its §6 first. Order of the bigger items: HAN
 
 - [ ] **Odd Manager: make the update panel stand out.** When an update is available it must be
       obvious and draw attention (not just a row in the table).
-- [ ] **Odd File Views: 3D files** (fbx, obj, gltf/glb, maybe stl/dae…): a viewer with orbit
-      controls (likely three.js and its loaders, bundled). Check the formats the team actually uses.
 - [ ] **Odd Explorer: hide more ribbon icons.** Like the Canvas icon (`hideCanvasRibbon`,
       `plugins/explorer/src/tidy/controller.ts`, private `workspace.leftRibbon.items`), add
       settings rows to hide the **Command palette** and **Quick switcher** icons (check their ids
