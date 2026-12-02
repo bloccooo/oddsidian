@@ -149,6 +149,14 @@ export function relayConnection(app: App): RelayConnection | null {
   return pluginMethod<() => RelayConnection | null>(app, RELAY_METHOD)?.() ?? null;
 }
 
+/**
+ * Whether a `file-menu` comes from right-clicking in the file list (its `source` argument).
+ * The file list's menu is kept short: file actions live in the tab's ⋯ menu and the panels.
+ */
+export function isFileListMenu(source: string | undefined): boolean {
+  return source === "file-explorer-context-menu";
+}
+
 /** Opens Settings on a plugin's tab (private `app.setting`, guarded). */
 export function openPluginSettings(app: App, pluginId: string): void {
   const setting = (app as unknown as { setting?: { open(): void; openTabById(id: string): void } }).setting;
@@ -159,7 +167,7 @@ export function openPluginSettings(app: App, pluginId: string): void {
 
 // ---- Settings tabs (layout and wording rules: README "Writing settings pages") ----
 
-/** First row of a settings tab: "**Odd Gallery:** what it does, in one sentence." */
+/** First row of a settings tab: "**Odd Gallery:** what it lets you do, in one sentence." */
 export function settingsIntro(el: HTMLElement, pluginName: string, summary: string): Setting {
   return new Setting(el).setName(
     createFragment((f) => {
@@ -169,13 +177,30 @@ export function settingsIntro(el: HTMLElement, pluginName: string, summary: stri
   );
 }
 
-/** One "How it works" box: the feature, then what to do → what happens. */
+/**
+ * Heading of a group of settings, saying who they apply to: "Vault settings" (data.json,
+ * committed: the whole team) or "My preferences" (local storage: only this person, this computer).
+ * Vault settings come first, My preferences right before How it works.
+ */
+export function settingsSection(el: HTMLElement, who: "vault" | "mine"): Setting {
+  return new Setting(el).setName(who === "vault" ? "Vault settings" : "My preferences").setHeading();
+}
+
+/** One "How it works" box: the feature, then where it is and what it does. */
 export type HowItWorksItem = [feature: string, explanation: string | DocumentFragment];
 
-/** Last section of a settings tab: a "How it works" heading and one box per main feature. */
+/** A "How it works" heading and one box per main feature. */
 export function settingsHowItWorks(el: HTMLElement, items: HowItWorksItem[]): void {
   new Setting(el).setName("How it works").setHeading();
   for (const [feature, explanation] of items) new Setting(el).setName(feature).setDesc(explanation);
+}
+
+/**
+ * Light secondary text at the very bottom of a tab, outside any box: which other Odd plugins
+ * this one needs or works with, and the few behind-the-scenes facts worth knowing.
+ */
+export function settingsFootnote(el: HTMLElement, text: string): HTMLElement {
+  return el.createEl("p", { cls: "setting-item-description", text });
 }
 
 /** A setting row with a toggle. `onChange` saves the value (shared or local, the caller knows). */

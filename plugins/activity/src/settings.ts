@@ -1,6 +1,12 @@
 // Personal settings, kept on this device (local storage): a plugin's data.json is committed and
 // shared with the whole team, and these are each person's own choices.
-import { loadLocal, settingsHowItWorks, settingsIntro } from "@oddsidian/shared/obsidian";
+import {
+  loadLocal,
+  settingsFootnote,
+  settingsHowItWorks,
+  settingsIntro,
+  settingsSection
+} from "@oddsidian/shared/obsidian";
 import { type App, PluginSettingTab, Setting } from "obsidian";
 import type ActivityPlugin from "./main";
 
@@ -54,27 +60,25 @@ export class ActivitySettingTab extends PluginSettingTab {
     settingsIntro(
       containerEl,
       "Odd Activity",
-      "A tab with what the team did, newest first: mentions for you, comments, file changes and plugin updates."
+      "Gives you a homepage with the latest changes and activity of everyone in the vault."
     );
 
+    settingsSection(containerEl, "mine");
     new Setting(containerEl)
       .setName("Open when Obsidian starts")
-      .setDesc(
-        "Show the Activity tab every time you open the vault. The Activity button in the left bar opens it " +
-          "any time. Only on this computer."
-      )
+      .setDesc("Show the activity page every time you open the vault.")
       .addToggle((t) => t.setValue(s.openAtStartup).onChange((v) => set({ openAtStartup: v })));
 
     new Setting(containerEl)
       .setName("Show my own activity")
-      .setDesc("Include what you did yourself. It's never marked as new. Only on this computer.")
+      .setDesc("Include what you did yourself. It's never marked as new.")
       .addToggle((t) => t.setValue(s.showMine).onChange((v) => set({ showMine: v })));
 
     new Setting(containerEl)
-      .setName("How much to show")
+      .setName("History to load")
       .setDesc(
-        "When the team is busy the feed covers fewer days, when it's quiet it goes back further. " +
-          "It always covers the last 7 days. Show older at the bottom of the tab goes further. Only on this computer."
+        "More shows a longer stretch of the past, but the activity page takes longer to open. It always " +
+          "shows at least the last 7 days, and Show older at its bottom loads more."
       )
       .addDropdown((d) =>
         d
@@ -85,7 +89,7 @@ export class ActivitySettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Go back at most")
-      .setDesc("Only on this computer.")
+      .setDesc("Never show activity older than this.")
       .addDropdown((d) =>
         d
           .addOptions(Object.fromEntries(MONTHS.map((m) => [String(m), m === 1 ? "1 month" : `${m} months`])))
@@ -94,38 +98,28 @@ export class ActivitySettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("Clear the activity cache")
+      .setName("Reset activity view")
       .setDesc(
-        "The tab keeps a small summary of recent history on this computer so it opens fast. Clearing it " +
-          "is safe: the history is read again right away. Only the exact spots where you marked things as " +
-          "seen are forgotten (what's new and what's seen stays roughly the same)."
+        "Clears the cache, works out the activity page again from the history, and forgets what you marked as seen."
       )
       .addButton((b) =>
-        b.setButtonText("Clear cache").onClick(async () => {
-          b.setDisabled(true).setButtonText("Clearing…");
+        b.setButtonText("Reset").onClick(async () => {
+          b.setDisabled(true).setButtonText("Resetting…");
           await this.plugin.rebuildCache();
-          b.setDisabled(false).setButtonText("Clear cache");
+          b.setDisabled(false).setButtonText("Reset");
         })
       );
 
     settingsHowItWorks(containerEl, [
       [
-        "What's in the feed",
-        "Comments and replies, plugin updates and shared settings changes, and file changes (added, edited, " +
-          "renamed, deleted), newest first. File changes are summed up per person and work session: a session " +
-          "lasts until they pause for about 7 hours."
-      ],
-      [
-        "Mentions for you",
-        "Comments where someone @mentioned you stay pinned on top until you tick ✓ (Mark as seen) on them."
-      ],
-      [
-        "New and seen",
-        "Things that arrived since you last looked are marked new. Click one, or Mark all as seen, and it " +
-          "turns grey: nothing leaves the feed."
-      ],
-      ["Filters", "The buttons at the top show only comments and mentions, plugins and settings, or files."],
-      ["Needs", "Odd Git Sync to read the history, and Odd Comments for comments and mentions."]
+        "Activity page",
+        "Opens when Obsidian starts (and from the Activity button in the left bar) with the recent changes " +
+          "to the vault, comments and mentions."
+      ]
     ]);
+    settingsFootnote(
+      containerEl,
+      "Works with Odd Git Sync, which provides the history of changes, and Odd Comments for comments and mentions."
+    );
   }
 }

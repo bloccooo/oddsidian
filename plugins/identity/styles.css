@@ -1,9 +1,23 @@
-/* Left ribbon button while this person has no profile yet. */
-.side-dock-ribbon-action.odd-identity-missing {
-  color: var(--text-warning);
+/* Left ribbon button while this person has no profile yet: loud, at the top of the bar. */
+.side-dock-ribbon-action.odd-identity-missing,
+.side-dock-ribbon-action.odd-identity-missing:hover {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
 }
 .side-dock-ribbon-action.odd-identity-missing:hover {
-  color: var(--text-warning);
+  background-color: var(--interactive-accent-hover);
+}
+/* The people button's own padding is for the avatar stack, not the icon. */
+.odd-people-button.odd-identity-missing {
+  padding: var(--size-4-1);
+}
+
+/* "Who are you?" window: section headings flush with the rows below them. */
+.odd-identity-setup .setting-item-heading,
+.odd-identity-setup .setting-item-heading .setting-item-info,
+.odd-identity-setup .setting-item-heading .setting-item-name {
+  padding-inline-start: 0;
+  margin-inline-start: 0;
 }
 
 .odd-identity-person {

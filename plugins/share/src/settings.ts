@@ -1,5 +1,5 @@
 import { shortCommit } from "@oddsidian/shared";
-import { settingsHowItWorks, settingsIntro } from "@oddsidian/shared/obsidian";
+import { settingsFootnote, settingsHowItWorks, settingsIntro, settingsSection } from "@oddsidian/shared/obsidian";
 import { type App, PluginSettingTab, Setting } from "obsidian";
 import type SharePlugin from "./main";
 
@@ -31,12 +31,25 @@ export class ShareSettingTab extends PluginSettingTab {
     settingsIntro(
       containerEl,
       "Odd Share",
-      "Share pages, files and folders with people outside the team through a secret link."
+      "Lets you share notes, files and folders with people outside the team as web pages, through a secret link."
     );
 
+    const c = this.plugin.connection();
+    new Setting(containerEl).setName("Publishing").setHeading();
+    new Setting(containerEl)
+      .setName("Relay")
+      .setDesc(
+        c
+          ? `Links point to ${c.url}/${c.vault}/… (set in Odd Manager).`
+          : "Relay features are off or not set up: shares are saved, but there are no links yet."
+      )
+      .addButton((b) => b.setButtonText("Open Odd Manager settings").onClick(() => this.plugin.openRelaySettings()));
+    if (c) this.displayPublished(containerEl);
+
+    settingsSection(containerEl, "vault");
     new Setting(containerEl)
       .setName("Site name")
-      .setDesc("Shown at the top of shared pages. Visitors see it after the next sync. Shared with the team.")
+      .setDesc("Shown at the top of shared pages. Visitors see it after the next sync.")
       .addText((t) =>
         t
           .setPlaceholder(this.plugin.connection()?.vault ?? "Blocco")
@@ -47,40 +60,20 @@ export class ShareSettingTab extends PluginSettingTab {
           })
       );
 
-    const c = this.plugin.connection();
-    new Setting(containerEl)
-      .setName("Relay")
-      .setDesc(
-        c
-          ? `Links point to ${c.url}/${c.vault}/… (set in Odd Manager).`
-          : "Relay features are off or not set up: shares are saved, but there are no links yet."
-      )
-      .addButton((b) => b.setButtonText("Open Odd Manager settings").onClick(() => this.plugin.openRelaySettings()));
-
-    if (c) this.displayPublished(containerEl);
-
     settingsHowItWorks(containerEl, [
       [
-        "Share something",
-        "Click the share button at the top right of a page, or right-click a page, file or folder → Share…, " +
-          "then pick what goes in it. The link is copied for you."
+        "Share a file or folder",
+        "Make a shared page from a single file or a whole folder: the share button at the top right of a note, " +
+          "or right-click a folder → Share folder…"
       ],
       [
-        "The secret link",
-        "Anyone with the link sees what's in the share, as last pushed with Sync. A share can stop working " +
-          "on a date you choose, and New link (in its settings) turns off the old one."
+        "Shared pages",
+        "They update by themselves after every sync. The Shares panel (the cloud in the left bar) manages " +
+          "what's in each one, and its link can stop working on a date you choose."
       ],
-      [
-        "What's shared",
-        "Folders are shared with everything inside, including what's added later. Hidden files (comments, " +
-          "profiles, settings) never are."
-      ],
-      [
-        "The Shares panel",
-        "The cloud in the left bar lists every share with its link and content. Shared pages and files get " +
-          "the same cloud in the file list."
-      ]
+      ["What visitors see", "Shared pages are read-only, and can be a simpler version of what you see in Obsidian."]
     ]);
+    settingsFootnote(containerEl, "Needs Odd Manager's relay, which publishes the shared pages.");
   }
 
   /** Which version of the vault the relay serves, with a button for troubleshooting. */
@@ -89,8 +82,8 @@ export class ShareSettingTab extends PluginSettingTab {
       .setName("Published version")
       .setDesc("Checking…")
       .addButton((b) =>
-        b.setButtonText("Publish now").onClick(async () => {
-          status.setDesc("Publishing…");
+        b.setButtonText("Trigger share sync").onClick(async () => {
+          status.setDesc("Syncing shares…");
           await this.plugin.publishNow(false);
           this.showStatus(status);
         })

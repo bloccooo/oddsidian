@@ -6,7 +6,7 @@ level checklist…). Never meant for big data.
 
 ## Using it
 
-- **New table**: right-click a folder → _New table_, Odd Explorer's _New…_ menu, or the
+- **New table**: Odd Explorer's _New…_ menu, or the
   _New table_ command. It starts with a Name and a Tags column and three empty rows.
 - **Cells**: click to edit.
   - _Text_: one line. `**bold**`, `*italic*`, `[[links]]` (typing `[[` suggests files) and

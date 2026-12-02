@@ -35,10 +35,10 @@ If the vault is shared with git, you can push the changes so teammates get this 
 - **Sync** (the ↻ button in the left ribbon) does everything: saves your changes, gets
   your teammates' changes, and sends yours. The number on it is how many files aren't
   synced yet; a purple dot means teammates have changes for you.
-- The **status bar** (bottom right) tells you about the page you're on:
+- The **status bar** (bottom right) tells you about the note you're on:
   ✓ Synced, ● Not synced, ↑ Not pushed yet, ↓ Teammate changes to get.
 - Unsynced files are **coloured in the file list** (M = modified, A = new).
-- To send only one page: right-click it (or its tab's ⋯ menu) → **Push only this file**.
+- To send only one note: its tab's ⋯ menu → **Push only this file** (or Push in the sync panel).
 - Click the status bar for the **sync panel**: every changed file, with _Push_ and
   _Discard_ per file, and a _Vault settings_ section for hidden Obsidian settings.
 - If git says your changes clash with a teammate's, nothing is lost: the sync is
@@ -53,26 +53,26 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
   `.xls`, `.ods`, `.csv`) show as a read-only table you can select and copy. SVGs show as a picture
   with a switch to their code. 3D models (`.glb`, `.gltf`, `.fbx`, `.obj`, `.stl`, `.dae`) open in a
   viewer you can turn around. HTML sketches open as a
-  live page. **New Figma link** (right-click a folder) makes a `.figma` file with Figma's live
-  preview; `![[name.figma]]` shows it inside a note. When you open a picture, video or other
-  non-note file, the right sidebar's **File info** tab shows its size, dates, resolution or length.
+  live page. **New… → Figma link** (top of the file list) makes a `.figma` file with Figma's live
+  preview; `![[name.figma]]` shows it inside a note. **⌘I** opens the right sidebar's
+  **File info** tab; for pictures, video, audio and 3D models the status bar shows size or length.
 - **Gallery**: clicking a folder that's mostly images shows it as a gallery. Click a picture to see
   it big; ← → to browse. In a note: a ` ```gallery ` block with a folder path inside.
 - **Comments**: select text → right-click → _Add comment_, or the comment button at the top right of
-  a page (comments on the selection, or the whole page). Right-click a file, a canvas card or empty
+  a note (comments on the selection, or the whole note). Right-click a canvas card or empty
   canvas space works too. A 💬 mark shows where; the Comments panel (💬 in the left ribbon) has replies, _Resolve_ and a list
   of every open comment. Resolved comments vanish after a month. On a picture, **Draw instead** lets you
   scribble, box, circle, point or write on it: the drawing stays on the picture until it's resolved.
 - **Pictures**: hover a picture in a note and drag the handle in its corner to resize it. Pictures you
   paste or drop are saved as smaller WebP files (animated ones, SVGs and `*.raw.jpg`-style names are
-  left alone). Right-click a picture or folder → _Make pictures smaller_ for ones already there.
+  left alone). A gallery's ⋯ menu → _Make pictures smaller_ for ones already there.
 - **Explorer extras**: single click opens files in Obsidian, **double-click** opens pictures,
   videos, spreadsheets… in their own app. The eye button shows hidden files (`.git`, `.obsidian`,
   `.gitignore`…). ⌘V / Ctrl+V on a folder pastes files copied in Finder / Explorer. _Add icon_
-  above a page title picks an emoji. Properties at the top of pages are kept quiet. Enter renames
+  above a note title picks an emoji. Properties at the top of notes are kept quiet. Enter renames
   the file you just clicked. The left bar is tidied (canvas, quick switcher, command palette icons
   hidden) and holds the people button at its bottom.
-- **Tables**: right-click a folder → _New table_. Click a cell to edit, click a column header for
+- **Tables**: _New… → Table_ at the top of the file list. Click a cell to edit, click a column header for
   its options (type, tags, sort, group…), drag the ⋮⋮ handle to move rows. Sort / Filter / Group
   at the top are shared with the team.
 
@@ -91,7 +91,7 @@ plugins/manager/    odd-manager: the only plugin committed into the vault; insta
 plugins/git-sync/   odd-git-sync: one Sync button, per-file push/discard, always on main
 plugins/files/      odd-files: code/text editor, spreadsheet preview (SheetJS), SVG view, 3D viewer (three.js), HTML runner, .figma link files, File info sidebar tab
 plugins/gallery/    odd-gallery: gallery view, lightbox, ```gallery code block
-plugins/explorer/   odd-explorer: show hidden dot-files, paste files from the OS, emoji page icons
+plugins/explorer/   odd-explorer: show hidden dot-files, paste files from the OS, emoji note icons
 plugins/comments/   odd-comments: comment threads on text, files, canvas cards, drawings on pictures (.comments/)
 plugins/images/     odd-images: drag-to-resize pictures in notes, added pictures saved as WebP
 plugins/table/      odd-table: .table files: small tables with tags, dates, sort/filter/group
@@ -99,7 +99,7 @@ plugins/edits/      odd-edits: / block menu, @ file links, selection toolbar, co
 plugins/activity/   odd-activity: the Activity tab (git history + comments, summed up per work session)
 plugins/identity/   odd-identity: team profiles (name, initial, colour, email) used by the others (.people/)
 plugins/share/      odd-share: share pages/files/folders through a secret link on the relay (.shares/)
-plugins/presence/   odd-presence: who's on which page, unsynced changes, warnings (relay WebSocket)
+plugins/presence/   odd-presence: who's on which note, unsynced changes, warnings (relay WebSocket)
 relay/              Node service (Hono): plugin registry, vault clones, share site, presence hub
 shared/             TS types/helpers shared by plugins and relay (lock file, registry, shares, markdown)
 vault-template/     .gitignore, .gitattributes (LFS), shared .obsidian settings for the vault
@@ -176,45 +176,59 @@ Conventions:
 ## Writing settings pages
 
 A settings tab is where a teammate finds out what a plugin does, so every tab reads the same way.
-Helpers: `settingsIntro`, `settingsHowItWorks` and `toggleSetting` in `@oddsidian/shared/obsidian`.
+Helpers: `settingsIntro`, `settingsSection`, `settingsHowItWorks`, `settingsFootnote` and
+`toggleSetting` in `@oddsidian/shared/obsidian`.
 
 **Layout**, top to bottom:
 
-1. **One-liner**: `settingsIntro(el, "Odd Gallery", "Shows folders of pictures as a gallery, and puts a
-grid of pictures inside a note.")`, shown as "**Odd Gallery:** Shows folders…". One sentence
-   saying what you get, not how it's built.
-2. **Settings**, grouped under headings named after the topic ("Resizing", "Left bar", "Syncing").
-   Not "General", "Advanced" or "Just for you". With only a few settings, no heading.
-3. **How it works**: `settingsHowItWorks(el, [[feature, explanation], …])`, one box per main
-   feature, in the order someone discovers them. Explaining rows go here, never between settings.
-   A plugin with nothing to set (Odd Tables) still has a tab with 1 and 3.
+1. **One-liner**: `settingsIntro(el, "Odd Activity", "Gives you a homepage with the latest changes and
+activity of everyone in the vault.")`, shown as "**Odd Activity:** Gives you…". One sentence saying
+   what the plugin **lets you do**. No list of features or details (those go in How it works).
+2. Live status, if any (Odd Presence's connection and who's here).
+3. **Vault settings**: `settingsSection(el, "vault")`. Settings saved in `data.json`, committed, so the
+   same for the whole team.
+4. **My preferences**: `settingsSection(el, "mine")`. Settings that apply only to you, on this
+   computer (local storage), including buttons that only touch your copy (Reset activity view). Always
+   right before How it works.
+5. **How it works**: `settingsHowItWorks(el, [[feature, explanation], …])`, one box per main feature.
+6. **Footnote**: `settingsFootnote(el, "…")`, light text outside any box. Which other Odd plugins it
+   needs or works with, and the rare behind-the-scenes fact a teammate may need. Nothing else.
 
-Odd Manager is the exception: it's a control panel (its own update, team plugins, relay, Obsidian
-version), with no one-liner and no How it works.
+A section with nothing in it is left out (no empty heading). Inside a section, settings can be grouped
+under a topic heading only when there are many of them. A plugin with nothing to set (Odd Tables)
+still has a tab with 1 and 5. Odd Manager is the exception: it's a control panel (its own update, team
+plugins, relay, Obsidian version), with no one-liner and no How it works.
 
 **Settings**
 
 - The name says what it does, in a few words: "Wrap long lines", "Show me to teammates".
   Not "Line wrapping" or "Enable presence visibility".
-- The description says what changes, then **who it applies to**, always last and always one of
-  these two sentences: "Shared with the team." (`data.json`, committed) or "Only on this
-  computer." (local storage). Buttons that do something (Clear cache, Install now) don't get it.
+- The description says what changes. The section heading already says who it applies to: no "Shared
+  with the team" or "Only on this computer" sentences.
+- If a setting needs a word that isn't self-evident (properties), the description says what it is.
+- Something always wanted isn't a setting (resizing pictures is just on with Odd Images).
 - Linking to another plugin: a row named "Your profile" with "Edit profile" / "Set up" buttons
-  (see Odd Comments, Odd Git Sync).
+  (see Odd Comments, Odd Git Sync), in My preferences.
 
 **How it works boxes**
 
-- Title: the feature, as a short noun or verb phrase ("Draw on a picture", "The sync panel").
-- Text: 1–3 sentences, what to do → what happens. "Right-click a folder → New table." Name the
-  real buttons and menu items exactly as they read in the app, without quotes.
-- A last "Needs" box when the plugin relies on other Odd plugins.
+- Say **where** a feature is and what it does, above all the invisible or hard-to-find parts
+  (something that happens at startup, after a sync, a right-click entry). Don't explain what's
+  self-evident once you see it: filters, how a mention or a table cell works, keyboard basics people
+  already expect.
+- Title: the feature, as a short noun or verb phrase ("Draw on pictures", "Comments overview").
+- Text: 1–2 sentences. Name the real buttons and menu items exactly as they read in the app.
+- No implementation details (where files are kept, which plugin draws what) and no "Needs" box: those
+  go in the footnote, if anywhere.
 
-**Words**: computer (not device), page (a note), picture (not image), file list, left bar,
-right sidebar, sync / push (Odd Git Sync's buttons), teammate. Shortcuts as ⌘V (Ctrl+V). No
-git, JSON or plugin-internals words, except where the user really meets them (Git LFS).
+**Words**: Obsidian's own vocabulary, so what teammates read here matches Obsidian's menus and help.
+**note** (a Markdown file; never "page", which is only for web pages such as Odd Share's), file,
+folder, canvas, properties, vault, file list, left bar, right sidebar, sync / push (Odd Git Sync's
+buttons), teammate, computer (not device), picture (not image). Shortcuts as ⌘V (Ctrl+V). No git,
+JSON or plugin-internals words, except where the user really meets them (Git LFS).
 
-**When you change a plugin**: a new feature gets a How it works box, a new setting gets its
-who-it-applies-to sentence, and the one-liner still has to be true.
+**When you change a plugin**: a new feature gets a How it works box if it isn't self-evident, a new
+setting goes under Vault settings or My preferences, and the one-liner still has to be true.
 
 ## Releasing plugins
 

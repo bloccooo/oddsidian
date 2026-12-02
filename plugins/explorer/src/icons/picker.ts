@@ -38,7 +38,7 @@ class EmojiModal extends Modal {
 
   override onOpen() {
     this.modalEl.addClass("odd-emoji-modal");
-    this.setTitle("Page icon");
+    this.setTitle("Note icon");
     const top = this.contentEl.createDiv({ cls: "odd-emoji-top" });
     const search = top.createEl("input", {
       cls: "odd-emoji-search",

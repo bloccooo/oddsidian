@@ -135,7 +135,7 @@ export class CommentsView extends ItemView {
     const path = this.filePath;
     const file = path ? this.app.vault.getFileByPath(path) : null;
     if (!path) {
-      const intro = root.createDiv({ cls: "odd-comments-intro", text: "Open a page to see its comments. " });
+      const intro = root.createDiv({ cls: "odd-comments-intro", text: "Open a note to see its comments. " });
       this.switchLink(intro, "Show all instead.", "all");
       return;
     }
@@ -221,8 +221,8 @@ export class CommentsView extends ItemView {
     if (t.anchor === "node") return "A card on the canvas";
     if (t.anchor === "point") return "A spot on the canvas";
     if (t.anchor === "cell") return "A table cell";
-    if (t.anchor === "marker") return "Part of the page";
-    return t.path.endsWith(".md") ? "The whole page" : "The whole file";
+    if (t.anchor === "marker") return "Part of the note";
+    return t.path.endsWith(".md") ? "The whole note" : "The whole file";
   }
 
   /** I'm @mentioned in it and haven't marked it as seen yet. */
@@ -276,7 +276,7 @@ export class CommentsView extends ItemView {
     if (!t.resolved && t.anchor === "marker" && fileText !== null && !fileText.includes(markerText(t.id))) {
       card.createDiv({
         cls: "odd-comments-hint",
-        text: "The marked text was removed from the page (or isn't synced yet)."
+        text: "The marked text was removed from the note (or isn't synced yet)."
       });
     }
 

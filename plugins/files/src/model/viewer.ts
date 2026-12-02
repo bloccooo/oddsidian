@@ -17,6 +17,7 @@ import { cameraDistance } from "./formats";
 
 export interface ModelStats {
   meshes: number;
+  vertices: number;
   triangles: number;
   animations: number;
 }
@@ -190,15 +191,17 @@ export class ModelViewer {
 
 function countMeshes(root: Object3D): Omit<ModelStats, "animations"> {
   let meshes = 0;
+  let vertices = 0;
   let triangles = 0;
   root.traverse((o) => {
     const mesh = o as Partial<{ isMesh: boolean; geometry: import("three").BufferGeometry }>;
     if (!mesh.isMesh || !mesh.geometry) return;
     meshes++;
     const g = mesh.geometry;
+    vertices += g.getAttribute("position")?.count ?? 0;
     triangles += Math.floor((g.index ? g.index.count : (g.getAttribute("position")?.count ?? 0)) / 3);
   });
-  return { meshes, triangles };
+  return { meshes, vertices, triangles };
 }
 
 /** Frees geometries, materials and textures of a model (three.js doesn't do it on its own). */

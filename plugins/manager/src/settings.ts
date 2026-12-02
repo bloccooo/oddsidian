@@ -106,7 +106,7 @@ export class ManagerSettingTab extends PluginSettingTab {
       .setDesc(
         "The relay is the team's server: it publishes shared pages (Odd Share) and shows who's around " +
           "(Odd Presence). Team plugins are also downloaded through it; when off, they come straight from " +
-          "GitHub. Shared with the team."
+          "GitHub."
       )
       .addToggle((t) =>
         t.setValue(s.useRelay).onChange(async (v) => {
@@ -119,7 +119,7 @@ export class ManagerSettingTab extends PluginSettingTab {
 
     new Setting(el)
       .setName("Relay URL")
-      .setDesc("The relay's address. Shared with the team.")
+      .setDesc("The relay's address.")
       .addText((t) =>
         t
           .setPlaceholder("https://oddsidian.blocco.studio")
@@ -132,7 +132,7 @@ export class ManagerSettingTab extends PluginSettingTab {
 
     new Setting(el)
       .setName("Vault name")
-      .setDesc("This vault's name on the relay, as set up on the server (for example cembro). Shared with the team.")
+      .setDesc("This vault's name on the relay, as set up on the server (for example cembro).")
       .addText((t) =>
         t
           .setPlaceholder("cembro")
@@ -145,7 +145,7 @@ export class ManagerSettingTab extends PluginSettingTab {
 
     new Setting(el)
       .setName("Team token")
-      .setDesc("The password to the relay. Ask a teammate for it. Only on this computer.")
+      .setDesc("The password to the relay. Ask a teammate for it: everyone enters it on their own computer.")
       .addText((t) => {
         t.inputEl.type = "password";
         t.setValue(this.plugin.token).onChange((v) => this.plugin.saveToken(v));

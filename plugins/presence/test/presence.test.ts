@@ -49,7 +49,7 @@ describe("what's shown", () => {
   it("words the warnings", () => {
     expect(joinNames(["Ada", "Bo", "Cy"])).toBe("Ada, Bo and Cy");
     expect(bannerText(["ada"], "me", whoIs)).toBe(
-      "Ada has changes to this page that aren't synced yet. If you change it too, one of you will have to redo their changes."
+      "Ada has changes to this note that aren't synced yet. If you change it too, one of you will have to redo their changes."
     );
     expect(bannerText(["me"], "me", whoIs)).toMatch(/^Your other computer has changes/);
     expect(bannerText(["ada", "bo"], "me", whoIs)).toMatch(/^Ada and Bo have changes/);

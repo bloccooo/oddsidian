@@ -138,7 +138,7 @@ export function pickAndLink(app: App, editor: Editor, sourcePath: string, from: 
 export function insertFigma(app: App, editor: Editor, sourcePath: string, at: number) {
   const files = app.vault.getFiles().filter((f) => f.extension === "figma");
   if (files.length === 0) {
-    new Notice("No Figma links in the vault yet. Make one first: right-click a folder → New Figma link.");
+    new Notice("No Figma links in the vault yet. Make one first: New… at the top of the file list → Figma link.");
     return;
   }
   new FilePickerModal(app, files, "Which Figma link?", (file) => {

@@ -63,7 +63,6 @@ export function renderProfileForm(el: HTMLElement, draft: Draft, changed: () => 
 
   const colorRow = new Setting(el).setName("Colour").setDesc("Your badge colour.");
   const swatches = colorRow.controlEl.createDiv({ cls: "odd-identity-swatches" });
-  let picker: { setValue(v: string): unknown } | null = null;
   const pick = (c: string) => {
     colorTouched = true;
     draft.color = c;
@@ -81,14 +80,7 @@ export function renderProfileForm(el: HTMLElement, draft: Draft, changed: () => 
   });
   function paintSwatches() {
     for (const { c, b } of buttons) b.toggleClass("is-active", c === draft.color);
-    picker?.setValue(draft.color);
   }
-  colorRow.addColorPicker((cp) => {
-    picker = cp;
-    cp.setValue(draft.color).onChange((v) => {
-      if (v.toLowerCase() !== draft.color) pick(v.toLowerCase());
-    });
-  });
   paintSwatches();
 
   new Setting(el)

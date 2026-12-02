@@ -1,7 +1,7 @@
 {
   "id": "odd-presence",
   "name": "Odd Presence",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "minAppVersion": "1.8.0",
   "description": "See which pages your teammates are on and which have unsynced changes, and get warned before you both edit the same page.",
   "author": "blocco",

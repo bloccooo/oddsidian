@@ -1,20 +1,20 @@
 # Odd Presence (`odd-presence`)
 
-See which pages your teammates are on and which have changes not synced yet, and get warned
-before you both edit the same page. Design and protocol: [PRESENCE.md](../../PRESENCE.md).
+See which notes your teammates are on and which have changes not synced yet, and get warned
+before you both edit the same note. Design and protocol: [PRESENCE.md](../../PRESENCE.md).
 
 ## What it shows
 
-- **Avatars** (Odd Identity initial + colour) next to a page in the file list and next to the
-  page title when a teammate is **looking at it** (it's on their screen and they've used
+- **Avatars** (Odd Identity initial + colour) next to a note in the file list and next to the
+  note title when a teammate is **looking at it** (it's on their screen and they've used
   Obsidian in the last few minutes), or has **unsynced changes** to it (small orange dot). Faded:
   their computer is offline but still has unsynced changes. Collapsed folders show who's inside.
-- **Warning sign** when 2 computers (yours included) have unsynced changes to the same page:
+- **Warning sign** when 2 computers (yours included) have unsynced changes to the same note:
   one of you will have to redo their changes.
-- **Banner** on a page another computer hasn't synced: "Ada has changes to this page that
+- **Banner** on a note another computer hasn't synced: "Ada has changes to this note that
   aren't synced yet…". **Got it** hides it until someone else joins in. If you start changing
-  the page while the banner isn't showing, a notice tells you once.
-- **People button** (Odd Identity, bottom of the left ribbon): who's here and on which page.
+  the note while the banner isn't showing, a notice tells you once.
+- **People button** (Odd Identity, bottom of the left ribbon): who's here and on which note.
 
 ## What it tells teammates
 

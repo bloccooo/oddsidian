@@ -6,7 +6,7 @@ import {
   isReadOnlyGit
 } from "@oddsidian/shared";
 import { identityApi } from "@oddsidian/shared/identity";
-import { callPlugins, singleLeaf } from "@oddsidian/shared/obsidian";
+import { callPlugins, isFileListMenu, singleLeaf } from "@oddsidian/shared/obsidian";
 import { FileSystemAdapter, Notice, Plugin, TFile, debounce, setIcon } from "obsidian";
 import { suggestCommitMessage } from "./commit-message";
 import { askCommitMessage, confirmLargeFiles, confirmModal } from "./commit-modal";
@@ -135,7 +135,7 @@ export default class GitSyncPlugin extends Plugin {
     });
 
     this.registerEvent(
-      this.app.workspace.on("file-menu", (menu, file) => {
+      this.app.workspace.on("file-menu", (menu, file, source) => {
         if (!(file instanceof TFile)) return;
         if (this.session.active) {
           if (!this.session.has(file.path)) return;
@@ -147,6 +147,8 @@ export default class GitSyncPlugin extends Plugin {
           );
           return;
         }
+        // Not in the file list's menu: the sync panel has Push and Discard for every file.
+        if (isFileListMenu(source)) return;
         const change = this.state?.changes.find((c) => c.path === file.path);
         if (!change || change.kind === "conflicted") return;
         menu.addItem((item) =>

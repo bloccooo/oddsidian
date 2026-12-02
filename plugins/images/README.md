@@ -29,8 +29,8 @@ in _Settings → Odd Images_ (shared with the team).
   Obsidian saves the file as is, then it's converted and renamed to `.webp`; Obsidian updates
   every link to it. For drops on a canvas or into a note, it first waits (up to 8 s) until the
   new link is saved, so the rename can update it.
-- **Already in the vault**: right-click a picture, a folder (subfolders included) or several
-  files → **Make pictures smaller**.
+- **Already in the vault**: a gallery's ⋯ menu (Odd Gallery; the pictures it shows), a picture
+  tab's ⋯ menu, or several files selected in the file list → **Make pictures smaller**.
 
 Left as they are: **animated** pictures (GIF, APNG, animated WebP: the browser's encoder would
 keep only the first frame), **SVG**, **AVIF**, files named `*.raw.<ext>` (`photo.raw.jpg`), and

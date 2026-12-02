@@ -1,4 +1,5 @@
 import { MarkdownView, Notice, TFile, debounce, setIcon } from "obsidian";
+import { isFileListMenu } from "@oddsidian/shared/obsidian";
 import type ExplorerPlugin from "../main";
 import { pickEmoji } from "./picker";
 import { buildIconCss, normalizeIcon } from "./value";
@@ -28,7 +29,7 @@ export class PageIcons {
 
     this.plugin.addCommand({
       id: "set-icon",
-      name: "Set page icon",
+      name: "Set note icon",
       checkCallback: (checking) => {
         const file = app.workspace.getActiveFile();
         if (!file || file.extension !== "md") return false;
@@ -37,8 +38,8 @@ export class PageIcons {
       }
     });
     this.plugin.registerEvent(
-      app.workspace.on("file-menu", (menu, file) => {
-        if (!(file instanceof TFile) || file.extension !== "md") return;
+      app.workspace.on("file-menu", (menu, file, source) => {
+        if (!(file instanceof TFile) || file.extension !== "md" || isFileListMenu(source)) return;
         menu.addItem((item) =>
           item
             .setTitle(this.iconOf(file) ? "Change icon" : "Add icon")

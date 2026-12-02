@@ -95,7 +95,7 @@ reach your files or the rest of Obsidian. Images next to the HTML file load norm
 
 ## Figma links
 
-Use the **New…** button at the top of the file list (Odd Explorer), or right-click a folder → **New Figma link**, paste the Figma URL. You get a `.figma` file in the
+Use the **New…** button at the top of the file list (Odd Explorer) → **Figma link**, paste the Figma URL. You get a `.figma` file in the
 file list with **Open in Figma** and **Copy link** buttons. Click **Load preview** to see Figma's
 live preview (it isn't loaded on its own, since it's heavy).
 Private files: log in to Figma once inside the preview (or share the file with "anyone with the
@@ -128,13 +128,13 @@ links (guarded). Changing the list of code file types needs a restart here too.
 ## File info
 
 A **File info** tab in the right sidebar describing the open file: type, size, folder, dates;
-plus resolution for pictures, length and resolution for videos, length for audio, and words /
-links / "linked from" for notes. Buttons: open in the default app, show in Finder/Explorer,
-copy the path.
+plus resolution for pictures, length and resolution for videos, length for audio, vertices and
+triangles for 3D models (once the model has been opened), and words / links / "linked from" for
+notes. Buttons: open in the default app, show in Finder/Explorer, copy the path.
 
-When you open a picture, video or other non-note file **and the right sidebar is open**, the
-sidebar switches to File info by itself; going back to a note puts back the tab you had
-(outline, backlinks…). It never opens the sidebar on its own. Turn this off in
-_Settings → Odd Files_; the tab is still there to click (or use the "Show file info" command).
-Switching tabs uses the sidebar's private tab group (`selectTab`, guarded; falls back to
-`revealLeaf`).
+It only shows when asked: click its tab, or **⌘I / Ctrl+I** (the "Show file info" command).
+In a note being edited ⌘I stays italic. Opening a file never switches the sidebar to it.
+
+**Status bar** (bottom right): for asset files only (pictures, SVGs, video, audio, 3D models),
+"1920 × 1080 px · 1:15 · 24 MB"; just the file size for 3D models. Hidden for notes, canvases, tables,
+code, spreadsheets, PDFs…

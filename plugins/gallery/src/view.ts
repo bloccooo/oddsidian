@@ -1,4 +1,5 @@
-import { ItemView, TFile, TFolder, type ViewStateResult, type WorkspaceLeaf, debounce } from "obsidian";
+import { pluginMethod } from "@oddsidian/shared/obsidian";
+import { ItemView, type Menu, TFile, TFolder, type ViewStateResult, type WorkspaceLeaf, debounce } from "obsidian";
 import type GalleryPlugin from "./main";
 import { renderImageGrid } from "./grid";
 import { isImagePath, naturalCompare } from "./images";
@@ -57,6 +58,20 @@ export class GalleryView extends ItemView {
     this.registerEvent(this.app.vault.on("delete", (f) => touches(f.path) && rerender()));
     this.registerEvent(this.app.vault.on("rename", (f, old) => (touches(f.path) || touches(old)) && rerender()));
     this.render();
+  }
+
+  /** The tab's ⋯ menu: with Odd Images, make the shown pictures smaller. */
+  override onPaneMenu(menu: Menu, source: string) {
+    super.onPaneMenu(menu, source);
+    const makeSmaller = pluginMethod<(paths: string[]) => Promise<void>>(this.app, "makePicturesSmaller");
+    if (!makeSmaller) return;
+    menu.addItem((item) =>
+      item
+        .setTitle("Make pictures smaller")
+        .setIcon("image-down")
+        .setSection("action")
+        .onClick(() => void makeSmaller(this.images().map((f) => f.path)))
+    );
   }
 
   private inFolder(path: string): boolean {

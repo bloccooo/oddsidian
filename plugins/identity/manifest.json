@@ -1,7 +1,7 @@
 {
   "id": "odd-identity",
   "name": "Odd Identity",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "minAppVersion": "1.8.0",
   "description": "Your team profile (name, initial, colour, email, GitHub account), shown by the other Odd plugins.",
   "author": "blocco",

@@ -42,7 +42,7 @@ export class DragResize {
 
   private onHover(target: EventTarget | null) {
     if (this.dragging || target === this.handle || this.handle?.contains(target as Node)) return;
-    if (this.plugin.settings.dragResize && target instanceof HTMLImageElement && this.resizable(target)) {
+    if (target instanceof HTMLImageElement && this.resizable(target)) {
       this.current = target;
       this.place();
     } else if (target !== this.current) {

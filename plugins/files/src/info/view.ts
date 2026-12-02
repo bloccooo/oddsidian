@@ -1,6 +1,7 @@
 import { ItemView, Notice, TFile, type WorkspaceLeaf, setIcon } from "obsidian";
 import { openWithDefaultApp, showInFolder } from "@oddsidian/shared/obsidian";
 import { countWords, fileKind, formatBytes, formatDuration, kindLabel } from "./format";
+import type { AssetMeasurer } from "./measure";
 
 export const INFO_VIEW_TYPE = "odd-file-info";
 
@@ -10,7 +11,10 @@ export class FileInfoView extends ItemView {
   /** Bumped on every render, so slow metadata (video length) never lands on the wrong file. */
   private generation = 0;
 
-  constructor(leaf: WorkspaceLeaf) {
+  constructor(
+    leaf: WorkspaceLeaf,
+    private readonly measurer: AssetMeasurer
+  ) {
     super(leaf);
   }
 
@@ -44,6 +48,11 @@ export class FileInfoView extends ItemView {
         if (f === this.file) this.show(null);
       })
     );
+    this.register(
+      this.measurer.onModelCounted((path) => {
+        if (this.file?.path === path) this.show(this.file);
+      })
+    );
     this.show(this.app.workspace.getActiveFile());
   }
 
@@ -74,30 +83,19 @@ export class FileInfoView extends ItemView {
     row("Created", formatDate(file.stat.ctime));
 
     const later = (label: string) => row(label, "…");
-    const src = this.app.vault.getResourcePath(file);
-    if (kind === "image") {
-      const cell = later("Dimensions");
-      const img = new Image();
-      img.onload = () => gen === this.generation && cell.setText(`${img.naturalWidth} × ${img.naturalHeight} px`);
-      img.onerror = () => gen === this.generation && cell.setText("–");
-      img.src = src;
-    } else if (kind === "video" || kind === "audio") {
-      const duration = later("Length");
-      const size = kind === "video" ? later("Resolution") : null;
-      const media = document.createElement(kind);
-      media.preload = "metadata";
-      media.onloadedmetadata = () => {
+    if (kind === "image" || kind === "video" || kind === "audio") {
+      const size = kind === "audio" ? null : later(kind === "image" ? "Dimensions" : "Resolution");
+      const length = kind === "image" ? null : later("Length");
+      void this.measurer.measure(file).then((m) => {
         if (gen !== this.generation) return;
-        duration.setText(formatDuration(media.duration));
-        if (size && media instanceof HTMLVideoElement) size.setText(`${media.videoWidth} × ${media.videoHeight} px`);
-        media.removeAttribute("src");
-      };
-      media.onerror = () => {
-        if (gen !== this.generation) return;
-        duration.setText("Can't be played here");
-        size?.setText("–");
-      };
-      media.src = src;
+        size?.setText(m.width && m.height ? `${m.width} × ${m.height} px` : "–");
+        length?.setText(m.duration !== undefined ? formatDuration(m.duration) : "Can't be played here");
+      });
+    } else if (kind === "model") {
+      const counts = this.measurer.modelCounts(file);
+      const open = "Open the model to count";
+      row("Vertices", counts ? counts.vertices.toLocaleString() : open);
+      row("Triangles", counts ? counts.triangles.toLocaleString() : open);
     } else if (kind === "note") {
       const words = later("Words");
       void this.app.vault.cachedRead(file).then((text) => {
@@ -131,6 +129,7 @@ const ICONS: Record<ReturnType<typeof fileKind>, string> = {
   image: "file-image",
   video: "file-video",
   audio: "file-audio",
+  model: "box",
   pdf: "file-text",
   spreadsheet: "sheet",
   other: "file"

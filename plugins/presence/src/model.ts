@@ -106,7 +106,7 @@ export function whoHas(people: readonly string[], me: string | null, whoIs: WhoI
 
 export function bannerText(people: readonly string[], me: string | null, whoIs: WhoIs): string {
   return (
-    `${whoHas(people, me, whoIs)} changes to this page that aren't synced yet. ` +
+    `${whoHas(people, me, whoIs)} changes to this note that aren't synced yet. ` +
     "If you change it too, one of you will have to redo their changes."
   );
 }

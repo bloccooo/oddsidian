@@ -2,15 +2,15 @@
 
 Notes to teammates that get dealt with and then disappear.
 
-- **Part of a page**: select some text (or just put the cursor on a line), right-click →
+- **Part of a note**: select some text (or just put the cursor on a line), right-click →
   _Add comment_. A small 💬 mark is added after the text; click it to open the conversation.
   In source mode it reads `[💬abc123]`: leave it there, it's the link to the thread. Lines with a
   comment get a yellow edge in the editor.
-- **A whole file**: right-click it in the file list → _Add comment_ (works for any file: pictures,
-  spreadsheets…), or _New comment_ in the Comments panel (on its page view).
-- **The comment button** at the top right of every page: when the page has open comments it
-  shows 💬 N and opens the Comments panel on that page. Otherwise it adds a comment: on the
-  selected text (in the editor) or canvas card, else on the whole page.
+- **A whole file**: the comment button or the tab's ⋯ menu → _Add comment_ (works for any file:
+  pictures, spreadsheets…), or _New comment_ in the Comments panel (on its note view).
+- **The comment button** at the top right of every note: when the note has open comments it
+  shows 💬 N and opens the Comments panel on that note. Otherwise it adds a comment: on the
+  selected text (in the editor) or canvas card, else on the whole note.
 - **A canvas card**: right-click the card → _Add comment_. Text cards get the 💬 mark at the end
   of their text; picture/file/link cards are remembered by their id and show a 💬 badge on the
   corner.
@@ -20,7 +20,7 @@ Notes to teammates that get dealt with and then disappear.
   (`"anchor": "point", "x", "y"` in canvas coordinates).
 - **A table cell** (Odd Tables): right-click the cell → _Comment on this cell_. The cell shows a 💬
   in its corner; the thread remembers the row and column (`"anchor": "cell", "row", "col"`).
-- **Comments panel** (💬 in the left ribbon, or the 💬 N button at the top of a page with open
+- **Comments panel** (💬 in the left ribbon, or the 💬 N button at the top of a note with open
   comments): by default it shows every unresolved comment in the vault, grouped by file, with a
   reply box (Enter sends, Shift+Enter new line) and ✓ _Resolve_. The line at the top switches to
   the open file's comments only ("Show comments on Combat instead", and back with "Show all
@@ -44,7 +44,7 @@ Notes to teammates that get dealt with and then disappear.
 - **Drawings show on the picture** while their comment is open, stacked oldest first. The 👁 button
   at the top right of the tab hides them in that tab (they're back when it's reopened). Resolving
   the comment removes its drawing. Comment cards in the panel show a small preview.
-- **Resolve** removes the 💬 mark from the page and moves the thread to the resolved list (under
+- **Resolve** removes the 💬 mark from the note and moves the thread to the resolved list (under
   _Resolved_ in the panel, with _Reopen_). Resolved threads are deleted after a month (checked when
   Obsidian starts).
 - **Your name** is asked the first time you comment (prefilled from Git sync's author name if you

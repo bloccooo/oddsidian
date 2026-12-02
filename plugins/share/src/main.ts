@@ -12,7 +12,14 @@ import {
   shareUrl
 } from "@oddsidian/shared";
 import { identityApi } from "@oddsidian/shared/identity";
-import { callPlugins, openPluginSettings, pluginMethod, relayConnection, singleLeaf } from "@oddsidian/shared/obsidian";
+import {
+  callPlugins,
+  isFileListMenu,
+  openPluginSettings,
+  pluginMethod,
+  relayConnection,
+  singleLeaf
+} from "@oddsidian/shared/obsidian";
 import {
   type EventRef,
   FileView,
@@ -64,21 +71,10 @@ export default class SharePlugin extends Plugin {
     });
 
     this.registerEvent(
-      this.app.workspace.on("file-menu", (menu, file) => {
+      this.app.workspace.on("file-menu", (menu, file, source) => {
         if (file.path === "/" || isHiddenPath(file.path)) return;
-        this.fileMenu(menu, file);
-      })
-    );
-    this.registerEvent(
-      this.app.workspace.on("files-menu", (menu, files) => {
-        const paths = files.map((f) => f.path).filter((p) => p !== "/" && !isHiddenPath(p));
-        if (paths.length === 0) return;
-        menu.addItem((item) =>
-          item
-            .setTitle(`Share ${paths.length} items…`)
-            .setIcon("share-2")
-            .onClick(() => void this.shareItems(paths))
-        );
+        // Files in the file list: no Share… / Show share (the share button does it). Folders keep theirs.
+        this.fileMenu(menu, file, isFileListMenu(source) && !(file instanceof TFolder));
       })
     );
 
@@ -261,9 +257,11 @@ export default class SharePlugin extends Plugin {
 
   // ------------------------------------------------------------ UI
 
-  private fileMenu(menu: Menu, file: TAbstractFile) {
+  /** `short`: only Copy share link (a file in the file list's menu). */
+  private fileMenu(menu: Menu, file: TAbstractFile, short: boolean) {
     const shares = this.store.containing(file.path);
     if (shares.length === 0) {
+      if (short) return;
       const kind = file instanceof TFolder ? "folder" : "file";
       menu.addItem((item) =>
         item
@@ -274,13 +272,15 @@ export default class SharePlugin extends Plugin {
       );
       return;
     }
-    menu.addItem((item) =>
-      item
-        .setTitle("Show share")
-        .setIcon("cloud")
-        .setSection("action")
-        .onClick(() => void this.openPanel(shares.map((s) => s.share.slug)))
-    );
+    if (!short) {
+      menu.addItem((item) =>
+        item
+          .setTitle("Show share")
+          .setIcon("cloud")
+          .setSection("action")
+          .onClick(() => void this.openPanel(shares.map((s) => s.share.slug)))
+      );
+    }
     for (const { share } of shares) {
       menu.addItem((item) =>
         item
@@ -312,7 +312,7 @@ export default class SharePlugin extends Plugin {
   }
 
   /**
-   * A button in the header of every page: "Share this page", or once shared, a solid cloud
+   * A button in the header of every page: "Share this file", or once shared, a solid cloud
    * that opens the Shares panel on its share(s).
    */
   private renderHeaderActions() {

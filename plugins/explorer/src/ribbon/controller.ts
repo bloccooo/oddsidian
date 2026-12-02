@@ -27,8 +27,8 @@ export type RibbonHideSetting = keyof typeof HIDEABLE;
 /**
  * Odd Explorer owns the left bar, like it owns the file list:
  * - hides Obsidian's own buttons the team doesn't need (canvas, quick switcher, command palette);
- * - draws the other Odd plugins' custom buttons in the bottom group (Odd Identity's people
- *   button…): they publish `oddRibbonItems()` and call `oddRibbonChanged()` (see shared/ribbon).
+ * - draws the other Odd plugins' custom buttons in the bottom group, or at the very top when they
+ *   ask for it (Odd Identity's people button, at the top while there's no profile…): they publish `oddRibbonItems()` and call `oddRibbonChanged()` (see shared/ribbon).
  *
  * Reads private Obsidian internals (`workspace.leftRibbon`, `.side-dock-settings`): guarded, and
  * if an update changes them the hidden buttons show again and `oddRibbonHost()` answers false,
@@ -89,18 +89,19 @@ export class RibbonController {
   }
 
   private drawItems() {
-    const slot = this.slot();
+    const slots = { bottom: this.slot(), top: this.topSlot() };
     const wanted = new Set(this.items.map((i) => i.id));
     for (const [id, el] of this.els) {
-      if (!wanted.has(id) || !slot) {
+      if (!wanted.has(id) || !slots.bottom) {
         el.remove();
         this.els.delete(id);
       }
     }
-    if (!slot) return;
-    // Bottom group, top of it, in order (prepended in reverse).
+    if (!slots.bottom) return;
+    // Top of each group, in order (prepended in reverse).
     const sorted = [...this.items].sort((a, b) => a.order - b.order);
     for (const item of sorted.reverse()) {
+      const slot = (item.group === "top" ? slots.top : null) ?? slots.bottom;
       let el = this.els.get(item.id);
       if (!el) {
         el = createDiv({ cls: ["side-dock-ribbon-action", "clickable-icon", ITEM_CLS] });
@@ -118,6 +119,11 @@ export class RibbonController {
 
   private ribbon(): LeftRibbonPrivate | undefined {
     return (this.plugin.app.workspace as unknown as { leftRibbon?: LeftRibbonPrivate }).leftRibbon;
+  }
+
+  /** The top group of the left bar (Obsidian's and plugins' buttons). */
+  private topSlot(): HTMLElement | null {
+    return this.ribbon()?.containerEl?.querySelector<HTMLElement>(".side-dock-actions") ?? null;
   }
 
   /** The bottom group of the left bar (above vault switcher / help / settings). */

@@ -1,5 +1,6 @@
 import { FileView, TFile, type WorkspaceLeaf, debounce, setIcon } from "obsidian";
 import type { Backdrops } from "../backdrop";
+import type { AssetMeasurer } from "../info/measure";
 import { MODEL_EXTENSIONS } from "./formats";
 import { loadModel } from "./load";
 import { type ModelStats, ModelViewer } from "./viewer";
@@ -17,7 +18,8 @@ export class ModelView extends FileView {
 
   constructor(
     leaf: WorkspaceLeaf,
-    private readonly backdrops: Backdrops
+    private readonly backdrops: Backdrops,
+    private readonly measurer: AssetMeasurer
   ) {
     super(leaf);
   }
@@ -99,6 +101,7 @@ export class ModelView extends FileView {
       this.setMessage(null);
       this.setPlayAction(this.viewer.hasAnimation);
       this.showStats(stats);
+      this.measurer.reportModel(file, stats);
     } catch (e) {
       if (id !== this.loadId) return;
       this.viewer?.clear();
@@ -148,6 +151,7 @@ export class ModelView extends FileView {
     if (!footer) return;
     footer.empty();
     const parts = [
+      `${stats.vertices.toLocaleString()} vertices`,
       `${stats.triangles.toLocaleString()} triangles`,
       stats.meshes === 1 ? "1 part" : `${stats.meshes.toLocaleString()} parts`
     ];

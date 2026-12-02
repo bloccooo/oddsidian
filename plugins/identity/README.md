@@ -3,7 +3,7 @@
 Each teammate's **profile**: name, initial, colour, email and GitHub account. The other Odd
 plugins use it to show people the same way everywhere: Odd Comments (round badge with the
 initial in the person's colour next to each message), Odd Git Sync (name and email saved with
-changes) and, later, presence (who has which page open).
+changes) and, later, presence (who has which note open).
 
 ## How it works
 
@@ -14,9 +14,10 @@ changes) and, later, presence (who has which page open).
 - **Which profile is me** is remembered on each computer (local storage `odd-identity:me`),
   never in the vault.
 - **People button** at the bottom of the left bar (placed there by Odd Explorer): your avatar, stacked with the teammates
-  Odd Presence sees (idle ones faded, offline ones grey). Click → who's on which page (click a
+  Odd Presence sees (idle ones faded, offline ones grey). Click → who's on which note (click a
   line to open it), Edit my profile, Presence settings. Without Odd Presence it just shows you.
-- **No profile yet** → the people button is a warning (person with a cross) and opens
+- **No profile yet** → the people button moves to the very top of the left ribbon, on an
+  accent-coloured background (person with a cross), and opens
   "Who are you?": pick your existing profile ("This is me", for a second computer) or create
   one. The fields are prefilled with the name/email already typed in Odd Comments / Odd Git
   Sync. The same form is in _Settings → Odd Identity_, with the team list.

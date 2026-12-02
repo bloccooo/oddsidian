@@ -65,8 +65,8 @@ Odd Images then turns the pictures into smaller WebP files.
 
 ## Page icons
 
-Hover above a page title → **Add icon**, pick an emoji (or right-click a page → Add icon). It's
-saved in the page's `icon` property, shown big above the title and before the page name in the
+Hover above a note title → **Add icon**, pick an emoji (or the tab's ⋯ menu → Add icon). It's
+saved in the note's `icon` property, shown big above the title and before the note name in the
 file list. The file name doesn't change, so links and git history stay clean.
 
 ## Badges of the other Odd plugins
@@ -83,8 +83,8 @@ For plugins: a public `oddExplorerBadges(): ExplorerDecorations` method and
 
 ## Quiet properties
 
-The properties block at the top of pages is shown small and faded until you hover it, and
-pages whose only property is the icon show no block at all. Turn it off in the settings. (For no
+The properties block at the top of notes is shown small and faded until you hover it, and
+notes whose only property is the icon show no block at all. Turn it off in the settings. (For no
 properties block at all: _Settings → Editor → Properties in document → Hidden_.)
 
 ## Fragile bits

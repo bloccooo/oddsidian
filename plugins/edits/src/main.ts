@@ -1,4 +1,4 @@
-import { settingsHowItWorks, settingsIntro, toggleSetting } from "@oddsidian/shared/obsidian";
+import { settingsHowItWorks, settingsIntro, settingsSection, toggleSetting } from "@oddsidian/shared/obsidian";
 import { type App, Plugin, PluginSettingTab } from "obsidian";
 import { calloutEditorExtension, calloutPostProcessor } from "./callout-ui";
 import { colorEditorExtension, colorPostProcessor } from "./color-render";
@@ -51,11 +51,12 @@ class EditsSettingTab extends PluginSettingTab {
     settingsIntro(
       el,
       "Odd Edits",
-      "Makes writing notes easier: a / menu to insert blocks, @ to link a file, and a toolbar on selected text."
+      "Makes writing notes easier, with quick ways to insert blocks, link files and format text."
     );
 
+    settingsSection(el, "vault");
     const toggle = (name: string, desc: string, key: keyof EditsSettings) =>
-      toggleSetting(el, name, `${desc} Shared with the team.`, s[key], async (v) => {
+      toggleSetting(el, name, desc, s[key], async (v) => {
         s[key] = v;
         await this.plugin.persistSettings();
       });

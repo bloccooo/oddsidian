@@ -9,7 +9,13 @@ import {
   debounce,
   type TAbstractFile
 } from "obsidian";
-import { loadLocal, settingsHowItWorks, settingsIntro, toggleSetting } from "@oddsidian/shared/obsidian";
+import {
+  loadLocal,
+  settingsHowItWorks,
+  settingsIntro,
+  settingsSection,
+  toggleSetting
+} from "@oddsidian/shared/obsidian";
 import { renderImageGrid } from "./grid";
 import { candidatePaths, isImagePath, looksLikeImageFolder, naturalCompare, parseGalleryBlock } from "./images";
 import { GALLERY_VIEW_TYPE, GalleryView } from "./view";
@@ -35,19 +41,6 @@ export default class GalleryPlugin extends Plugin {
       name: "Open this folder as a gallery",
       callback: () => void this.openGallery(this.app.workspace.getActiveFile()?.parent ?? this.app.vault.getRoot())
     });
-    this.registerEvent(
-      this.app.workspace.on("file-menu", (menu, file: TAbstractFile) => {
-        if (!(file instanceof TFolder)) return;
-        menu.addItem((item) =>
-          item
-            .setTitle("Open as gallery")
-            .setIcon("images")
-            .setSection("open")
-            .onClick(() => void this.openGallery(file))
-        );
-      })
-    );
-
     // Clicking an image folder in the file explorer (it still expands as usual).
     // `.nav-folder-title[data-path]` isn't public API; if it changes, this silently stops.
     this.registerDomEvent(document, "click", (e) => {
@@ -187,13 +180,14 @@ class GallerySettingTab extends PluginSettingTab {
     settingsIntro(
       el,
       "Odd Gallery",
-      "Shows folders of pictures as a gallery, and puts a grid of pictures inside a note."
+      "Lets you browse folders of pictures as a gallery, and show a grid of pictures inside a note."
     );
 
+    settingsSection(el, "vault");
     toggleSetting(
       el,
       "Open picture folders as a gallery",
-      "Clicking a folder that's mostly pictures in the file list shows it as a gallery. Shared with the team.",
+      "Clicking a folder that's mostly pictures in the file list shows it as a gallery.",
       this.plugin.settings.openOnFolderClick,
       async (v) => {
         this.plugin.settings.openOnFolderClick = v;
@@ -203,14 +197,9 @@ class GallerySettingTab extends PluginSettingTab {
 
     settingsHowItWorks(el, [
       [
-        "Open a folder as a gallery",
-        "Click a folder that's mostly pictures in the file list (or right-click any folder → Open as gallery). " +
-          "Back (←) returns to where you were."
-      ],
-      [
-        "Look at a picture",
-        "Click a picture to see it big. ← → browse, click again to zoom to 100%, Esc closes. The slider changes " +
-          "the size of the thumbnails; Include subfolders adds the pictures of subfolders."
+        "Folders as galleries",
+        "Click a folder that's mostly pictures in the file list: it shows as a gallery. Back (←) returns to " +
+          "where you were."
       ],
       [
         "Pictures inside a note",

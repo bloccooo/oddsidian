@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { countWords, fileKind, formatBytes, formatDuration, isDocument, kindLabel } from "../src/info/format";
+import {
+  assetSummary,
+  countWords,
+  fileKind,
+  formatBytes,
+  formatDuration,
+  isAsset,
+  kindLabel
+} from "../src/info/format";
 
 describe("format", () => {
   it("formats sizes", () => {
@@ -20,9 +28,8 @@ describe("format", () => {
     expect(fileKind("PNG")).toBe("image");
     expect(fileKind("mov")).toBe("video");
     expect(fileKind("psd")).toBe("other");
-    expect(isDocument("md")).toBe(true);
-    expect(isDocument("canvas")).toBe(true);
-    expect(isDocument("png")).toBe(false);
+    expect(fileKind("GLB")).toBe("model");
+    expect(kindLabel("model", "fbx")).toBe("FBX 3D model");
     expect(kindLabel("image", "png")).toBe("PNG image");
     expect(kindLabel("other", "")).toBe("File");
     expect(kindLabel("other", "psd")).toBe("PSD file");
@@ -31,5 +38,20 @@ describe("format", () => {
   it("counts words, ignoring frontmatter", () => {
     expect(countWords("---\ntags: [a, b]\n---\nHello world, it's 2026!")).toBe(4);
     expect(countWords("")).toBe(0);
+  });
+});
+
+describe("assets", () => {
+  it("are pictures, video, audio and 3D models only", () => {
+    for (const e of ["png", "svg", "mp4", "mp3", "glb", "obj"]) expect(isAsset(e)).toBe(true);
+    for (const e of ["md", "canvas", "base", "pdf", "xlsx", "csv", "table", "ts", "html", "psd"]) {
+      expect(isAsset(e)).toBe(false);
+    }
+  });
+  it("sums up what's known, size last", () => {
+    expect(assetSummary({}, 2048)).toBe("2 KB");
+    expect(assetSummary({ width: 1920, height: 1080 }, 2048)).toBe("1920 × 1080 px · 2 KB");
+    expect(assetSummary({ width: 640, height: 360, duration: 75 }, 2048)).toBe("640 × 360 px · 1:15 · 2 KB");
+    expect(assetSummary({ duration: 192 }, 2048)).toBe("3:12 · 2 KB");
   });
 });

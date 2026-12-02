@@ -141,7 +141,7 @@ export function folderOf(path: string): string {
 
 function noun(paths: string[]): [string, string] {
   if (paths.every((p) => IMAGE_EXT.has(ext(p)))) return ["picture", "pictures"];
-  if (paths.every((p) => ext(p) === "md")) return ["page", "pages"];
+  if (paths.every((p) => ext(p) === "md")) return ["note", "notes"];
   if (paths.every((p) => ext(p) === "canvas")) return ["canvas", "canvases"];
   return ["file", "files"];
 }

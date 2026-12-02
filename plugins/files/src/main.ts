@@ -1,4 +1,4 @@
-import { Notice, Plugin, TFolder, type TAbstractFile, type ViewCreator, normalizePath } from "obsidian";
+import { MarkdownView, Notice, Plugin, TFolder, type TAbstractFile, type ViewCreator, normalizePath } from "obsidian";
 import type { NewFileKind } from "@oddsidian/shared/obsidian";
 import { CODE_VIEW_TYPE, CodeView } from "./code/view";
 import { RESERVED_EXTENSIONS } from "./code/languages";
@@ -14,12 +14,15 @@ import { type ViewRegistryLike, takeOverExtension } from "./svg/takeover";
 import { SVG_VIEW_TYPE, SvgView } from "./svg/view";
 import { FileInfoView, INFO_VIEW_TYPE } from "./info/view";
 import { InfoSidebar } from "./info/sidebar";
+import { AssetMeasurer } from "./info/measure";
+import { AssetStatusBar } from "./info/status";
 import { DEFAULT_SETTINGS, type OddFilesSettings, OddFilesSettingTab } from "./settings";
 
 export default class OddFilesPlugin extends Plugin {
   override settings: OddFilesSettings = DEFAULT_SETTINGS;
   readonly backdrops = new Backdrops(this.app);
-  private readonly info = new InfoSidebar(this.app, () => this.settings.autoShowInfo);
+  private readonly info = new InfoSidebar(this.app);
+  private readonly measurer = new AssetMeasurer(this.app);
 
   override async onload() {
     this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<OddFilesSettings> | null) };
@@ -46,20 +49,30 @@ export default class OddFilesPlugin extends Plugin {
       else console.warn("[odd-files] Couldn't take over .svg files; they open in Obsidian's image view.");
     }
 
-    if (this.view(MODEL_VIEW_TYPE, (leaf) => new ModelView(leaf, this.backdrops))) {
+    if (this.view(MODEL_VIEW_TYPE, (leaf) => new ModelView(leaf, this.backdrops, this.measurer))) {
       this.claim(MODEL_EXTENSIONS, MODEL_VIEW_TYPE);
     }
     // Background button on pictures (ours and Obsidian's own) and 3D models.
     this.backdrops.watchImageViews((unhook) => this.register(unhook));
 
-    // File info tab in the right sidebar.
-    if (this.view(INFO_VIEW_TYPE, (leaf) => new FileInfoView(leaf))) {
-      this.addCommand({ id: "show-file-info", name: "Show file info", callback: () => void this.info.reveal(true) });
-      this.app.workspace.onLayoutReady(() => {
-        void this.info.ensureLeaf();
-        this.registerEvent(this.app.workspace.on("file-open", (f) => f && this.info.onFileOpen(f)));
+    // File info tab in the right sidebar: opens only when asked (its tab, the command, ⌘I).
+    if (this.view(INFO_VIEW_TYPE, (leaf) => new FileInfoView(leaf, this.measurer))) {
+      this.addCommand({
+        id: "show-file-info",
+        name: "Show file info",
+        hotkeys: [{ modifiers: ["Mod"], key: "i" }],
+        // ⌘I is also italic: in a note being edited, leave it to the editor.
+        checkCallback: (checking) => {
+          const md = this.app.workspace.getActiveViewOfType(MarkdownView);
+          if (md && md.getMode() === "source") return false;
+          if (!checking) void this.info.reveal();
+          return true;
+        }
       });
+      this.app.workspace.onLayoutReady(() => void this.info.ensureLeaf());
     }
+    // Size, length or vertices of the open picture, video, audio or 3D model, in the status bar.
+    new AssetStatusBar(this, this.measurer).load();
 
     // Previews of our file types on canvas cards, in link hover popups and in ![[x]] embeds.
     const unregisterPreviews = registerPreviews(this.app, this.settings.codeExtensions);
@@ -71,18 +84,6 @@ export default class OddFilesPlugin extends Plugin {
       name: "New Figma link",
       callback: () => this.newFigmaLink(this.app.workspace.getActiveFile()?.parent ?? null)
     });
-    this.registerEvent(
-      this.app.workspace.on("file-menu", (menu, file: TAbstractFile) => {
-        if (!(file instanceof TFolder)) return;
-        menu.addItem((item) =>
-          item
-            .setTitle("New Figma link")
-            .setIcon("figma")
-            .setSection("action")
-            .onClick(() => this.newFigmaLink(file))
-        );
-      })
-    );
   }
 
   /** Registers a view type unless another plugin (an old Odd plugin still on) already has it. */

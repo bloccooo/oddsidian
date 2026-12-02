@@ -71,11 +71,11 @@ export class AutoConvert {
 
     plugin.registerEvent(
       app.workspace.on("file-menu", (menu, file) => {
-        const label = file instanceof TFolder ? "Make pictures in this folder smaller" : "Make picture smaller";
-        if (!(file instanceof TFolder) && !(file instanceof TFile && isCandidate(file.path))) return;
+        // Folders: from the gallery's ⋯ menu instead (Odd Gallery calls makePicturesSmaller).
+        if (!(file instanceof TFile && isCandidate(file.path))) return;
         menu.addItem((item) =>
           item
-            .setTitle(label)
+            .setTitle("Make picture smaller")
             .setIcon("image-down")
             .setSection("action")
             .onClick(() => void this.convertByHand([file]))
@@ -272,7 +272,7 @@ export class AutoConvert {
 
   // ---- By hand ---------------------------------------------------------------------------
 
-  private async convertByHand(items: TAbstractFile[]) {
+  async convertByHand(items: TAbstractFile[]) {
     const files = picturesIn(items);
     if (files.length === 0) {
       new Notice("No pictures to make smaller here.");

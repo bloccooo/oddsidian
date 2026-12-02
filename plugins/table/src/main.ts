@@ -1,4 +1,4 @@
-import { type NewFileKind, settingsHowItWorks, settingsIntro } from "@oddsidian/shared/obsidian";
+import { type NewFileKind, settingsFootnote, settingsHowItWorks, settingsIntro } from "@oddsidian/shared/obsidian";
 import {
   type App,
   type TAbstractFile,
@@ -30,17 +30,6 @@ export default class TablePlugin extends Plugin {
       name: "New table",
       callback: () => void this.createTable(this.app.workspace.getActiveFile()?.parent ?? null)
     });
-    this.registerEvent(
-      this.app.workspace.on("file-menu", (menu, file) => {
-        if (!(file instanceof TFolder)) return;
-        menu.addItem((i) =>
-          i
-            .setTitle("New table")
-            .setIcon("table")
-            .onClick(() => void this.createTable(file))
-        );
-      })
-    );
     this.registerEvent(this.app.vault.on("rename", (file, oldPath) => void this.onRename(file, oldPath)));
   }
 
@@ -140,32 +129,13 @@ class TableSettingTab extends PluginSettingTab {
     settingsIntro(
       el,
       "Odd Tables",
-      "Small tables of text, links, checkboxes, tags and dates in their own files, with sort, filter and group."
+      "Lets you make small tables of text, links, checkboxes, tags and dates, each in its own file."
     );
     settingsHowItWorks(el, [
-      ["Make a table", "Right-click a folder → New table, or use the New… button at the top of the file list."],
-      [
-        "Edit cells",
-        "Click a cell to change it. Enter goes to the cell below, Tab to the next one. Text cells understand " +
-          "**bold**, *italic*, [[links]] and web addresses."
-      ],
-      [
-        "Columns",
-        "+ adds a column. Click a column's icon to rename it, change its type (text, long text, checkbox, tags, " +
-          "date) or edit its tags. Click the rest of the header to sort, filter, group, insert or delete. Drag a " +
-          "header to move it, drag its edge to resize it."
-      ],
-      [
-        "Rows",
-        "Hover a row's number and drag it to move the row, or click it to insert, duplicate or delete. " +
-          "New row is at the bottom."
-      ],
-      [
-        "Sort, filter and group",
-        "The buttons at the top. They're saved in the file, so the whole team sees the same view."
-      ],
-      ["Undo", "⌘Z (Ctrl+Z) undoes any change, ⌘⇧Z (Ctrl+Shift+Z) redoes it."],
-      ["Comment on a cell", "With Odd Comments: right-click a cell → Comment on this cell."]
+      ["New table", "The New… button at the top of the file list → Table."],
+      ["Column types", "Text, long text, checkbox, tags and date. Click a column's icon to change it."],
+      ["Sort, filter and group", "Saved in the file, so the whole team sees the same view."]
     ]);
+    settingsFootnote(el, "Works with Odd Comments, to comment on a cell (right-click it).");
   }
 }

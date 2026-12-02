@@ -1,5 +1,5 @@
 import { identityApi } from "@oddsidian/shared/identity";
-import { settingsHowItWorks, settingsIntro, toggleSetting } from "@oddsidian/shared/obsidian";
+import { settingsHowItWorks, settingsIntro, settingsSection, toggleSetting } from "@oddsidian/shared/obsidian";
 import { type App, PluginSettingTab, Setting } from "obsidian";
 import type GitSyncPlugin from "./main";
 
@@ -57,13 +57,13 @@ export class GitSyncSettingTab extends PluginSettingTab {
     settingsIntro(
       el,
       "Odd Git Sync",
-      "One Sync button gets your teammates' changes and sends yours, so everyone works on the same vault."
+      "Lets you share your changes with your teammates and get theirs, so everyone works on the same vault."
     );
     /** Text fields of the personal settings (local storage): only on this computer. */
     const text = (key: LocalKey, name: string, desc: string, placeholder = "") =>
       new Setting(el)
         .setName(name)
-        .setDesc(`${desc} Only on this computer.`)
+        .setDesc(desc)
         .addText((t) =>
           t
             .setPlaceholder(placeholder)
@@ -74,7 +74,32 @@ export class GitSyncSettingTab extends PluginSettingTab {
             })
         );
 
-    new Setting(el).setName("You").setHeading();
+    settingsSection(el, "vault");
+    new Setting(el)
+      .setName("Check for teammates' changes every (minutes)")
+      .setDesc("Only updates the Sync button; never changes your files. 0 turns it off.")
+      .addText((t) =>
+        t.setValue(String(s.fetchIntervalMinutes)).onChange(async (v) => {
+          const n = Number(v);
+          if (Number.isFinite(n) && n >= 0) {
+            s.fetchIntervalMinutes = n;
+            await this.plugin.persistSettings();
+            this.plugin.restartFetchTimer();
+          }
+        })
+      );
+    toggleSetting(
+      el,
+      "Warn before sharing very big files",
+      "Asks before pushing a file over 50 MB that isn't stored as a big file (Git LFS), or any file " + "over 500 MB.",
+      s.warnLargeFiles,
+      async (v) => {
+        s.warnLargeFiles = v;
+        await this.plugin.persistSettings();
+      }
+    );
+
+    settingsSection(el, "mine");
     const identity = identityApi(this.app);
     const me = identity?.me();
     if (identity && me?.email) {
@@ -101,32 +126,6 @@ export class GitSyncSettingTab extends PluginSettingTab {
       text("authorName", "Your name", "Shown in the history next to your changes.", "Ada");
       text("authorEmail", "Your email", "Saved with your changes.", "ada@example.com");
     }
-
-    new Setting(el).setName("Syncing").setHeading();
-    new Setting(el)
-      .setName("Check for teammates' changes every (minutes)")
-      .setDesc("Only updates the Sync button; never changes your files. 0 turns it off. Shared with the team.")
-      .addText((t) =>
-        t.setValue(String(s.fetchIntervalMinutes)).onChange(async (v) => {
-          const n = Number(v);
-          if (Number.isFinite(n) && n >= 0) {
-            s.fetchIntervalMinutes = n;
-            await this.plugin.persistSettings();
-            this.plugin.restartFetchTimer();
-          }
-        })
-      );
-    toggleSetting(
-      el,
-      "Warn before sharing very big files",
-      "Asks before pushing a file over 50 MB that isn't stored as a big file (Git LFS), or any file " +
-        "over 500 MB. Shared with the team.",
-      s.warnLargeFiles,
-      async (v) => {
-        s.warnLargeFiles = v;
-        await this.plugin.persistSettings();
-      }
-    );
     text("gitPath", "Git program", "Where git is installed. Leave empty unless Sync says it can't find git.", "git");
 
     settingsHowItWorks(el, [
@@ -136,11 +135,11 @@ export class GitSyncSettingTab extends PluginSettingTab {
           "is how many files aren't synced yet; a purple dot means teammates have changes for you."
       ],
       [
-        "The page you're on",
-        "The status bar (bottom right) says if it's ✓ Synced, ● Not synced, ↑ Not pushed yet or ↓ has teammate " +
+        "Sync status",
+        "The status bar (bottom right) says if the open file is ✓ Synced, ● Not synced, ↑ Not pushed yet or ↓ has teammate " +
           "changes to get. Unsynced files are coloured in the file list."
       ],
-      ["Send only one page", "Right-click it (or its tab's ⋯ menu) → Push only this file."],
+      ["Push a single file", "The tab's ⋯ menu → Push only this file, or Push in the sync panel."],
       [
         "The sync panel",
         "Click the status bar: every changed file, with Push and Discard for each, and a Vault settings section " +

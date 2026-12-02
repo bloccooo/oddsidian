@@ -119,7 +119,7 @@ function problemText(f: LargeFile): string {
   if (f.problem === "too-big") {
     return (
       "Over 500 MB: this probably doesn't belong in the vault. Every teammate would download it. " +
-      "Consider a shared drive, and put a link to it in a page instead."
+      "Consider a shared drive, and put a link to it in a note instead."
     );
   }
   const pattern = lfsPatternFor(f.path);

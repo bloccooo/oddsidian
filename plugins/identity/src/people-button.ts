@@ -17,7 +17,7 @@ interface Host {
 
 /**
  * The people button at the bottom of the left bar (above vault switcher / help / settings):
- * - no profile yet → warning icon, opens "Who are you?";
+ * - no profile yet → at the top of the left bar, accent background, opens "Who are you?";
  * - else your avatar, stacked with the teammates Odd Presence reports (idle faded, offline grey);
  * - click → who's where (click a line to open their file), edit profile, presence settings.
  *
@@ -31,6 +31,8 @@ export class PeopleButton {
     return {
       id: "odd-identity:people",
       order: RIBBON_ORDER.people,
+      // No profile yet: at the very top of the left bar, in the accent colour, so it's not missed.
+      group: this.host.me() ? "bottom" : "top",
       render: (el) => this.render(el),
       onClick: (e) => this.onClick(e)
     };

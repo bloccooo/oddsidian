@@ -93,7 +93,7 @@ describe("groupChanges / shortList", () => {
   it("names a few files and cuts long lists short", () => {
     const [added, deleted, edited, renamed] = groupChanges(changes);
     expect(shortList(added!.changes)).toEqual({ text: "p0.png, p1.png, p2.png and 9 other pictures", cut: true });
-    expect(shortList(deleted!.changes)).toEqual({ text: "x.txt, y, z and 1 other page", cut: true });
+    expect(shortList(deleted!.changes)).toEqual({ text: "x.txt, y, z and 1 other note", cut: true });
     expect(shortList(edited!.changes)).toEqual({ text: "Combat and Level 2", cut: false });
     expect(shortList(renamed!.changes)).toEqual({ text: "Boss → Final Boss and Hero (moved to Lore)", cut: false });
     expect(shortList([...edited!.changes, { status: "M", path: "c.md" }])).toEqual({

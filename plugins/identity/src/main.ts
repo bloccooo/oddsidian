@@ -1,7 +1,7 @@
 import { type Person, PEOPLE_DIR, colorFor } from "@oddsidian/shared";
 import { RIBBON_CHANGED, RIBBON_HOST_METHOD, type RibbonItem } from "@oddsidian/shared/ribbon";
 import { IDENTITY_CHANGED, type IdentityApi } from "@oddsidian/shared/identity";
-import { callPlugins, loadLocal, pluginMethod, settingsHowItWorks, settingsIntro } from "@oddsidian/shared/obsidian";
+import { callPlugins, loadLocal, pluginMethod, settingsIntro, settingsSection } from "@oddsidian/shared/obsidian";
 import { type App, type EventRef, Notice, Plugin, PluginSettingTab, Setting, debounce } from "obsidian";
 import { type Draft, personName, renderProfileForm } from "./form";
 import { PeopleButton } from "./people-button";
@@ -174,7 +174,11 @@ export default class IdentityPlugin extends Plugin {
     callPlugins(this.app, RIBBON_CHANGED);
     // Hidden until the first scan, so it doesn't flash on startup.
     const hosted = pluginMethod<() => boolean>(this.app, RIBBON_HOST_METHOD)?.() ?? false;
-    this.ribbon.toggle(!hosted && this.ready && !this.me());
+    const show = !hosted && this.ready && !this.me();
+    this.ribbon.toggle(show);
+    // Without Odd Explorer: still first in the left bar, so it's not missed.
+    if (show && this.ribbon.parentElement?.firstElementChild !== this.ribbon)
+      this.ribbon.parentElement?.prepend(this.ribbon);
   }
 }
 
@@ -198,14 +202,24 @@ class IdentitySettingTab extends PluginSettingTab {
     settingsIntro(
       containerEl,
       "Odd Identity",
-      "Your name, initial and colour, shown to teammates on your comments, your changes and the pages you have open."
+      "Lets your teammates know who you are: your name and colour on your comments, your changes and the notes you have open."
     );
 
-    new Setting(containerEl).setName("Your profile").setHeading();
+    new Setting(containerEl).setName("Team").setHeading();
+    const people = this.plugin.store.all();
+    if (!people.length) new Setting(containerEl).setDesc("Nobody has a profile yet.");
+    for (const p of people) {
+      const details = [p.email, p.github && `@${p.github}`].filter(Boolean).join(" · ");
+      new Setting(containerEl).setName(personName(p)).setDesc(p.id === me?.id ? `You · ${details}` : details);
+    }
+
+    settingsSection(containerEl, "mine");
     if (!me) {
       new Setting(containerEl)
-        .setName("Not set up yet")
-        .setDesc("Your teammates see your name and colour on comments, on changes and on the pages you have open.")
+        .setName("Your profile")
+        .setDesc(
+          "Not set up yet. Your teammates see your name and colour on comments, on changes and on the notes you have open."
+        )
         .addButton((b) =>
           b
             .setButtonText("Set up")
@@ -236,29 +250,5 @@ class IdentitySettingTab extends PluginSettingTab {
           })
         );
     }
-
-    new Setting(containerEl).setName("Team").setHeading();
-    const people = this.plugin.store.all();
-    if (!people.length) new Setting(containerEl).setDesc("Nobody has a profile yet.");
-    for (const p of people) {
-      const details = [p.email, p.github && `@${p.github}`].filter(Boolean).join(" · ");
-      new Setting(containerEl).setName(personName(p)).setDesc(p.id === me?.id ? `You · ${details}` : details);
-    }
-    settingsHowItWorks(containerEl, [
-      [
-        "Your profile",
-        "Set it up once per computer: create one, or pick yours from the team list on a second computer. " +
-          "Changes are saved as you type and reach teammates with the next sync."
-      ],
-      [
-        "The people button",
-        "At the bottom of the left bar: your avatar, with the teammates who are around (Odd Presence). " +
-          "Click it to see who's on which page and to edit your profile."
-      ],
-      [
-        "Where profiles are kept",
-        `One small file per person in the hidden ${PEOPLE_DIR} folder of the vault, synced like everything else.`
-      ]
-    ]);
   }
 }

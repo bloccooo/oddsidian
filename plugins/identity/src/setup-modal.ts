@@ -27,7 +27,7 @@ export class SetupModal extends Modal {
     contentEl.addClass("odd-identity-setup");
     this.setTitle("Who are you?");
     new Setting(contentEl).setDesc(
-      "Your teammates see your name and colour on comments, on changes and on the pages you have open. " +
+      "Your teammates see your name and colour on comments, on changes and on the notes you have open. " +
         "This takes a minute, once."
     );
 
