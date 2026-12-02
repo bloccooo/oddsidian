@@ -35,8 +35,9 @@ export interface CommentMessage {
  * - `node`: a canvas card without text (picture, file, link, group), by node id.
  * - `file`: the whole file.
  * - `cell`: a cell of an Odd Tables `.table` file, by row and column id.
+ * - `point`: a spot on a canvas (not on a card), by canvas coordinates `x`, `y`.
  */
-export type Anchor = "marker" | "node" | "file" | "cell";
+export type Anchor = "marker" | "node" | "file" | "cell" | "point";
 
 export interface Thread {
   id: string;
@@ -48,6 +49,9 @@ export interface Thread {
   /** Table row and column ids, for `cell` anchors. */
   row?: string;
   col?: string;
+  /** Canvas coordinates, for `point` anchors. */
+  x?: number;
+  y?: number;
   /** The text the comment is about (shortened), shown above the thread. */
   quote?: string;
   /** ISO date. */
@@ -116,7 +120,10 @@ export function parseThread(text: string, fallbackId?: string): Thread | null {
     messages.push(message);
   }
   const anchor: Anchor =
-    r.anchor === "marker" || r.anchor === "node" || (r.anchor === "cell" && typeof r.row === "string")
+    r.anchor === "marker" ||
+    r.anchor === "node" ||
+    (r.anchor === "cell" && typeof r.row === "string") ||
+    (r.anchor === "point" && isFiniteNumber(r.x) && isFiniteNumber(r.y))
       ? r.anchor
       : "file";
   const thread: Thread = {
@@ -129,6 +136,10 @@ export function parseThread(text: string, fallbackId?: string): Thread | null {
   if (typeof r.node === "string") thread.node = r.node;
   if (typeof r.row === "string") thread.row = r.row;
   if (typeof r.col === "string") thread.col = r.col;
+  if (anchor === "point") {
+    thread.x = r.x as number;
+    thread.y = r.y as number;
+  }
   if (typeof r.quote === "string" && r.quote) thread.quote = r.quote;
   const drawing = parseDrawing(r.drawing);
   if (drawing) thread.drawing = drawing;
@@ -140,6 +151,10 @@ export function parseThread(text: string, fallbackId?: string): Thread | null {
   return thread;
 }
 
+function isFiniteNumber(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v);
+}
+
 /** Stands in for the drawing until it's written one shape per line (see serializeDrawing). */
 const DRAWING_SLOT = "@@odd-comments-drawing@@";
 
@@ -149,6 +164,10 @@ export function serializeThread(t: Thread): string {
   if (t.node) out.node = t.node;
   if (t.row) out.row = t.row;
   if (t.col) out.col = t.col;
+  if (t.anchor === "point" && t.x !== undefined && t.y !== undefined) {
+    out.x = Math.round(t.x);
+    out.y = Math.round(t.y);
+  }
   if (t.quote) out.quote = t.quote;
   out.created = t.created;
   if (t.resolved) {

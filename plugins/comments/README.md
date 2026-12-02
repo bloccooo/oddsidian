@@ -14,6 +14,10 @@ Notes to teammates that get dealt with and then disappear.
 - **A canvas card**: right-click the card → _Add comment_. Text cards get the 💬 mark at the end
   of their text; picture/file/link cards are remembered by their id and show a 💬 badge on the
   corner.
+- **A spot on a canvas**: right-click empty space → _Add comment here_. A 💬 pin appears there
+  (it moves and zooms with the canvas, always the same size on screen); click it to open the
+  thread, right-click it to resolve. Nothing is written into the canvas file
+  (`"anchor": "point", "x", "y"` in canvas coordinates).
 - **A table cell** (Odd Tables): right-click the cell → _Comment on this cell_. The cell shows a 💬
   in its corner; the thread remembers the row and column (`"anchor": "cell", "row", "col"`).
 - **Comments panel** (💬 in the left ribbon, or the 💬 N button at the top of a page with open
@@ -94,7 +98,8 @@ drawn: if its proportions change later (file replaced), the panel says it may no
 `c` is one of `red yellow green blue black white`.
 
 `anchor` is `marker` (a `[💬id]` in the text of a note or canvas text card), `node` (a canvas
-card, `node` = its id), `cell` (an Odd Tables cell, `row` + `col` ids) or `file`. `path` is updated when files are renamed in Obsidian; when a
+card, `node` = its id), `cell` (an Odd Tables cell, `row` + `col` ids), `point` (a spot on a
+canvas, `x` + `y`) or `file`. `path` is updated when files are renamed in Obsidian; when a
 teammate renamed it (git shows delete + create), the thread is found again by its marker. Being a
 dot-folder, `.comments/` isn't indexed by Obsidian: the plugin reads it directly and re-checks on
 window focus, on file-system events and every 10 s, so teammates' comments show up after a sync.
@@ -110,6 +115,11 @@ messages.
 - The canvas internals (`view.canvas`, `selection`, `nodes`, `node.setText/setData`,
   `selectOnly`, `zoomToSelection`) and the `canvas:node-menu` event. Guarded: without them, canvas
   comments fall back to whole-file comments.
+- Spot comments: `canvas.posFromEvt`, `canvas.canvasEl` (pins are drawn in it), `zoomToBbox`, the
+  canvas `--zoom-multiplier` CSS variable (pins and badges keep their size), and Obsidian has no
+  event for the empty-space menu: a capture `contextmenu` listener notes the spot and
+  `Menu.prototype.showAtMouseEvent/showAtPosition` are wrapped to add the item to the next menu
+  (or a menu with just that item is shown). Without `posFromEvt`, the item doesn't appear.
 - The vault `raw` event (file-system changes in dot-folders); polling covers it if it goes away.
 
 ## Authors

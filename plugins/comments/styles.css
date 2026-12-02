@@ -38,16 +38,80 @@
 
 /* ---------- canvas cards with comments */
 .odd-comment-node-badge {
+  /* Canvas cards live in zoomed coordinates: scale back with Obsidian's canvas zoom factor so the
+     badge stays the same size on screen (falls back to a plain big badge). */
+  --odd-badge-scale: var(--zoom-multiplier, 1);
   position: absolute;
-  top: -12px;
-  right: -12px;
+  top: calc(-20px * var(--odd-badge-scale));
+  right: calc(-20px * var(--odd-badge-scale));
   z-index: 10;
-  padding: 2px 6px;
-  border-radius: var(--radius-m);
+  display: flex;
+  align-items: center;
+  gap: calc(4px * var(--odd-badge-scale));
+  padding: calc(4px * var(--odd-badge-scale)) calc(10px * var(--odd-badge-scale));
+  border-radius: calc(var(--radius-l) * var(--odd-badge-scale));
   background: var(--background-primary);
-  border: 1px solid rgba(var(--color-yellow-rgb), 0.8);
-  font-size: var(--font-ui-small);
+  border: calc(2px * var(--odd-badge-scale)) solid rgba(var(--color-yellow-rgb), 0.9);
+  box-shadow: var(--shadow-s);
+  font-size: calc(20px * var(--odd-badge-scale));
+  font-weight: 600;
+  line-height: 1;
   cursor: pointer;
+}
+.odd-comment-node-badge:hover {
+  background: rgba(var(--color-yellow-rgb), 0.2);
+}
+
+/* ---------- comments on a spot of a canvas: pins in the canvas's moving layer */
+.odd-comment-pins {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  z-index: 20;
+}
+/* A zero-size point at the commented spot; the bubble sits above it, its tail on the spot. */
+.odd-comment-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+.odd-comment-pin-bubble {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  transform-origin: bottom left;
+  transform: scale(var(--zoom-multiplier, 1));
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 18px 18px 18px 2px;
+  background: var(--background-primary);
+  border: 2px solid rgba(var(--color-yellow-rgb), 0.9);
+  box-shadow: var(--shadow-s);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.odd-comment-pin-bubble:hover {
+  background: rgba(var(--color-yellow-rgb), 0.2);
+}
+.odd-comment-pin-count:empty {
+  display: none;
+}
+.odd-comment-pin.is-flashing .odd-comment-pin-bubble {
+  animation: odd-comment-pin-flash 0.5s ease-in-out 3;
+}
+@keyframes odd-comment-pin-flash {
+  50% {
+    background: rgba(var(--color-yellow-rgb), 0.6);
+  }
 }
 
 /* ---------- header button */

@@ -247,6 +247,29 @@ describe("table cell anchors", () => {
   });
 });
 
+describe("canvas point anchors", () => {
+  it("round-trips the spot, rounded to whole canvas pixels", () => {
+    const text = serializeThread({
+      id: "abc123",
+      path: "Board.canvas",
+      anchor: "point",
+      x: -120.4,
+      y: 80.6,
+      created: "2026-12-02T10:00:00.000Z",
+      messages: [{ author: "A", at: "2026-12-02T10:00:00.000Z", text: "hi" }]
+    });
+    const t = parseThread(text)!;
+    expect([t.anchor, t.x, t.y]).toEqual(["point", -120, 81]);
+  });
+
+  it("falls back to a file comment without a usable spot", () => {
+    expect(parseThread('{"id":"abc123","path":"a.canvas","anchor":"point","x":"1","y":2,"messages":[]}')!.anchor).toBe(
+      "file"
+    );
+    expect(parseThread('{"id":"abc123","path":"a.canvas","anchor":"point","x":1,"messages":[]}')!.x).toBeUndefined();
+  });
+});
+
 describe("mentions", () => {
   const people = [
     { id: "ada-k3f9", name: "Ada" },

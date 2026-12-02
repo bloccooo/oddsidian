@@ -219,6 +219,7 @@ export class CommentsView extends ItemView {
     if (t.drawing) return "A drawing on the picture";
     if (t.quote) return t.quote;
     if (t.anchor === "node") return "A card on the canvas";
+    if (t.anchor === "point") return "A spot on the canvas";
     if (t.anchor === "cell") return "A table cell";
     if (t.anchor === "marker") return "Part of the page";
     return t.path.endsWith(".md") ? "The whole page" : "The whole file";

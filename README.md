@@ -59,8 +59,8 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
 - **Gallery**: clicking a folder that's mostly images shows it as a gallery. Click a picture to see
   it big; ← → to browse. In a note: a ` ```gallery ` block with a folder path inside.
 - **Comments**: select text → right-click → _Add comment_, or the comment button at the top right of
-  a page (comments on the selection, or the whole page). Right-click a file or a canvas card works too.
-  A 💬 mark shows where; the Comments panel (💬 in the left ribbon) has replies, _Resolve_ and a list
+  a page (comments on the selection, or the whole page). Right-click a file, a canvas card or empty
+  canvas space works too. A 💬 mark shows where; the Comments panel (💬 in the left ribbon) has replies, _Resolve_ and a list
   of every open comment. Resolved comments vanish after a month. On a picture, **Draw instead** lets you
   scribble, box, circle, point or write on it: the drawing stays on the picture until it's resolved.
 - **Pictures**: hover a picture in a note and drag the handle in its corner to resize it. Pictures you

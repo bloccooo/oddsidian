@@ -4,7 +4,7 @@ import {
   type EventRef,
   FileView,
   MarkdownView,
-  type Menu,
+  Menu,
   Notice,
   Plugin,
   PluginSettingTab,
@@ -17,10 +17,13 @@ import {
 } from "obsidian";
 import {
   type CanvasNode,
+  backgroundPoint,
   canvasLeaves,
   canvasOf,
   decorateCanvas,
   focusNode,
+  focusPoint,
+  renderPins,
   nodeText,
   selectedNode,
   setNodeText
@@ -143,7 +146,9 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     this.drawings.destroy();
     for (const el of this.headerActions.values()) el.remove();
     this.headerActions.clear();
-    for (const el of Array.from(document.querySelectorAll(".odd-comment-node-badge"))) el.remove();
+    for (const el of Array.from(document.querySelectorAll(".odd-comment-node-badge, .odd-comment-pins"))) {
+      el.remove();
+    }
   }
 
   // ------------------------------------------------------------ MarkerHost
@@ -355,6 +360,73 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
         );
       })
     );
+    this.hookCanvasBackgroundMenu();
+  }
+
+  /** A right-click on empty canvas space, waiting for its menu (Obsidian's, or ours). */
+  private pendingSpot: { view: View; file: TFile; x: number; y: number } | null = null;
+
+  /**
+   * Right-click on empty canvas space → "Add comment here". There's no Obsidian event for that
+   * menu, so: a capture listener notes the spot, and the next menu shown gets the item (if
+   * Obsidian shows none, we show one with just our item).
+   */
+  private hookCanvasBackgroundMenu() {
+    const onContextMenu = (e: MouseEvent) => {
+      this.pendingSpot = null;
+      const target = e.target;
+      if (!(target instanceof Node)) return;
+      const view = this.app.workspace.getLeavesOfType("canvas").find((l) => l.view.containerEl.contains(target))?.view;
+      const file = view instanceof FileView ? view.file : null;
+      if (!view || !file) return;
+      const p = backgroundPoint(view, e);
+      if (!p) return;
+      const spot = { view, file, ...p };
+      this.pendingSpot = spot;
+      window.setTimeout(() => {
+        if (this.pendingSpot !== spot) return;
+        this.pendingSpot = null;
+        const menu = new Menu();
+        this.addSpotItem(menu, spot);
+        menu.showAtMouseEvent(e);
+      }, 30);
+    };
+    this.registerDomEvent(document, "contextmenu", onContextMenu, { capture: true });
+    this.registerEvent(
+      this.app.workspace.on("window-open", (w) =>
+        this.registerDomEvent(w.doc, "contextmenu", onContextMenu, { capture: true })
+      )
+    );
+
+    type Show = (this: Menu, ...args: unknown[]) => unknown;
+    const proto = Menu.prototype as unknown as Record<string, Show | undefined>;
+    const take = (menu: Menu) => {
+      const spot = this.pendingSpot;
+      if (!spot) return;
+      this.pendingSpot = null;
+      this.addSpotItem(menu, spot);
+    };
+    for (const name of ["showAtMouseEvent", "showAtPosition"]) {
+      const original = proto[name];
+      if (typeof original !== "function") continue;
+      const patched: Show = function (...args) {
+        take(this);
+        return original.apply(this, args);
+      };
+      proto[name] = patched;
+      this.register(() => {
+        if (proto[name] === patched) proto[name] = original;
+      });
+    }
+  }
+
+  private addSpotItem(menu: Menu, spot: { view: View; file: TFile; x: number; y: number }) {
+    menu.addItem((item) =>
+      item
+        .setTitle("Add comment here")
+        .setIcon("message-square-plus")
+        .onClick(() => void this.commentOnSpot(spot.file, spot.x, spot.y))
+    );
   }
 
   // ------------------------------------------------------------ creating threads
@@ -472,6 +544,15 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     if (text !== null && setNodeText(view, node, appendMarker(nodeText(node) ?? text, thread.id))) {
       thread.anchor = "marker";
     }
+    await this.store.save(thread);
+    await this.openPanel({ thread: thread.id });
+  }
+
+  /** A comment pinned to a spot of a canvas (not on a card): a 💬 pin there, nothing in the file. */
+  async commentOnSpot(file: TFile, x: number, y: number) {
+    const first = await this.startThread("Comment on this spot", undefined);
+    if (!first) return;
+    const thread = this.newThread(file.path, first, { anchor: "point", x, y });
     await this.store.save(thread);
     await this.openPanel({ thread: thread.id });
   }
@@ -635,6 +716,11 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
       if (typeof reveal === "function") window.setTimeout(() => reveal.call(view, t.row, t.col), 50);
       return;
     }
+    if (canvasOf(view) && t.anchor === "point" && t.x !== undefined && t.y !== undefined) {
+      const { x, y } = t;
+      window.setTimeout(() => focusPoint(view, x, y, t.id), 50);
+      return;
+    }
     if (canvasOf(view)) {
       const nodeId = t.node ?? canvasNodeWithMarker(await this.app.vault.cachedRead(file), t.id);
       if (nodeId) window.setTimeout(() => focusNode(view, nodeId), 50);
@@ -689,12 +775,47 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     this.ribbon.setAttr("aria-label", parts.length ? `Comments (${parts.join(", ")})` : "Comments");
   }
 
+  /** "Ada: the first words of the comment…", shown when hovering a pin. */
+  private pinLabel(t: Thread): string {
+    const m = t.messages[0];
+    if (!m) return "Comment";
+    const text = this.plainText(m).replace(/\s+/g, " ").trim();
+    const short = text.length > 80 ? `${text.slice(0, 79)}…` : text;
+    return `${this.authorName(m)}: ${short}`;
+  }
+
   private decorateCanvases() {
     for (const leaf of this.app.workspace.getLeavesOfType("canvas")) {
       const view = leaf.view;
       const path = (view as FileView).file?.path;
       if (!path) continue;
-      const threads = this.store.forFile(path).filter((t) => !t.resolved && t.anchor === "node" && t.node);
+      const open = this.store.forFile(path).filter((t) => !t.resolved);
+      const threads = open.filter((t) => t.anchor === "node" && t.node);
+      renderPins(
+        view,
+        open
+          .filter((t) => t.anchor === "point" && t.x !== undefined && t.y !== undefined)
+          .map((t) => ({ id: t.id, x: t.x!, y: t.y!, label: this.pinLabel(t), count: t.messages.length })),
+        {
+          open: (id) => this.openThread(id),
+          menu: (id, e) => {
+            const menu = new Menu();
+            menu.addItem((i) =>
+              i
+                .setTitle("Open comment")
+                .setIcon("message-square")
+                .onClick(() => this.openThread(id))
+            );
+            menu.addItem((i) =>
+              i
+                .setTitle("Resolve")
+                .setIcon("check")
+                .onClick(() => void this.resolve(id))
+            );
+            menu.showAtMouseEvent(e);
+          }
+        }
+      );
       decorateCanvas(
         view,
         (nodeId) => threads.filter((t) => t.node === nodeId).length,

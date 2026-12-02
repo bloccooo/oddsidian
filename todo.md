@@ -11,7 +11,7 @@ Design: HANDOFF.md §2.
 - [ ] Cancel everything → confirm → nothing changed; reload Obsidian mid-resolution → choices kept.
 - [ ] Check the top bar doesn't hide tabs or the window drag area on macOS (private DOM).
 
-## Odd Comments 0.3.0: draw on pictures (planned 2026-12-02)
+## Odd Comments 0.3.0: draw on pictures (built 2026-12-02, not tried in Obsidian yet)
 
 A comment thread on a picture can start with a drawing instead of (or as well as) text. It's a
 normal thread: mentions, replies, panel, 💬 N count, Resolve. Resolve = the drawing disappears.
@@ -69,11 +69,18 @@ toolbar), `drawing/overlay.ts` (attaches to `"image"` leaves on layout-change, l
 `plugins/files/src/backdrop.ts`, eye button). Hooks in `compose.ts` (Draw instead) and `view.ts`
 (Draw on this file). README section + manifest 0.3.0.
 
-- [ ] Build it, `pnpm format && pnpm lint && pnpm test && pnpm build-plugins`.
+Also built (not in the plan above): comment cards in the panel show a small preview of the picture
+with its drawing; leaving the tab while drawing asks **Post it** / **Discard**; tool, colour and
+thickness are remembered until Obsidian restarts.
+
+- [x] Build it (comments: format, types, 40 tests, build all pass).
 - [ ] Commit + push (CI releases odd-comments 0.3.0), cembro → **Update all**.
-- [ ] Check: draw each tool on a png and a webp, post with and without text, @mention, reply,
-      resolve (drawing goes), two drawings stacked, dimming while drawing, eye toggle resets on
-      reopen, resize the tab (drawing stays aligned), discard prompt, a teammate sees it after sync.
+- [ ] Check: each tool on a png and a webp, post with and without a message, @mention, reply,
+      resolve (drawing goes), reopen (it's back), two drawings stacked, others dimmed while drawing.
+- [ ] Check what was never seen running: drawing stays lined up when the tab is resized; placed text
+      looks like what was typed in the box; toolbar fits in a narrow tab; Esc/Cancel discard prompt;
+      closing the tab mid-drawing asks Post it / Discard; eye button hides, and resets on reopen;
+      panel preview looks right.
 
 ## Odd Files 0.5.1 = File Views + File Info merged (done 2026-12-02)
 
