@@ -191,7 +191,7 @@ describe("vault routes", () => {
     const cembro = new VaultMirror(vaultConfig("cembro", r.bare, CEMBRO), vaultsDir);
     const other = new VaultMirror({ ...vaultConfig("other", r.bare, OTHER), webhookSecret: "" }, vaultsDir);
     const registry = new PluginRegistry(
-      new GitHubReleases("o/r", "", async () => new Response("[]")),
+      new GitHubReleases("o/r", async () => new Response(JSON.stringify({ plugins: {} }))),
       tmp("relay-reg-"),
       60_000
     );

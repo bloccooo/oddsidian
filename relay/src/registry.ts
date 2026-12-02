@@ -1,44 +1,36 @@
-import {
-  type PluginFile,
-  REQUIRED_PLUGIN_FILES,
-  type Registry,
-  isValidPluginId,
-  isValidVersion,
-  parseReleaseTag,
-  registryFromTags,
-  releaseTag
-} from "@oddsidian/shared";
+import { type PluginFile, type Registry, isValidPluginId, isValidVersion } from "@oddsidian/shared";
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { GitHubReleases, Release } from "./github";
+import type { GitHubReleases } from "./github";
 
 /**
- * Plugin registry backed by GitHub releases tagged `<id>-<version>`.
- * Release files are immutable, so they're cached on disk forever.
+ * Plugin registry: `registry.json` from GitHub (re-read at most every `ttlMs`), and the release
+ * files, cached on disk forever (a published version never changes).
  */
 export class PluginRegistry {
-  private releases: Map<string, Release> = new Map();
+  private current: Registry | null = null;
   private fetchedAt = 0;
   private inflight: Promise<void> | null = null;
 
   constructor(
     private readonly gh: GitHubReleases,
     private readonly cacheDir: string,
-    private readonly ttlMs: number
+    private readonly ttlMs: number,
+    private readonly now: () => number = Date.now
   ) {}
 
+  /** `force`: re-read now unless it was read in the last 10 s (an unknown version was asked for). */
   private async refresh(force = false): Promise<void> {
-    const fresh = Date.now() - this.fetchedAt < (force ? 10_000 : this.ttlMs);
-    if (fresh && this.fetchedAt) return;
+    const fresh = this.now() - this.fetchedAt < (force ? 10_000 : this.ttlMs);
+    if (fresh && this.current) return;
     this.inflight ??= (async () => {
       try {
-        const list = await this.gh.list();
-        const usable = list.filter(
-          (r) =>
-            !r.draft && parseReleaseTag(r.tag) && REQUIRED_PLUGIN_FILES.every((f) => r.assets.some((a) => a.name === f))
-        );
-        this.releases = new Map(usable.map((r) => [r.tag, r]));
-        this.fetchedAt = Date.now();
+        this.current = await this.gh.registry();
+        this.fetchedAt = this.now();
+      } catch (e) {
+        // Keep serving the last good one when GitHub is unreachable.
+        if (!this.current) throw e;
+        console.warn(`relay: couldn't re-read registry.json, keeping the previous one: ${String(e)}`);
       } finally {
         this.inflight = null;
       }
@@ -48,7 +40,14 @@ export class PluginRegistry {
 
   async registry(): Promise<Registry> {
     await this.refresh();
-    return registryFromTags(this.releases.keys());
+    return this.current!;
+  }
+
+  private async has(id: string, version: string): Promise<boolean> {
+    await this.refresh();
+    if (this.current?.plugins[id]?.versions.includes(version)) return true;
+    await this.refresh(true);
+    return this.current?.plugins[id]?.versions.includes(version) ?? false;
   }
 
   /** Returns the file contents, or null if that plugin version/file doesn't exist. */
@@ -60,11 +59,9 @@ export class PluginRegistry {
     } catch {
       // not cached yet
     }
-    const tag = releaseTag(id, version);
-    if (!this.releases.has(tag)) await this.refresh(true);
-    const asset = this.releases.get(tag)?.assets.find((a) => a.name === file);
-    if (!asset) return null;
-    const data = await this.gh.download(asset);
+    if (!(await this.has(id, version))) return null;
+    const data = await this.gh.download(id, version, file);
+    if (!data) return null;
     await fs.mkdir(path.dirname(cached), { recursive: true });
     const tmp = `${cached}.${process.pid}.${Date.now()}.tmp`;
     await fs.writeFile(tmp, data);

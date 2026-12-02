@@ -93,14 +93,13 @@ fi
 say "Vault: $VAULT"
 ask_yes "Install Odd Manager in this vault?" y || fail "Cancelled."
 
-# 2. Find the latest Odd Manager release (tags look like odd-manager-1.2.3).
+# 2. Find the latest Odd Manager release in registry.json (written by CI, lists every
+#    published plugin version; GitHub's own release list can lag for hours).
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/oddsidian.XXXXXX")
-download "https://api.github.com/repos/$REPO/releases?per_page=100" "$TMP/releases.json"
-TAG=$(grep -o "\"tag_name\": *\"$PLUGIN_ID-[0-9]*\.[0-9]*\.[0-9]*\"" "$TMP/releases.json" |
-  sed "s/.*\"$PLUGIN_ID-\([^\"]*\)\"\$/\1/" |
-  sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
-[ -n "$TAG" ] || fail "No Odd Manager release found on github.com/$REPO."
-VERSION=$TAG
+download "https://github.com/$REPO/releases/download/registry/registry.json" "$TMP/registry.json"
+VERSION=$(tr -d ' \t\r\n' <"$TMP/registry.json" | grep -o "\"$PLUGIN_ID\":{[^}]*}" |
+  grep -o '"latest":"[0-9]*\.[0-9]*\.[0-9]*"' | sed 's/.*:"\(.*\)"/\1/')
+[ -n "$VERSION" ] || fail "No Odd Manager release found on github.com/$REPO."
 
 # 3. Download into a temp folder first (never half-install), then copy.
 mkdir -p "$TMP/plugin"

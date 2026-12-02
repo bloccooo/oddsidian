@@ -122,7 +122,6 @@ Secrets come from `envi` (tag `oddsidian`, vault "Blocco Vault"):
 
 | Key                     | Used by        | What                                                            |
 | ----------------------- | -------------- | --------------------------------------------------------------- |
-| `GITHUB_TOKEN`          | relay          | Fine-grained PAT, read-only Contents on `bloccooo/oddsidian`    |
 | `TEAM_TOKEN`            | relay, plugins | Shared bearer token (≥ 24 chars) teammates paste in odd-manager |
 | `CEMBRO_GIT_TOKEN`      | relay (dev)    | Gitea token, read-only on the cembro repo (the relay's clone)   |
 | `CEMBRO_WEBHOOK_SECRET` | relay (dev)    | Optional: secret of a Gitea webhook pointed at the local relay  |
@@ -175,9 +174,13 @@ Conventions:
 ## Releasing plugins
 
 Bump `version` in a plugin's `manifest.json` and push to `main`. The `Plugins` workflow
-creates a GitHub release `<id>-<version>` with `manifest.json`, `main.js`, `styles.css`.
-The relay lists those releases at `/api/registry` and serves the files, so teammates
-need no GitHub access. Then, in the vault, Settings → Odd Manager → **Update all**
+creates a GitHub release `<id>-<version>` with `manifest.json`, `main.js`, `styles.css`,
+then rewrites **`registry.json`** (every published version, from the git tags;
+`scripts/build-registry.mjs`) on the fixed release `registry`. That file is the source of truth:
+the relay serves it at `/api/registry` (re-read every minute, or right away when an unknown version
+is asked for) and serves the files, so teammates need no GitHub access. Odd Manager without the
+relay and `install.sh` read it too. GitHub's own release list is never used: on 2026-12-02 it
+lagged for hours. Don't delete the `registry` release (the next push to `main` recreates it). Then, in the vault, Settings → Odd Manager → **Update all**
 bumps `.obsidian/team-plugins.json`; push it and everyone gets the update on next sync.
 
 ## Relay
@@ -209,14 +212,14 @@ To test the plugins against it: in the vault, Settings → Odd Manager → **Rel
 "Use relay features", relay URL `http://localhost:8787`, vault name `cembro`, team token.
 **Set the URL back to `https://oddsidian.blocco.studio` before pushing the vault**: URL and
 vault name live in the committed `data.json` (the token stays on the device). With relay
-features off, Odd Manager downloads plugins straight from GitHub releases.
+features off, Odd Manager reads `registry.json` and downloads plugins straight from GitHub releases.
 
 CI (`CI Build`) pushes `ghcr.io/bloccooo/oddsidian-relay:sha-xxxxxxx`; deploy by updating
 the image tag in `blocco-infra/kubernetes/oddsidian/relay-deployment.yaml`.
 
 ## Installer
 
-`install.sh` downloads the latest `odd-manager-x.y.z` release and the files of
+`install.sh` downloads the latest `odd-manager-x.y.z` release (version from `registry.json`) and the files of
 `vault-template/` straight from GitHub (the repo is public; no token needed). Its
 `TEMPLATE_FILES` list must match `vault-template/`: `pnpm lint` checks it. Files marked
 `missing` (lock file, enabled plugins) are only created, never overwritten. Test a branch

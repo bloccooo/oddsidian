@@ -3,7 +3,9 @@ import {
   compareVersions,
   listedPluginIds,
   parseLockfile,
+  parseRegistry,
   parseReleaseTag,
+  registryFromTags,
   retiredReason,
   serializeLockfile
 } from "./index";
@@ -24,6 +26,18 @@ describe("release tags", () => {
   it("round-trips ids containing dashes", () => {
     expect(parseReleaseTag("git-sync-1.2.3")).toEqual({ id: "git-sync", version: "1.2.3" });
     expect(parseReleaseTag("git-sync-v1")).toBeNull();
+  });
+});
+
+describe("registry.json", () => {
+  it("is built from tags and read back, ignoring the registry tag and junk", () => {
+    const reg = registryFromTags(["odd-a-0.1.0", "odd-a-0.10.0", "odd-b-1.0.0", "registry", "v1"]);
+    expect(reg.plugins["odd-a"]).toEqual({ id: "odd-a", versions: ["0.10.0", "0.1.0"], latest: "0.10.0" });
+    expect(parseRegistry(JSON.parse(JSON.stringify(reg)))).toEqual(reg);
+    expect(
+      parseRegistry({ plugins: { "odd-a": { versions: ["0.1.0", "nope", 3], latest: "9.9.9" }, x: null } })
+    ).toEqual({ plugins: { "odd-a": { id: "odd-a", versions: ["0.1.0"], latest: "0.1.0" } } });
+    expect(() => parseRegistry("<html>")).toThrow(/Not a plugin registry/);
   });
 });
 

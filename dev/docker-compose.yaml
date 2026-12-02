@@ -28,7 +28,6 @@ services:
       PORT: "8787"
       DATA_DIR: /data
       GITHUB_REPO: bloccooo/oddsidian
-      GITHUB_TOKEN: "${GITHUB_TOKEN}"
       TEAM_TOKEN: "${TEAM_TOKEN}"
       VAULTS_FILE: /project/dev/vaults.json
       # Same token as TEAM_TOKEN locally, so Odd Manager keeps working unchanged.

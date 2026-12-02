@@ -1,11 +1,9 @@
 import {
   API_PATHS,
-  GITHUB_REPO,
   LOCKFILE_NAME,
   MANAGER_PLUGIN_ID,
   type PluginFile,
   RELAY_CHANGED,
-  REQUIRED_PLUGIN_FILES,
   type Registry,
   type RelayConnection,
   type TeamLockfile,
@@ -13,10 +11,11 @@ import {
   type VaultStatus,
   compareVersions,
   githubAssetUrl,
+  githubRegistryUrl,
   listedPluginIds,
   normalizeRelayUrl,
   parseLockfile,
-  registryFromTags,
+  parseRegistry,
   relayProblem,
   retiredReason,
   serializeLockfile
@@ -133,7 +132,7 @@ export default class ManagerPlugin extends Plugin {
 
   // -------------------------------------------------------------------- downloads
   // With relay features on, plugins come through the relay (registry cached there).
-  // Otherwise straight from the public GitHub releases, no token needed.
+  // Otherwise straight from GitHub: registry.json and the release files, no token needed.
 
   /** Where plugins are downloaded from, for the settings tab. */
   get downloadSource(): "relay" | "github" {
@@ -173,21 +172,12 @@ export default class ManagerPlugin extends Plugin {
   async fetchRegistry(): Promise<Registry> {
     if (this.downloadSource === "relay") {
       const res = await this.getFromRelay(API_PATHS.registry);
-      this.registry = res!.json as Registry;
+      this.registry = parseRegistry(res!.json);
       return this.registry;
     }
-    const tags: string[] = [];
-    for (let page = 1; page <= 10; page++) {
-      const res = await this.getFromGitHub(
-        `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=100&page=${page}`
-      );
-      const batch = res!.json as { tag_name: string; draft: boolean; assets: { name: string }[] }[];
-      for (const r of batch) {
-        if (!r.draft && REQUIRED_PLUGIN_FILES.every((f) => r.assets.some((a) => a.name === f))) tags.push(r.tag_name);
-      }
-      if (batch.length < 100) break;
-    }
-    this.registry = registryFromTags(tags);
+    // Written by CI on every push to main (see shared/src/registry.ts): no GitHub API call.
+    const res = await this.getFromGitHub(githubRegistryUrl());
+    this.registry = parseRegistry(res!.json);
     return this.registry;
   }
 

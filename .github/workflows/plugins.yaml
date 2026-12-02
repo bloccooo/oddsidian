@@ -1,11 +1,18 @@
 # Checks every push/PR; on main, publishes one GitHub release per plugin version that
 # doesn't exist yet (tag `<plugin-id>-<version>`). Bump `version` in a plugin's
-# manifest.json to publish it. The relay serves these releases to the manager plugin.
+# manifest.json to publish it. Then writes the list of every published version to
+# `registry.json` on the fixed `registry` release: the relay and Odd Manager read only that
+# (GitHub's own release list can lag for hours).
 name: Plugins
 on:
   push:
     branches: [main]
   pull_request:
+
+# One run at a time on main, so an older run never overwrites a newer registry.json.
+concurrency:
+  group: plugins-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   check:
@@ -44,3 +51,15 @@ jobs:
             gh release create "$tag" "${files[@]}" --title "$id $version" --notes "Built from $GITHUB_SHA" --target "$GITHUB_SHA"
             echo "✓ published $tag"
           done
+
+      - name: Update the plugin registry (registry.json)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node scripts/build-registry.mjs registry.json origin
+          if ! gh release view registry >/dev/null 2>&1; then
+            gh release create registry --title "Plugin registry" --latest=false --target "$GITHUB_SHA" \
+              --notes "registry.json lists every published plugin version. Updated by CI on every push to main; read by the relay and Odd Manager. Don't delete."
+          fi
+          gh release upload registry registry.json --clobber

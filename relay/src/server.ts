@@ -11,7 +11,7 @@ import { VaultMirror } from "./vault-mirror";
 
 const config = loadConfig();
 const registry = new PluginRegistry(
-  new GitHubReleases(config.githubRepo, config.githubToken),
+  new GitHubReleases(config.githubRepo),
   path.join(config.dataDir, "plugins"),
   config.registryTtlMs
 );

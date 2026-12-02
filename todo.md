@@ -127,6 +127,19 @@ first time a spreadsheet is opened. `.svg` files now open as a picture with a co
       ↔ **Show the picture**, edit + save in the code view reloads the picture, double-click opens
       the default app. Turn File Views off → SVGs open in Obsidian's image view again.
 
+## registry.json: CI's list of releases (built 2026-12-02)
+
+GitHub's "list releases" API was stuck for over an hour, so Odd Manager didn't see new versions.
+Now CI writes `registry.json` (from the git tags) to the fixed `registry` release after publishing;
+relay, Odd Manager (0.2.4, no-relay mode) and `install.sh` read only that.
+
+- [ ] Commit + push. Check the `Plugins` run: last step "Update the plugin registry", and a
+      `registry` release with `registry.json` on the releases page.
+- [ ] Restart `pnpm dev-relay` (it no longer needs `GITHUB_TOKEN`).
+- [ ] Odd Manager → Refresh: odd-comments 0.2.1, odd-activity 0.1.0, odd-manager 0.2.4 show as Latest.
+- [ ] blocco-infra `relay-deployment.yaml` still passes `GITHUB_TOKEN` (secret key `github-token`):
+      unused now, remove it there before deploying.
+
 ## Try Odd Activity (0.1.0, built 2026-12-02)
 
 - [ ] `pnpm install` (new workspace package `plugins/activity`; Claude added it to `pnpm-lock.yaml`

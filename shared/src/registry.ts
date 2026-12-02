@@ -1,8 +1,13 @@
 import { compareVersions } from "./semver";
 
 /**
- * Plugin registry served by the relay at `GET /api/registry`.
- * Built from GitHub releases tagged `<plugin-id>-<version>`.
+ * Plugin registry: which versions of which plugin are published.
+ *
+ * CI publishes each plugin version as a GitHub release tagged `<plugin-id>-<version>`, then
+ * writes the list of all of them to `registry.json`, attached to the fixed release `registry`
+ * (see `.github/workflows/plugins.yaml`, `scripts/build-registry.mjs`). That file is the source of
+ * truth: the relay reads it and serves it at `GET /api/registry`; Odd Manager without the relay
+ * reads it directly. GitHub's API is never asked what exists (its release list can lag for hours).
  */
 export interface RegistryPlugin {
   id: string;
@@ -63,4 +68,27 @@ export function registryFromTags(tags: Iterable<string>): Registry {
     plugins[id] = { id, versions: list, latest: list[0]! };
   }
   return { plugins };
+}
+
+/** The fixed release (tag) holding `registry.json`. Not a plugin version: `parseReleaseTag` ignores it. */
+export const REGISTRY_TAG = "registry";
+export const REGISTRY_FILE = "registry.json";
+
+/** Where CI publishes the registry. */
+export function githubRegistryUrl(repo = GITHUB_REPO): string {
+  return `https://github.com/${repo}/releases/download/${REGISTRY_TAG}/${REGISTRY_FILE}`;
+}
+
+/** Reads `registry.json` (or `/api/registry`); throws a readable error when it isn't one. */
+export function parseRegistry(raw: unknown): Registry {
+  const plugins = (raw as { plugins?: unknown } | null)?.plugins;
+  if (!plugins || typeof plugins !== "object" || Array.isArray(plugins)) throw new Error("Not a plugin registry");
+  const tags: string[] = [];
+  for (const [id, p] of Object.entries(plugins as Record<string, unknown>)) {
+    const versions = (p as { versions?: unknown } | null)?.versions;
+    if (!Array.isArray(versions)) continue;
+    for (const v of versions) if (typeof v === "string") tags.push(releaseTag(id, v));
+  }
+  // Rebuilt from the versions: sorted, validated, `latest` recomputed.
+  return registryFromTags(tags);
 }

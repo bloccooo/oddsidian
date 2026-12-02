@@ -21,8 +21,6 @@ export interface Config {
   dataDir: string;
   /** owner/name of the monorepo whose releases hold plugin builds. */
   githubRepo: string;
-  /** Read-only token able to read releases of githubRepo (needed if the repo is private). */
-  githubToken: string;
   /** Global bearer token(s), registry only. Optional once every team uses a vault token. */
   teamTokens: string[];
   /** How long the release list is cached (ms). */
@@ -81,7 +79,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: Number(env.PORT ?? 8787),
     dataDir: path.resolve(env.DATA_DIR ?? "./data"),
     githubRepo: env.GITHUB_REPO ?? "bloccooo/oddsidian",
-    githubToken: env.GITHUB_TOKEN ?? "",
     teamTokens,
     registryTtlMs: Number(env.REGISTRY_TTL_MS ?? 60_000),
     vaults

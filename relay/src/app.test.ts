@@ -8,41 +8,34 @@ import { PluginRegistry } from "./registry";
 
 const TOKEN = "t".repeat(32);
 
-/** Fake GitHub API: two git-sync releases, one draft, one incomplete. */
+/**
+ * Fake GitHub: registry.json lists odd-git-sync 0.1.0 and 0.10.0 (only 0.10.0 has a styles.css);
+ * release files live at their fixed download address.
+ */
 function fakeFetch(calls: string[]): typeof fetch {
-  const asset = (tag: string, name: string) => ({ name, url: `https://api.github.com/assets/${tag}/${name}` });
-  const releases = [
-    {
-      tag_name: "odd-git-sync-0.1.0",
-      draft: false,
-      assets: ["manifest.json", "main.js"].map((n) => asset("odd-git-sync-0.1.0", n))
-    },
-    {
-      tag_name: "odd-git-sync-0.10.0",
-      draft: false,
-      assets: ["manifest.json", "main.js", "styles.css"].map((n) => asset("odd-git-sync-0.10.0", n))
-    },
-    {
-      tag_name: "odd-tables-1.0.0",
-      draft: true,
-      assets: ["manifest.json", "main.js"].map((n) => asset("odd-tables-1.0.0", n))
-    },
-    { tag_name: "odd-broken-1.0.0", draft: false, assets: [asset("odd-broken-1.0.0", "main.js")] }
-  ];
+  const files: Record<string, string[]> = {
+    "odd-git-sync-0.1.0": ["manifest.json", "main.js"],
+    "odd-git-sync-0.10.0": ["manifest.json", "main.js", "styles.css"]
+  };
+  const registry = {
+    plugins: { "odd-git-sync": { id: "odd-git-sync", versions: ["0.1.0", "0.10.0"], latest: "0.1.0" } }
+  };
   return (async (input: string | URL | Request) => {
     const url = String(input);
     calls.push(url);
-    if (url.includes("/releases?")) return new Response(JSON.stringify(releases));
-    const m = /assets\/([^/]+)\/(.+)$/.exec(url);
-    if (m) return new Response(`content of ${m[1]}/${m[2]}`);
-    return new Response("nope", { status: 404 });
+    if (url === "https://github.com/o/r/releases/download/registry/registry.json") {
+      return new Response(JSON.stringify(registry));
+    }
+    const m = /\/releases\/download\/([^/]+)\/([^/]+)$/.exec(url);
+    if (m && files[m[1]!]?.includes(m[2]!)) return new Response(`content of ${m[1]}/${m[2]}`);
+    return new Response("Not Found", { status: 404 });
   }) as typeof fetch;
 }
 
 function setup() {
   const calls: string[] = [];
   const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), "relay-"));
-  const registry = new PluginRegistry(new GitHubReleases("o/r", "", fakeFetch(calls)), dir, 60_000);
+  const registry = new PluginRegistry(new GitHubReleases("o/r", fakeFetch(calls)), dir, 60_000);
   const app = createApp({ registry, teamTokens: [TOKEN], log: false });
   const get = (p: string, auth = true) => app.request(p, { headers: auth ? { Authorization: `Bearer ${TOKEN}` } : {} });
   return { calls, get };
@@ -55,7 +48,7 @@ describe("relay", () => {
     expect((await get("/api/registry", false)).status).toBe(401);
   });
 
-  it("lists usable releases with numeric version ordering", async () => {
+  it("serves registry.json, versions in numeric order", async () => {
     const { get } = setup();
     const body = await (await get("/api/registry")).json();
     expect(body).toEqual({
@@ -79,5 +72,40 @@ describe("relay", () => {
     expect((await get("/api/plugins/odd-git-sync/9.9.9/main.js")).status).toBe(404);
     expect((await get("/api/plugins/odd-git-sync/0.1.0/data.json")).status).toBe(404);
     expect((await get("/api/plugins/..%2F..%2Fetc/0.1.0/main.js")).status).toBe(404);
+  });
+});
+
+describe("registry.json", () => {
+  function changing() {
+    let body: string | null = JSON.stringify({ plugins: { "odd-a": { versions: ["0.1.0"] } } });
+    const fetchImpl = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.endsWith("/registry.json")) return body ? new Response(body) : new Response("down", { status: 502 });
+      if (url.includes("/releases/download/odd-a-")) return new Response("js");
+      return new Response("Not Found", { status: 404 });
+    }) as typeof fetch;
+    const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), "relay-"));
+    let t = 1_000_000;
+    const registry = new PluginRegistry(new GitHubReleases("o/r", fetchImpl), dir, 60_000, () => t);
+    return { registry, set: (b: string | null) => (body = b), wait: (ms: number) => (t += ms) };
+  }
+
+  it("finds a version published after the last read right away", async () => {
+    const { registry, set, wait } = changing();
+    expect((await registry.registry()).plugins["odd-a"]?.latest).toBe("0.1.0");
+    set(JSON.stringify({ plugins: { "odd-a": { versions: ["0.1.0", "0.2.0"] } } }));
+    // Asked for an unknown version: re-read before the minute is up (but not more than every 10 s).
+    wait(11_000);
+    expect(await registry.file("odd-a", "0.2.0", "main.js")).not.toBeNull();
+    expect((await registry.registry()).plugins["odd-a"]?.latest).toBe("0.2.0");
+  });
+
+  it("keeps the last good list when GitHub is down", async () => {
+    const { registry, set, wait } = changing();
+    await registry.registry();
+    set(null);
+    wait(61_000);
+    expect(await registry.file("odd-a", "9.9.9", "main.js")).toBeNull();
+    expect((await registry.registry()).plugins["odd-a"]?.latest).toBe("0.1.0");
   });
 });
