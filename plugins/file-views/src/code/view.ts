@@ -19,6 +19,7 @@ import { TextFileView, type TFile, type WorkspaceLeaf } from "obsidian";
 import type FileViewsPlugin from "../main";
 import { HTML_VIEW_TYPE } from "../html/view";
 import { SHEET_VIEW_TYPE } from "../sheet/view";
+import { SVG_VIEW_TYPE } from "../svg/view";
 import { streamHighlighter } from "./highlighter";
 import { detectIndent } from "./indent";
 import { languageForFile } from "./languages";
@@ -89,6 +90,7 @@ export class CodeView extends TextFileView {
     const ext = file.extension.toLowerCase();
     if (ext === "html" || ext === "htm") this.addSwitch("play", "Show the page", HTML_VIEW_TYPE);
     if (ext === "csv" || ext === "tsv") this.addSwitch("table", "Show as table", SHEET_VIEW_TYPE);
+    if (ext === "svg") this.addSwitch("image", "Show the picture", SVG_VIEW_TYPE);
     await super.onLoadFile(file);
   }
 

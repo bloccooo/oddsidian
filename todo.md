@@ -1,15 +1,18 @@
 # To do (share site, picked up 2026-11-30)
 
-## Ship the spreadsheet merge (done 2026-12-02)
+## Ship Odd File Views 0.3.0: spreadsheets + SVG (done 2026-12-02)
 
 Odd Spreadsheet Preview (`odd-xlsx`) is now part of Odd File Views 0.3.0; SheetJS only runs the
-first time a spreadsheet is opened.
+first time a spreadsheet is opened. `.svg` files now open as a picture with a code switch.
 
 - [ ] Commit + push oddsidian (CI releases odd-file-views 0.3.0; odd-xlsx gets no new release).
 - [ ] In cembro: Odd Manager → **Update all**, then untick **odd-xlsx** in the team plugins table
       (it gets turned off for everyone). Push cembro.
 - [ ] Check: an `.xlsx` opens as a table, a `.csv` too, **Edit as text** ↔ **Show as table** works.
       While odd-xlsx is still on, it keeps spreadsheets (File Views logs a warning and steps aside).
+- [ ] Check SVG: single click opens the picture (checkerboard, click = actual size ↔ fit), **code**
+      ↔ **Show the picture**, edit + save in the code view reloads the picture, double-click opens
+      the default app. Turn File Views off → SVGs open in Obsidian's image view again.
 
 ## Try Odd Presence (built 2026-12-02)
 
@@ -102,11 +105,6 @@ plugin). Ask the open questions in its §6 first. Order of the bigger items: HAN
 
 - [ ] **Odd Manager: make the update panel stand out.** When an update is available it must be
       obvious and draw attention (not just a row in the table).
-- [ ] **Odd File Views: SVG support.** Today `.svg` is only in the code file list
-      (`plugins/file-views/src/code/languages.ts`, shown as XML text). Show the picture, with a
-      switch to the code like the HTML runner (picture ↔ code, reload on save). Show it safely as
-      an `<img>` (scripts in the SVG don't run), not inlined. Check how this fits with Obsidian's
-      own SVG image view and Odd Explorer's single-click rules.
 - [ ] **Odd File Views: 3D files** (fbx, obj, gltf/glb, maybe stl/dae…): a viewer with orbit
       controls (likely three.js and its loaders, bundled). Check the formats the team actually uses.
 - [ ] **Odd Explorer: hide more ribbon icons.** Like the Canvas icon (`hideCanvasRibbon`,

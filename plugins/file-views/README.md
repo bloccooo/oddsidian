@@ -42,6 +42,19 @@ spreadsheet is opened (`import load from "lazy:xlsx"`, listed under `"oddsidian"
 this plugin's heavy, less common viewers (later: 3D); everything else is a normal import.
 Tests use a normal import instead (`vitest.config.ts` → `test/lazy/`).
 
+## SVG pictures
+
+`.svg` files open as a picture on a checkerboard (so transparent parts show). Click the picture
+for its actual size, click again to fit the window. The **code** button opens the SVG in the code
+editor, **Show the picture** goes back; saving reloads the picture. The picture is shown as an
+image, not inside the page, so scripts or links inside an SVG never run. Double-click in the file
+list still opens it in its own app (Odd Explorer).
+
+Obsidian's own image view normally owns `.svg`. This plugin takes it over through Obsidian's
+private view registry (`app.viewRegistry` `typeByExtension` / `registerExtensions` /
+`unregisterExtensions`, guarded) and gives it back when the plugin is turned off. If that ever
+fails, SVGs simply open in Obsidian's image view again.
+
 ## HTML sketches
 
 `.html` files open as a live page. Saving the file reloads it. The **code** button switches to

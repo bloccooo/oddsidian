@@ -7,6 +7,8 @@ import { registerFigmaEmbed } from "./figma/embed";
 import { FIGMA_VIEW_TYPE, FigmaLinkModal, FigmaView } from "./figma/view";
 import { HTML_VIEW_TYPE, HtmlView } from "./html/view";
 import { SHEET_EXTENSIONS, SHEET_VIEW_TYPE, SheetView } from "./sheet/view";
+import { type ViewRegistryLike, takeOverExtension } from "./svg/takeover";
+import { SVG_VIEW_TYPE, SvgView } from "./svg/view";
 import { DEFAULT_SETTINGS, type FileViewsSettings, FileViewsSettingTab } from "./settings";
 
 export default class FileViewsPlugin extends Plugin {
@@ -29,6 +31,13 @@ export default class FileViewsPlugin extends Plugin {
         "[odd-file-views] Odd Spreadsheet Preview is still on; turn it off to use the built-in spreadsheet view."
       );
     }
+
+    // .svg belongs to Obsidian's image view: take it over (private registry, guarded) and give it
+    // back when this plugin is turned off. If that fails, SVGs open in Obsidian's image view.
+    this.registerView(SVG_VIEW_TYPE, (leaf) => new SvgView(leaf));
+    const giveBackSvg = takeOverExtension(this.viewRegistry(), "svg", "image", SVG_VIEW_TYPE);
+    if (giveBackSvg) this.register(giveBackSvg);
+    else console.warn("[odd-file-views] Couldn't take over .svg files; they open in Obsidian's image view.");
 
     this.claim(["html", "htm"], HTML_VIEW_TYPE);
     this.claim(["figma"], FIGMA_VIEW_TYPE);
@@ -73,10 +82,17 @@ export default class FileViewsPlugin extends Plugin {
     await this.saveData(this.settings);
   }
 
-  /** Is a view type registered (by us or another plugin)? Private registry, guarded. */
-  hasViewType(type: string): boolean {
-    const registry = (this.app as unknown as { viewRegistry?: { viewByType?: Record<string, unknown> } }).viewRegistry;
-    return !!registry?.viewByType?.[type];
+  /** Obsidian's private view registry (guarded: may be missing in a future version). */
+  private viewRegistry(): (ViewRegistryLike & { viewByType?: Record<string, unknown> }) | null {
+    return (
+      (this.app as unknown as { viewRegistry?: ViewRegistryLike & { viewByType?: Record<string, unknown> } })
+        .viewRegistry ?? null
+    );
+  }
+
+  /** Is a view type registered (by us or another plugin)? */
+  private hasViewType(type: string): boolean {
+    return !!this.viewRegistry()?.viewByType?.[type];
   }
 
   /** Entries for Odd Explorer's "New…" menu (see NewFileKind). */
