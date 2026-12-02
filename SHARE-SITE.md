@@ -1,6 +1,6 @@
 # Share site: design + roadmap
 
-Agreed with the user on 2026-11-29. Replaces the sketch in HANDOFF §4. Phase checkboxes
+Agreed with the user on 2026-11-29. Replaces an earlier sketch in HANDOFF. Phase checkboxes
 track progress, so update them as work lands.
 
 ---

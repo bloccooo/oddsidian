@@ -63,15 +63,27 @@ vault pull pipeline) are coded and tested, not yet run against the real Gitea.
 - [ ] Teammates' Odd Manager token → switch to `cembro-token` (the global one keeps working
       for the registry meanwhile).
 
-## Next for Claude: presence (user's pick), then phase 3
+## Next for Claude
 
-**Presence** first: [PRESENCE.md](PRESENCE.md) (P0 relay connection settings → P1 relay hub →
-P2–P4 plugin). Ask the open questions in its §6 first. Before that, try **odd-identity 0.1.0**
-in cembro (pin it in Odd Manager, set up your profile, check comment badges).
+Presence after Odd Share is tried: [PRESENCE.md](PRESENCE.md) (P0 done → P1 relay hub → P2–P4
+plugin). Ask the open questions in its §6 first. Order of the bigger items: HANDOFF.md §1.
 
-### Then: share-site phase 3
+## Backlog (smaller items)
 
-Share file format in `shared/` (`.shares/<slug>.json`: types, validation, token generation,
-rename helpers, tests) + the new **odd-share** plugin: Share/Unshare menus, Shares side panel,
-page header button + Copy link, explorer badge, push the share file immediately via git-sync,
-Publish now, Reset link, vault display name setting.
+- [ ] **Odd Manager: make the update panel stand out.** When an update is available it must be
+      obvious and draw attention (not just a row in the table).
+- [ ] **Odd File Views: SVG support.** Today `.svg` is only in the code file list
+      (`plugins/file-views/src/code/languages.ts`, shown as XML text). Show the picture, with a
+      switch to the code like the HTML runner (picture ↔ code, reload on save). Show it safely as
+      an `<img>` (scripts in the SVG don't run), not inlined. Check how this fits with Obsidian's
+      own SVG image view and Odd Explorer's single-click rules.
+- [ ] **Odd File Views: 3D files** (fbx, obj, gltf/glb, maybe stl/dae…): a viewer with orbit
+      controls (likely three.js and its loaders, bundled). Check the formats the team actually uses.
+- [ ] **Odd Explorer: hide more ribbon icons.** Like the Canvas icon (`hideCanvasRibbon`,
+      `plugins/explorer/src/tidy/controller.ts`, private `workspace.leftRibbon.items`), add
+      settings rows to hide the **Command palette** and **Quick switcher** icons (check their ids
+      in the running Obsidian, probably `command-palette:…` / `switcher:…`).
+- [ ] **UX pass on dead ends**: check that every error, empty list, missing file, offline relay…
+      shows a decent plain-language message (and a next step when there is one).
+- [ ] **Settings intro (do this last)**: every plugin's settings tab starts with a short, nice
+      summary of what the plugin does (in a `Setting` row). Some already have one.

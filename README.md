@@ -149,8 +149,22 @@ Conventions:
   (e.g. `@codemirror/legacy-modes`, SheetJS) is bundled.
 - Keep plugin logic Obsidian-free where possible (`src/**/*.ts` without `obsidian` imports) so
   vitest can test it; `obsidian` has no runtime code outside the app.
-- Personal data (names, tokens) goes in `app.saveLocalStorage`, never `data.json`
-  (data.json is committed to the vault).
+- Personal data (names, tokens, show-hidden toggle) goes in local storage (`loadLocal` in
+  `@oddsidian/shared/obsidian`), never `data.json` (data.json is committed to the vault).
+- Plugins talk to each other through `pluginMethod` / `callPlugins` (`shared/`), never hard
+  dependencies.
+- Private Obsidian APIs are always guarded and listed in the plugin's README.
+- **Settings tabs: every text in a `Setting` row** (`setName` / `setDesc`, fragments for code
+  samples), never free `createDiv` / `<p>` text (it looks misaligned).
+- **Plain-language UI**: teammates aren't technical. Short labels ("Reply…", "Resolve").
+- **Sidebar tabs: use `singleLeaf(app, type)`** (`shared/src/obsidian.ts`); plain
+  `getLeavesOfType` + `getRightLeaf` created duplicate/ghost tabs after plugin updates.
+- **`FileView.canAcceptExtension` must be narrow**: Obsidian keeps a tab's view when it accepts
+  the next file (a placeholder view returning `true` trapped videos/code/CSV).
+- **Code colouring** uses our own tokenizer emitting `odd-tok-*` classes
+  (`plugins/file-views/src/code/tokenize.ts`). CodeMirror's `HighlightStyle` does NOT show in
+  Obsidian (version mismatch); don't go back to it.
+- Before handing back a change: `pnpm format && pnpm lint && pnpm test && pnpm build-plugins`.
 
 ## Releasing plugins
 
@@ -206,17 +220,33 @@ with `ODDSIDIAN_REF=my-branch`.
 `pnpm test`. git-sync's tests run real git against a bare remote and two clones
 (needs `git` and `git-lfs` installed).
 
+## Decisions
+
+- **Git for sync.** File-sync clients (kDrive, Dropbox…) have no merge logic and Obsidian
+  rewrites its files constantly: endless conflicts. Obsidian Sync (paid, no API), Self-hosted
+  LiveSync (data in CouchDB) and Relay (CRDT) were considered; git wins on history, blame,
+  rollback and makes publishing trivial. It's wrong only if people often type in the same note
+  at once (the planned soft lock addresses that). Always `main`, no branches.
+- **Shared settings.** Everything in `.obsidian/` is shared **except** `appearance.json`,
+  `hotkeys.json`, `themes/`, `bookmarks.json` (+ the always-ignored `workspace*.json`,
+  `graph.json`): everyone "lives in the same space". Downloaded plugin folders are gitignored
+  except `odd-manager`; a plugin's `data.json` is committed unless it holds personal data.
+  "Automatically update internal links" and "Detect all file extensions" must stay on.
+- **No plugin drift**: nobody should run plugins only they see (third-party plugins in the lock
+  file: planned).
+- **Several small plugins grouped by area**, not one big one, so one bug doesn't take
+  everything down. Plugin sources never live in the vault.
+- **One relay** (Docker) for every web service: registry, share site, presence. Deployed to the
+  blocco k3s cluster through blocco-infra, host `oddsidian.blocco.studio`, once the v1 of the
+  suite is done.
+- The team token protects nothing for the registry (the repo and releases are public); it
+  matters for the share site and presence.
+- **Desktop first**: mobile isn't a priority; desktop-only plugins just say so.
+- **Security**: plugin code runs with full access to every teammate's machine. Pushing a plugin
+  = pushing an executable to everyone; only trusted people publish or bump versions.
+
 ## Status
 
-- [x] Monorepo skeleton, shared build, CI
-- [x] git-sync: one Sync button + badge, per-file status bar, explorer highlights,
-      panel with per-file push/discard and vault-settings section, push-page button,
-      LFS/git/branch/identity checks, clean abort on conflicts + "repair" command
-- [ ] git-sync: conflict resolution UI (md line merge, canvas semantic merge, per-file pick)
-- [x] Manager: lock file install/update, mobile "desktop only", self-update
-- [x] One-liner installer
-- [x] Relay: registry + artifacts (runs locally; k8s manifests ready, not deployed)
-- [ ] Manager: third-party community plugins pinned in the lock file (no plugin drift)
-- [x] Relay: vault clones + webhook, share site v1 (notes, files, folders), Odd Share plugin
-- [ ] Relay: share site phases 5–7 (rich file viewers, canvas/table, email access), presence
-- [ ] Quick wins (file info, html runner, code viewer, xlsx, gallery, figma, iconizer)…
+Built: every plugin listed above (versions: each `manifest.json`), the
+installer, the relay (registry, vault clones, share site v1; runs locally, not deployed).
+What's next: [HANDOFF.md](HANDOFF.md) and [todo.md](todo.md).

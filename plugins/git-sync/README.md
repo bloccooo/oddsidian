@@ -1,0 +1,50 @@
+# Odd Git Sync (`odd-git-sync`)
+
+Syncs the vault with the team through git, with one button. Desktop only (git CLI).
+Always works on `main` / `origin`: no branches, nothing to choose.
+
+## How it works
+
+- **Sync** (ribbon button) = commit everything (a message prompt only if there are changes,
+  prefilled "edits", Enter sends) → fetch → rebase → push. The badge counts files not synced
+  yet, a purple dot means teammates have changes to get, it spins while busy and turns red on
+  error. Teammates' changes are fetched in the background on a timer.
+- **Sync panel** (click the status bar, or the "Show sync panel" command): Sync / Get changes
+  (pull only), then sections "Your changes", "Vault settings" (hidden dot-files with readable
+  names), "Saved, not pushed yet", "From teammates". Per file: **Push** and **Discard** (asks
+  first).
+- **Push only this file**: right-click a file or its tab menu, or the command.
+- **Status bar** = the current file's state: ✓ Synced, ● Not synced, ↑ Not pushed,
+  ↓ Teammate changes, ! Conflict.
+- **File explorer** highlights unsynced files and their folders.
+- Hidden folders of the other Odd plugins get readable labels and commit messages:
+  `.comments/` ("update comments"), `.people/` ("Team profile", "update team profiles"),
+  `.shares/` ("Share", "update shares").
+
+## Safety
+
+- Refuses to run without git or git-lfs (otherwise someone commits LFS pointer files), off
+  `main`, when the vault isn't the repo root, or in a half-finished rebase (→ **Repair
+  unfinished sync** command).
+- Author name/email: from the Odd Identity profile when it has an email, else from settings
+  (stored on this device). Passed as `-c user.*` to **every** git call (rebases need it too).
+- "Get changes" refuses if teammates changed files you're editing (use Sync instead).
+- Real conflicts: the rebase is aborted cleanly, a plain-language message lists the files,
+  nothing is lost. A resolution UI is planned (HANDOFF.md).
+
+## For other plugins
+
+- `oddPushFiles(paths, message)`: commit + push only these files, no prompt (waits if busy).
+- After any push, calls `oddPushed()` on every plugin that has it (Odd Share publishes then).
+  Both go through `pluginMethod` / `callPlugins` in `shared/`.
+
+## Private APIs
+
+- Explorer highlights: a generated `<style>` keyed on the explorer's `data-path` attributes
+  (private DOM; fails silently if it changes).
+
+## Tests
+
+Integration tests run real git against a bare remote and two clones (conflicts, discard,
+repair…). They force `user.useConfigOnly` to behave like CI Linux. Slow in the Claude sandbox
+(~1 min); test repos must live under `$TMPDIR` there.

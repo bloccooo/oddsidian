@@ -1,13 +1,13 @@
 # Presence + soft lock: design + roadmap
 
-Written 2026-11-29 from HANDOFF §5 ("Presence / activity", "Soft lock"), on top of
+Written 2026-11-29 from HANDOFF §3 ("Presence / activity", "Soft lock"), on top of
 **Odd Identity** (built) and the **multi-vault relay** of [SHARE-SITE.md](SHARE-SITE.md) §1
 (phases 1–2 coded). Nothing of this is built yet. Phase checkboxes track progress.
 Open questions for the user are in §6: settle them at the start of the session.
 
 ---
 
-## 1. What it does (user's wording, HANDOFF §5)
+## 1. What it does (user's wording, HANDOFF §3)
 
 - Every Obsidian tells the others, through the relay, **which pages it has open**, whether its
   person is **active (interacted in the last 2 minutes)**, and which files have **edits not
@@ -145,7 +145,7 @@ interface Peer { client: string; person: string; state: PresenceState; since: st
 - [ ] **P4: soft lock banner.**
 - Later: relay validates person ids against `.people/`; "Ask Ada to sync" nudge; offline
   teammates' unsynced files (would need the relay to remember them: decide if worth it);
-  Odd Activity (HANDOFF §5) is separate and needs no relay.
+  Odd Activity (HANDOFF §3) is separate and needs no relay.
 
 ## 5. Order relative to the share site
 
