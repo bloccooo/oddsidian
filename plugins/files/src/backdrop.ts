@@ -1,7 +1,7 @@
 import { type App, ItemView, type View } from "obsidian";
 import { type Backdrop, BACKDROPS, backdropLabel, nextBackdrop, parseBackdrop } from "./backdrop-choice";
 
-const STORAGE_KEY = "odd-file-views:backdrop";
+const STORAGE_KEY = "odd-files:backdrop";
 /** Obsidian's own picture view (png, jpg, gif, webp…). */
 const IMAGE_VIEW_TYPE = "image";
 

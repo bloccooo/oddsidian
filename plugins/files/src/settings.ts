@@ -1,22 +1,25 @@
 import { type App, PluginSettingTab, Setting } from "obsidian";
 import { DEFAULT_CODE_EXTENSIONS, parseExtensionList } from "./code/languages";
-import type FileViewsPlugin from "./main";
+import type OddFilesPlugin from "./main";
 
 /** Shared with the team (data.json is committed to the vault). */
-export interface FileViewsSettings {
+export interface OddFilesSettings {
   codeExtensions: string[];
   wrapLines: boolean;
+  /** Opening a non-note file switches the right sidebar to the File info tab. */
+  autoShowInfo: boolean;
 }
 
-export const DEFAULT_SETTINGS: FileViewsSettings = {
+export const DEFAULT_SETTINGS: OddFilesSettings = {
   codeExtensions: DEFAULT_CODE_EXTENSIONS,
-  wrapLines: false
+  wrapLines: false,
+  autoShowInfo: true
 };
 
-export class FileViewsSettingTab extends PluginSettingTab {
+export class OddFilesSettingTab extends PluginSettingTab {
   constructor(
     app: App,
-    private readonly plugin: FileViewsPlugin
+    private readonly plugin: OddFilesPlugin
   ) {
     super(app, plugin);
   }
@@ -36,7 +39,7 @@ export class FileViewsSettingTab extends PluginSettingTab {
           await this.plugin.persistSettings();
         });
         t.inputEl.rows = 5;
-        t.inputEl.addClass("odd-file-views-extensions");
+        t.inputEl.addClass("odd-files-extensions");
       })
       .addExtraButton((b) =>
         b
@@ -56,6 +59,20 @@ export class FileViewsSettingTab extends PluginSettingTab {
           s.wrapLines = v;
           await this.plugin.persistSettings();
           this.plugin.refreshCodeViews();
+        })
+      );
+
+    new Setting(containerEl).setName("File info").setHeading();
+    new Setting(containerEl)
+      .setName("Show file info automatically")
+      .setDesc(
+        "When you open a picture, video or other non-note file and the right sidebar is open, switch it to the " +
+          "File info tab. Going back to a note puts the previous tab back. Shared with the team."
+      )
+      .addToggle((t) =>
+        t.setValue(s.autoShowInfo).onChange(async (v) => {
+          s.autoShowInfo = v;
+          await this.plugin.persistSettings();
         })
       );
   }

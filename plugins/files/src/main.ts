@@ -1,4 +1,4 @@
-import { Notice, Plugin, TFolder, normalizePath, type TAbstractFile } from "obsidian";
+import { Notice, Plugin, TFolder, type TAbstractFile, type ViewCreator, normalizePath } from "obsidian";
 import type { NewFileKind } from "@oddsidian/shared/obsidian";
 import { CODE_VIEW_TYPE, CodeView } from "./code/view";
 import { RESERVED_EXTENSIONS } from "./code/languages";
@@ -12,50 +12,57 @@ import { MODEL_VIEW_TYPE, ModelView } from "./model/view";
 import { SHEET_EXTENSIONS, SHEET_VIEW_TYPE, SheetView } from "./sheet/view";
 import { type ViewRegistryLike, takeOverExtension } from "./svg/takeover";
 import { SVG_VIEW_TYPE, SvgView } from "./svg/view";
-import { DEFAULT_SETTINGS, type FileViewsSettings, FileViewsSettingTab } from "./settings";
+import { FileInfoView, INFO_VIEW_TYPE } from "./info/view";
+import { InfoSidebar } from "./info/sidebar";
+import { DEFAULT_SETTINGS, type OddFilesSettings, OddFilesSettingTab } from "./settings";
 
-export default class FileViewsPlugin extends Plugin {
-  override settings: FileViewsSettings = DEFAULT_SETTINGS;
+export default class OddFilesPlugin extends Plugin {
+  override settings: OddFilesSettings = DEFAULT_SETTINGS;
   readonly backdrops = new Backdrops(this.app);
+  private readonly info = new InfoSidebar(this.app, () => this.settings.autoShowInfo);
 
   override async onload() {
-    this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<FileViewsSettings> | null) };
-    this.addSettingTab(new FileViewsSettingTab(this.app, this));
+    this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<OddFilesSettings> | null) };
+    this.addSettingTab(new OddFilesSettingTab(this.app, this));
 
-    this.registerView(CODE_VIEW_TYPE, (leaf) => new CodeView(leaf, this));
-    this.registerView(HTML_VIEW_TYPE, (leaf) => new HtmlView(leaf));
-    this.registerView(FIGMA_VIEW_TYPE, (leaf) => new FigmaView(leaf));
-
-    // The old odd-xlsx plugin used the same view type: if it's still on, it keeps spreadsheets.
-    if (!this.hasViewType(SHEET_VIEW_TYPE)) {
-      this.registerView(SHEET_VIEW_TYPE, (leaf) => new SheetView(leaf));
-      this.claim(SHEET_EXTENSIONS, SHEET_VIEW_TYPE);
-    } else {
-      console.warn(
-        "[odd-file-views] Odd Spreadsheet Preview is still on; turn it off to use the built-in spreadsheet view."
+    // View types are the ones the old plugins (odd-file-views, odd-file-info, odd-xlsx) used, so
+    // open tabs and Odd Explorer's rules keep working. While an old plugin is still on, it keeps
+    // its views: each `view()` below steps aside instead of failing.
+    if (this.view(CODE_VIEW_TYPE, (leaf) => new CodeView(leaf, this))) {
+      this.claim(
+        this.settings.codeExtensions.filter((e) => !RESERVED_EXTENSIONS.has(e)),
+        CODE_VIEW_TYPE
       );
     }
+    if (this.view(HTML_VIEW_TYPE, (leaf) => new HtmlView(leaf))) this.claim(["html", "htm"], HTML_VIEW_TYPE);
+    if (this.view(FIGMA_VIEW_TYPE, (leaf) => new FigmaView(leaf))) this.claim(["figma"], FIGMA_VIEW_TYPE);
+    if (this.view(SHEET_VIEW_TYPE, (leaf) => new SheetView(leaf))) this.claim(SHEET_EXTENSIONS, SHEET_VIEW_TYPE);
 
     // .svg belongs to Obsidian's image view: take it over (private registry, guarded) and give it
     // back when this plugin is turned off. If that fails, SVGs open in Obsidian's image view.
-    this.registerView(SVG_VIEW_TYPE, (leaf) => new SvgView(leaf, this.backdrops));
-    const giveBackSvg = takeOverExtension(this.viewRegistry(), "svg", "image", SVG_VIEW_TYPE);
-    if (giveBackSvg) this.register(giveBackSvg);
-    else console.warn("[odd-file-views] Couldn't take over .svg files; they open in Obsidian's image view.");
+    if (this.view(SVG_VIEW_TYPE, (leaf) => new SvgView(leaf, this.backdrops))) {
+      const giveBackSvg = takeOverExtension(this.viewRegistry(), "svg", "image", SVG_VIEW_TYPE);
+      if (giveBackSvg) this.register(giveBackSvg);
+      else console.warn("[odd-files] Couldn't take over .svg files; they open in Obsidian's image view.");
+    }
 
-    this.registerView(MODEL_VIEW_TYPE, (leaf) => new ModelView(leaf, this.backdrops));
+    if (this.view(MODEL_VIEW_TYPE, (leaf) => new ModelView(leaf, this.backdrops))) {
+      this.claim(MODEL_EXTENSIONS, MODEL_VIEW_TYPE);
+    }
     // Background button on pictures (ours and Obsidian's own) and 3D models.
     this.backdrops.watchImageViews((unhook) => this.register(unhook));
-    this.claim(MODEL_EXTENSIONS, MODEL_VIEW_TYPE);
 
-    this.claim(["html", "htm"], HTML_VIEW_TYPE);
-    this.claim(["figma"], FIGMA_VIEW_TYPE);
+    // File info tab in the right sidebar.
+    if (this.view(INFO_VIEW_TYPE, (leaf) => new FileInfoView(leaf))) {
+      this.addCommand({ id: "show-file-info", name: "Show file info", callback: () => void this.info.reveal(true) });
+      this.app.workspace.onLayoutReady(() => {
+        void this.info.ensureLeaf();
+        this.registerEvent(this.app.workspace.on("file-open", (f) => f && this.info.onFileOpen(f)));
+      });
+    }
+
     const unregisterEmbed = registerFigmaEmbed(this.app);
     if (unregisterEmbed) this.register(unregisterEmbed);
-    this.claim(
-      this.settings.codeExtensions.filter((e) => !RESERVED_EXTENSIONS.has(e)),
-      CODE_VIEW_TYPE
-    );
 
     this.addCommand({
       id: "new-figma-link",
@@ -76,13 +83,23 @@ export default class FileViewsPlugin extends Plugin {
     );
   }
 
+  /** Registers a view type unless another plugin (an old Odd plugin still on) already has it. */
+  private view(type: string, create: ViewCreator): boolean {
+    if (this.hasViewType(type)) {
+      console.warn(`[odd-files] "${type}" is still handled by an old plugin; turn it off in Odd Manager.`);
+      return false;
+    }
+    this.registerView(type, create);
+    return true;
+  }
+
   /** Registers extensions one by one: another plugin owning one mustn't break the rest. */
   private claim(extensions: string[], viewType: string) {
     for (const ext of extensions) {
       try {
         this.registerExtensions([ext], viewType);
       } catch {
-        console.warn(`[odd-file-views] .${ext} is already handled by another plugin; skipping.`);
+        console.warn(`[odd-files] .${ext} is already handled by another plugin; skipping.`);
       }
     }
   }

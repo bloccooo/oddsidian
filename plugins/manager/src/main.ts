@@ -257,6 +257,16 @@ export default class ManagerPlugin extends Plugin {
       const desktopOnly: string[] = [];
       const failed: string[] = [];
 
+      // Team plugins removed from the lock file, or retired, get disabled (files are gitignored anyway).
+      // First, so a plugin that replaces a retired one never runs next to it.
+      for (const id of Object.keys(this.plugins.manifests)) {
+        const unwanted = !(id in lock) || retiredReason(id) !== undefined;
+        if (id.startsWith(TEAM_PREFIX) && id !== MANAGER_PLUGIN_ID && unwanted && this.plugins.plugins[id]) {
+          await this.plugins.disablePlugin(id);
+          changed.push(`${id} disabled`);
+        }
+      }
+
       for (const [id, version] of Object.entries(lock)) {
         if (id === MANAGER_PLUGIN_ID || !id.startsWith(TEAM_PREFIX)) continue;
         // Retired plugins are never installed again; the settings table offers to remove them.
@@ -279,15 +289,6 @@ export default class ManagerPlugin extends Plugin {
         } catch (e) {
           console.error(`[odd-manager] ${id}`, e);
           failed.push(`${id}: ${e instanceof Error ? e.message : String(e)}`);
-        }
-      }
-
-      // Team plugins removed from the lock file, or retired, get disabled (files are gitignored anyway).
-      for (const id of Object.keys(this.plugins.manifests)) {
-        const unwanted = !(id in lock) || retiredReason(id) !== undefined;
-        if (id.startsWith(TEAM_PREFIX) && id !== MANAGER_PLUGIN_ID && unwanted && this.plugins.plugins[id]) {
-          await this.plugins.disablePlugin(id);
-          changed.push(`${id} disabled`);
         }
       }
 

@@ -14,7 +14,7 @@ every teammate runs the same plugins at the same versions.
   self-update banner for the manager itself, shown at the very top of the tab when a newer
   manager is out. **Refresh** keeps the old table on screen until the new one is ready.
 - **Retired plugins** (`RETIRED_PLUGINS` in `shared/src/retired.ts`, e.g. `odd-xlsx`, now part
-  of Odd File Views) are hidden from the table unless they're still pinned or installed on this
+  of Odd Files) are hidden from the table unless they're still pinned or installed on this
   computer. Then the row says why and has a **Remove** button (unpin, turn off, delete its
   folder). They're never installed again and get turned off on startup. When a plugin folder
   leaves the repo, add it to that list.

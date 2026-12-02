@@ -1,9 +1,0 @@
-{
-  "id": "odd-file-info",
-  "name": "Odd File Info",
-  "version": "0.1.1",
-  "minAppVersion": "1.8.0",
-  "description": "A File info tab in the right sidebar: size, dates, image resolution, video length. Opens by itself for non-note files.",
-  "author": "blocco",
-  "isDesktopOnly": false
-}

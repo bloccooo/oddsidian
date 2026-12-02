@@ -1,0 +1,9 @@
+{
+  "id": "odd-files",
+  "name": "Odd Files",
+  "version": "0.5.0",
+  "minAppVersion": "1.8.0",
+  "description": "Opens more file types inside Obsidian (code, spreadsheets, SVG, 3D models, HTML, Figma links) and shows a File info tab in the right sidebar.",
+  "author": "blocco",
+  "isDesktopOnly": false
+}

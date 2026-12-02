@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countWords, fileKind, formatBytes, formatDuration, isDocument, kindLabel } from "../src/format";
+import { countWords, fileKind, formatBytes, formatDuration, isDocument, kindLabel } from "../src/info/format";
 
 describe("format", () => {
   it("formats sizes", () => {

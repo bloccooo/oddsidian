@@ -1,5 +1,18 @@
 # To do (share site, picked up 2026-11-30)
 
+## Odd Files 0.5.0 = File Views + File Info merged (done 2026-12-02)
+
+New plugin `odd-files` (folder `plugins/files/`); `odd-file-views` and `odd-file-info` are retired
+(`shared/src/retired.ts`). Odd Manager 0.2.3 turns off retired plugins before enabling the others,
+so the old and new ones never run together.
+
+- [ ] Commit + push (CI releases odd-files 0.5.0 and odd-manager 0.2.3).
+- [ ] In cembro: Odd Manager → update the manager first, reload Obsidian → pin **odd-files** in
+      the table → **Remove** on the Odd File Views and Odd File Info rows → push cembro.
+- [ ] Check: code file, spreadsheet, SVG, 3D model, HTML, `.figma` (also `![[x.figma]]` in a note)
+      all open; File info tab is there and switches by itself on a picture; _Settings → Odd Files_
+      shows both sections. The background choice (paint bucket) resets once (new storage key).
+
 ## Odd File Views 0.4.2: frames on black/white backgrounds (done 2026-12-02)
 
 - [ ] Commit + push (CI releases 0.4.2), **Update all**. Check black shows a white frame and white a

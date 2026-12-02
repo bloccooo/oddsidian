@@ -48,17 +48,16 @@ If the vault is shared with git, you can push the changes so teammates get this 
 
 Each has a short README in its folder (`plugins/<name>/README.md`).
 
-- **File views**: code and text files (`.ts`, `.py`, `.gd`, `.cs`, `.shader`, `.json`, `.gitignore`…)
+- **Files**: code and text files (`.ts`, `.py`, `.gd`, `.cs`, `.shader`, `.json`, `.gitignore`…)
   open in an editor with colours, line numbers and several cursors. Spreadsheets (`.xlsx`,
   `.xls`, `.ods`, `.csv`) show as a read-only table you can select and copy. SVGs show as a picture
   with a switch to their code. 3D models (`.glb`, `.gltf`, `.fbx`, `.obj`, `.stl`, `.dae`) open in a
   viewer you can turn around. HTML sketches open as a
   live page. **New Figma link** (right-click a folder) makes a `.figma` file with Figma's live
-  preview; `![[name.figma]]` shows it inside a note.
+  preview; `![[name.figma]]` shows it inside a note. When you open a picture, video or other
+  non-note file, the right sidebar's **File info** tab shows its size, dates, resolution or length.
 - **Gallery**: clicking a folder that's mostly images shows it as a gallery. Click a picture to see
   it big; ← → to browse. In a note: a ` ```gallery ` block with a folder path inside.
-- **File info**: when you open a picture, video or other non-note file, the right sidebar shows its
-  size, dates, resolution or length.
 - **Comments**: select text → right-click → _Add comment_, or the comment button at the top right of
   a page (comments on the selection, or the whole page). Right-click a file or a canvas card works too.
   A 💬 mark shows where; the Comments panel (💬 in the left ribbon) has replies, _Resolve_ and a list
@@ -85,9 +84,8 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
 ````
 plugins/manager/    odd-manager: the only plugin committed into the vault; installs the rest
 plugins/git-sync/   odd-git-sync: one Sync button, per-file push/discard, always on main
-plugins/file-views/ odd-file-views: code/text editor, spreadsheet preview (SheetJS), SVG view, 3D viewer (three.js), HTML runner, .figma link files
+plugins/files/      odd-files: code/text editor, spreadsheet preview (SheetJS), SVG view, 3D viewer (three.js), HTML runner, .figma link files, File info sidebar tab
 plugins/gallery/    odd-gallery: gallery view, lightbox, ```gallery code block
-plugins/file-info/  odd-file-info: File info sidebar tab
 plugins/explorer/   odd-explorer: show hidden dot-files, paste files from the OS, emoji page icons
 plugins/comments/   odd-comments: comment threads on text, files and canvas cards (.comments/)
 plugins/images/     odd-images: drag-to-resize pictures in notes, added pictures saved as WebP
@@ -165,7 +163,7 @@ Conventions:
 - **`FileView.canAcceptExtension` must be narrow**: Obsidian keeps a tab's view when it accepts
   the next file (a placeholder view returning `true` trapped videos/code/CSV).
 - **Code colouring** uses our own tokenizer emitting `odd-tok-*` classes
-  (`plugins/file-views/src/code/tokenize.ts`). CodeMirror's `HighlightStyle` does NOT show in
+  (`plugins/files/src/code/tokenize.ts`). CodeMirror's `HighlightStyle` does NOT show in
   Obsidian (version mismatch); don't go back to it.
 - Before handing back a change: `pnpm format && pnpm lint && pnpm test && pnpm build-plugins`.
 

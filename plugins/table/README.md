@@ -58,7 +58,7 @@ One JSON object per line, so git merges teammates' edits to different rows or co
 Line order = column order and row order. Rows and columns have stable random ids; empty cells
 are left out; tags are stored as option ids (renaming an option touches one line). A file with
 sync conflict marks or a damaged line isn't overwritten: the view explains and offers _Open as
-text_ (Odd File Views).
+text_ (Odd Files).
 
 Types: `text`, `longtext`, `checkbox` (`true`), `tags` (option ids), `date` (`YYYY-MM-DD`).
 
@@ -71,7 +71,7 @@ graph don't see links inside tables.
 
 ## Private APIs
 
-- `app.viewRegistry` (is Odd File Views' code view there, for _Open as text_). Guarded.
+- `app.viewRegistry` (is Odd Files' code view there, for _Open as text_). Guarded.
 - `app.plugins.plugins` (through `pluginMethod` / `callPlugins` in `shared/`) to reach Odd
   Comments' `commentOnTableCell`, `tableCellThreads`, `openThread`; it calls our
   `commentsChanged()` and the view's `revealCell()`. Without Odd Comments, no comment items.

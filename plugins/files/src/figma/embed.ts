@@ -22,7 +22,7 @@ export function registerFigmaEmbed(app: App): (() => void) | null {
   try {
     registry.registerExtension("figma", (ctx, file) => new FigmaEmbed(ctx.app ?? app, ctx.containerEl, file));
   } catch {
-    console.warn("[odd-file-views] .figma embeds are already handled by another plugin; skipping.");
+    console.warn("[odd-files] .figma embeds are already handled by another plugin; skipping.");
     return null;
   }
   return () => registry.unregisterExtension?.("figma");

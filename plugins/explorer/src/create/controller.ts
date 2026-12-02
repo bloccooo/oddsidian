@@ -98,7 +98,7 @@ export class NewFileMenu {
       void this.create(folder, name, ext, "").then((ok) => {
         if (ok && viewTypeForExtension(this.plugin.app, ext) === null) {
           new Notice(
-            `Obsidian can't edit .${ext} files yet. Add “${ext}” in Settings → Odd File Views → ` +
+            `Obsidian can't edit .${ext} files yet. Add “${ext}” in Settings → Odd Files → ` +
               "File types to open as code, then restart Obsidian."
           );
         }

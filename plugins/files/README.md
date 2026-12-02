@@ -1,6 +1,13 @@
-# Odd File Views (`odd-file-views`)
+# Odd Files (`odd-files`)
 
-Opens more kinds of files inside Obsidian instead of sending you to another app.
+Opens more kinds of files inside Obsidian instead of sending you to another app, and shows a
+**File info** tab in the right sidebar.
+
+This plugin replaces three older ones: Odd File Views (`odd-file-views`), Odd File Info
+(`odd-file-info`) and Odd Spreadsheet Preview (`odd-xlsx`), all listed in
+`shared/src/retired.ts`. It keeps their view types (`odd-code`, `odd-xlsx`, `odd-file-info`…), so
+open tabs and Odd Explorer's rules still work. While one of them is still on, it keeps its views
+and Odd Files steps aside (console warning): remove it in Odd Manager.
 
 ## Code and text files
 
@@ -12,7 +19,7 @@ Changes save automatically, like notes. No formatting, linting or autocomplete o
 - The **wrap** button (top right) wraps long lines.
 - CSV files open as a table (see _Spreadsheets_); its **Edit as text** button opens them
   here, with one colour per column. **Show as table** goes back.
-- The list of file types is in _Settings → Odd File Views_ (shared with the team; restart
+- The list of file types is in _Settings → Odd Files_ (shared with the team; restart
   Obsidian after changing it).
 
 ## Spreadsheets
@@ -30,9 +37,6 @@ Changes save automatically, like notes. No formatting, linting or autocomplete o
 - Very big sheets show the first 5000 rows and 200 columns.
 
 Uses [SheetJS](https://sheetjs.com) 0.20.3 (from its own CDN; the npm `xlsx` package is outdated).
-This used to be its own plugin, Odd Spreadsheet Preview (`odd-xlsx`). The view keeps its
-`odd-xlsx` view type so open tabs and Odd Explorer's rules still work. While the old plugin is
-still on, it keeps handling spreadsheets: turn it off in Odd Manager.
 
 ### Heavy viewers load on first use
 
@@ -101,3 +105,17 @@ link"). The file is a tiny JSON `{ "name": …, "url": … }`, so it syncs fine 
 and **Load preview** (Odd Edits inserts it from the `/` menu: _Figma preview_). Uses Obsidian's
 private embed registry (`app.embedRegistry.registerExtension`, guarded): if a future Obsidian
 drops it, the link just shows as a plain embed.
+
+## File info
+
+A **File info** tab in the right sidebar describing the open file: type, size, folder, dates;
+plus resolution for pictures, length and resolution for videos, length for audio, and words /
+links / "linked from" for notes. Buttons: open in the default app, show in Finder/Explorer,
+copy the path.
+
+When you open a picture, video or other non-note file **and the right sidebar is open**, the
+sidebar switches to File info by itself; going back to a note puts back the tab you had
+(outline, backlinks…). It never opens the sidebar on its own. Turn this off in
+_Settings → Odd Files_; the tab is still there to click (or use the "Show file info" command).
+Switching tabs uses the sidebar's private tab group (`selectTab`, guarded; falls back to
+`revealLeaf`).

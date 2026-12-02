@@ -4,7 +4,9 @@
  * and then only offers to remove them. Add an entry when a plugin folder leaves the repo.
  */
 export const RETIRED_PLUGINS: Readonly<Record<string, string>> = {
-  "odd-xlsx": "Now part of Odd File Views."
+  "odd-file-info": "Now part of Odd Files.",
+  "odd-file-views": "Now part of Odd Files.",
+  "odd-xlsx": "Now part of Odd Files."
 };
 
 export function retiredReason(id: string): string | undefined {

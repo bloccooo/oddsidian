@@ -88,7 +88,7 @@ function copyAssets(srcDir, id) {
 // package.json; the entry is a package name or a file like "./src/model/three-lib.ts").
 // `import load from "lazy:<name>"` gets the entry bundled separately and stored as text inside
 // main.js; `load()` runs it the first time and returns its exports. Obsidian then skips reading
-// that code at startup. Only meant for odd-file-views' heavy, less common viewers.
+// that code at startup. Only meant for odd-files' heavy, less common viewers.
 function lazyLibsPlugin(dir, id) {
   const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
   const entries = new Map(Object.entries(pkg.oddsidian?.lazyLibs ?? {}));

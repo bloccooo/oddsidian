@@ -13,7 +13,7 @@ Type `/` at the start of a line (or after a space) and pick a block; keep typing
 - **Image**: pick a picture from the vault, embedded as `![[picture.png]]`.
 - Table, divider: replace the line if it's empty, otherwise go below it.
 - Footnote: adds `[^1]` and its definition at the end of the note; the cursor jumps there.
-- Link to a file, **Figma preview** (`![[x.figma]]`, rendered by Odd File Views), **Gallery**
+- Link to a file, **Figma preview** (`![[x.figma]]`, rendered by Odd Files), **Gallery**
   (a ` ```gallery ` block, rendered by Odd Gallery; the picker lists folders with pictures).
 
 Not inside code. `a/b` doesn't open it.

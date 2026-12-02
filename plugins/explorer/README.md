@@ -6,7 +6,7 @@ Extras for the file list on the left.
 
 Obsidian hides everything starting with a dot. The **eye** button at the top of the file list
 shows them: `.git`, `.obsidian`, `.gitignore`, `.gitattributes`, `.comments`… (just for you;
-teammates keep their own choice). Text ones open in the code editor (Odd File Views).
+teammates keep their own choice). Text ones open in the code editor (Odd Files).
 
 Some parts stay hidden because they're huge or change every few seconds (`.git/objects`,
 `.git/lfs`, `.obsidian/workspace.json`, `.DS_Store`…). The list is in
@@ -15,7 +15,7 @@ _Settings → Odd Explorer_ (shared with the team).
 ## New files
 
 The **page-with-a-plus** button at the top of the file list (after New note and New folder)
-opens a menu: **Canvas**, **Figma link** (from Odd File Views) and **Text or code file…**, which
+opens a menu: **Canvas**, **Figma link** (from Odd Files) and **Text or code file…**, which
 asks for a name and an extension (`py`, `json`, `gd`…).
 
 New files (from this menu, and from Obsidian's own **New note** / **New folder** buttons and

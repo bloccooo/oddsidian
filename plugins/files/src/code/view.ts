@@ -16,7 +16,7 @@ import {
   rectangularSelection
 } from "@codemirror/view";
 import { TextFileView, type TFile, type WorkspaceLeaf } from "obsidian";
-import type FileViewsPlugin from "../main";
+import type OddFilesPlugin from "../main";
 import { HTML_VIEW_TYPE } from "../html/view";
 import { SHEET_VIEW_TYPE } from "../sheet/view";
 import { SVG_VIEW_TYPE } from "../svg/view";
@@ -54,7 +54,7 @@ export class CodeView extends TextFileView {
 
   constructor(
     leaf: WorkspaceLeaf,
-    private readonly plugin: FileViewsPlugin
+    private readonly plugin: OddFilesPlugin
   ) {
     super(leaf);
   }
