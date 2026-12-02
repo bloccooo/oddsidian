@@ -6,7 +6,9 @@ the **Activity** button (house icon) in the left bar (a dot on it means somethin
 ## What it shows
 
 - **Mentions for you**, pinned on top: every comment where someone @mentioned you and you haven't
-  ticked ✓ yet (Odd Comments). _Mark as checked_ right there, or _Open_ the conversation.
+  marked as seen yet (Odd Comments). The file name opens the conversation; _Mark as seen_ under the
+  message takes it off the list (it then shows in the timeline like any comment). While pinned,
+  that message isn't repeated in the timeline.
 - Then **one timeline**, newest first, with a header per day:
   - **Comments**: "💬 on Combat: the text" (a reply icon for replies). Clicking the file name opens
     it in a tab and the Comments panel on that conversation. A run of messages in one conversation
@@ -60,7 +62,3 @@ this session.
 - **Odd Comments** 0.2.1+ for comments and mentions (`oddComments()` API, see
   `shared/src/comments.ts`). **Odd Identity** for names and colours (commit email → profile email,
   then GitHub/Gitea no-reply account, then name).
-
-## Private APIs used
-
-- `app.setting.open()` / `openTabById()` for the _Open Odd Manager_ link.

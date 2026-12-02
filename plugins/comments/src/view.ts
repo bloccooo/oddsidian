@@ -7,15 +7,15 @@ import { drawingSvg, renderShapes } from "./drawing/render";
 import { aspectChanged, isDrawable } from "./drawing/shapes";
 import { attachMentionPicker, renderMessageText } from "./mentions";
 import type CommentsPlugin from "./main";
-import { markerText, mentionIds, openMentions, sortForFile, timeAgo, type Thread } from "./thread";
+import { markerText, mentionIds, sortForFile, timeAgo, type Thread } from "./thread";
 
 export const COMMENTS_VIEW_TYPE = "odd-comments";
 
-type Mode = "page" | "mine" | "all";
+type Mode = "page" | "all";
 
-/** Right-sidebar panel: the open page's threads (reply, resolve), or every open comment. */
+/** Right-sidebar panel: every open comment (the default), or the open page's threads. */
 export class CommentsView extends ItemView {
-  private mode: Mode = "page";
+  private mode: Mode = "all";
   /** The file whose comments are shown; follows the active file. */
   private filePath: string | null = null;
   /** Its text, to order threads by position and spot removed markers. */
@@ -97,9 +97,10 @@ export class CommentsView extends ItemView {
     this.render();
   }
 
-  showMine() {
-    this.mode = "mine";
-    this.render();
+  /** The open page's comments (the comment button at the top right of a page). */
+  async showPage(path: string | null) {
+    this.mode = "page";
+    await this.setFile(path);
   }
 
   render() {
@@ -115,28 +116,7 @@ export class CommentsView extends ItemView {
     for (const el of Array.from(document.body.querySelectorAll(".odd-mention-picker"))) el.remove();
     root.empty();
 
-    const tabs = root.createDiv({ cls: "odd-comments-tabs" });
-    const openCount = this.plugin.store.open().length;
-    const tab = (mode: Mode, label: string) => {
-      const b = tabs.createEl("button", { text: label, cls: "odd-comments-tab" });
-      b.toggleClass("is-active", this.mode === mode);
-      b.onclick = () => {
-        this.mode = mode;
-        this.render();
-      };
-    };
-    tab("page", "This page");
-    const me = this.plugin.myId();
-    if (me) {
-      const mine = this.plugin.myOpenMentions().length;
-      tab("mine", mine ? `For you (${mine})` : "For you");
-    } else if (this.mode === "mine") {
-      this.mode = "all";
-    }
-    tab("all", openCount ? `All open (${openCount})` : "All open");
-
     if (this.mode === "page") this.renderPage(root);
-    else if (this.mode === "mine") this.renderMine(root);
     else this.renderAll(root);
 
     root.scrollTop = scroll;
@@ -155,18 +135,23 @@ export class CommentsView extends ItemView {
     const path = this.filePath;
     const file = path ? this.app.vault.getFileByPath(path) : null;
     if (!path) {
-      root.createDiv({ cls: "odd-comments-empty", text: "Open a page to see its comments." });
+      const intro = root.createDiv({ cls: "odd-comments-intro", text: "Open a page to see its comments. " });
+      this.switchLink(intro, "Show all instead.", "all");
       return;
     }
     const head = root.createDiv({ cls: "odd-comments-head" });
     this.fileTitle(head.createDiv({ cls: "odd-comments-file" }), path);
+    const intro = head.createDiv({ cls: "odd-comments-intro", text: "Showing comments for this file only. " });
+    this.switchLink(intro, "Show all instead.", "all");
     if (file) {
-      const add = head.createEl("button", { cls: "odd-comments-add" });
+      // Side by side: "New comment" and, on pictures, "Draw on this file".
+      const buttons = head.createDiv({ cls: "odd-comments-add-row" });
+      const add = buttons.createEl("button", { cls: "odd-comments-add" });
       setIcon(add.createSpan(), "message-square-plus");
-      add.createSpan({ text: file.extension === "md" ? "Comment on this page" : "Comment on this file" });
+      add.createSpan({ text: "New comment" });
       add.onclick = () => void this.plugin.commentOnFile(file);
       if (isDrawable(file.extension)) {
-        const draw = head.createEl("button", { cls: "odd-comments-add" });
+        const draw = buttons.createEl("button", { cls: "odd-comments-add" });
         setIcon(draw.createSpan(), "pencil");
         draw.createSpan({ text: "Draw on this file" });
         draw.onclick = () => void this.plugin.drawOnFile(file);
@@ -204,6 +189,16 @@ export class CommentsView extends ItemView {
     }
   }
 
+  /** An underlined sentence that switches between all comments and this page's. */
+  private switchLink(parent: HTMLElement, text: string, mode: Mode) {
+    const a = parent.createEl("a", { cls: "odd-comments-switch", text, href: "#" });
+    a.onclick = (e) => {
+      e.preventDefault();
+      this.mode = mode;
+      this.render();
+    };
+  }
+
   /** The file's name with its extension; clicking it opens the file in a tab. */
   private fileTitle(parent: HTMLElement, path: string) {
     const name = path.split("/").pop() ?? path;
@@ -236,7 +231,7 @@ export class CommentsView extends ItemView {
     card.toggleClass("is-resolved", Boolean(t.resolved));
     card.addEventListener("click", (e) => {
       // Typing a reply or selecting text to copy isn't "go there".
-      if ((e.target as HTMLElement).closest("textarea, button, .clickable-icon")) return;
+      if ((e.target as HTMLElement).closest("textarea, button, a, .clickable-icon, .odd-comment-reply-hint")) return;
       if (window.getSelection()?.toString()) return;
       this.focusedId = t.id;
       for (const c of Array.from(this.contentEl.querySelectorAll(".odd-comment-card.is-focused"))) {
@@ -250,8 +245,11 @@ export class CommentsView extends ItemView {
 
     const head = card.createDiv({ cls: "odd-comment-card-head" });
     const target = head.createDiv({ cls: "odd-comment-target" });
-    target.toggleClass("is-quote", Boolean(t.quote) && !t.drawing);
-    target.setText(this.targetLabel(t));
+    // On a canvas, which card it's on doesn't help (clicking the comment shows it).
+    if (!t.path.endsWith(".canvas")) {
+      target.toggleClass("is-quote", Boolean(t.quote) && !t.drawing);
+      target.setText(this.targetLabel(t));
+    }
     const actions = head.createDiv({ cls: "odd-comment-card-actions" });
     const action = (icon: string, label: string, run: () => void) => {
       const el = actions.createDiv({ cls: "clickable-icon", attr: { "aria-label": label } });
@@ -274,7 +272,7 @@ export class CommentsView extends ItemView {
     if (t.drawing) this.drawingPreview(card, t);
 
     const now = new Date();
-    t.messages.forEach((m, index) => {
+    t.messages.forEach((m) => {
       const msg = card.createDiv({ cls: "odd-comment-message" });
       const meta = msg.createDiv({ cls: "odd-comment-meta" });
       const who = personDisplay(this.app, { id: m.authorId, name: m.author });
@@ -287,22 +285,6 @@ export class CommentsView extends ItemView {
       });
       // A drawing can be posted without a message.
       if (m.text) renderMessageText(this.app, msg.createDiv({ cls: "odd-comment-text" }), m.text, m.checkedBy);
-      const me = this.plugin.myId();
-      if (me && !t.resolved && mentionIds(m.text).includes(me)) {
-        const done = m.checkedBy?.includes(me) ?? false;
-        const btn = msg.createEl("button", { cls: "odd-mention-check" });
-        btn.toggleClass("is-checked", done);
-        setIcon(btn.createSpan(), done ? "check-check" : "check");
-        btn.createSpan({ text: done ? "Checked (undo)" : "Mark as checked" });
-        btn.setAttr(
-          "aria-label",
-          done ? "You checked this mention. Click to undo." : "You were mentioned here. Tick when you've dealt with it."
-        );
-        btn.onclick = (e) => {
-          e.stopPropagation();
-          void this.plugin.checkMention(t.id, index, !done);
-        };
-      }
     });
     if (t.resolved) {
       const resolver =
@@ -316,18 +298,41 @@ export class CommentsView extends ItemView {
       return;
     }
 
-    const area = card.createEl("textarea", {
+    // Mentioned here and not seen yet: the placeholder reads "Reply or mark as seen…", the
+    // underlined part ticks ✓ on those messages. A real placeholder can't hold a link, so it's
+    // drawn over the empty box.
+    const me = this.plugin.myId();
+    const waiting =
+      me !== null && t.messages.some((m) => mentionIds(m.text).includes(me) && !m.checkedBy?.includes(me));
+    const box = card.createDiv({ cls: "odd-comment-reply-box" });
+    const area = box.createEl("textarea", {
       cls: "odd-comment-reply",
-      attr: { placeholder: "Reply… (@ to mention someone)", rows: "1", "data-id": t.id }
+      attr: { placeholder: waiting ? "" : "Reply… (@ to mention someone)", rows: "1", "data-id": t.id }
     });
     attachMentionPicker(this.app, area);
     area.value = this.drafts.get(t.id) ?? "";
+    let hint: HTMLElement | null = null;
+    if (waiting) {
+      hint = box.createDiv({ cls: "odd-comment-reply-hint", text: "Reply or " });
+      const seen = hint.createEl("a", { text: "mark as seen", href: "#" });
+      seen.setAttr("aria-label", "You were mentioned here: mark it as seen once you've dealt with it");
+      hint.appendText("…");
+      seen.onclick = (e) => {
+        e.preventDefault();
+        void this.plugin.markMentionsSeen(t.id);
+      };
+      hint.addEventListener("click", (e) => {
+        if (e.target !== seen) area.focus();
+      });
+      hint.toggle(!area.value);
+    }
     const grow = () => {
       area.style.height = "auto";
       area.style.height = `${area.scrollHeight}px`;
     };
     area.addEventListener("input", () => {
       this.drafts.set(t.id, area.value);
+      hint?.toggle(!area.value);
       grow();
     });
     window.requestAnimationFrame(grow);
@@ -367,36 +372,19 @@ export class CommentsView extends ItemView {
     });
   }
 
-  // ------------------------------------------------------------ for you
-
-  /** Threads where someone mentioned me and I haven't ticked ✓ yet, oldest mention first. */
-  private renderMine(root: HTMLElement) {
-    const me = this.plugin.myId();
-    const waiting = me ? openMentions(this.plugin.store.open(), me) : [];
-    root.createDiv({
-      cls: "odd-comments-hint",
-      text: "Comments where someone mentioned you. Tick ✓ Mark as checked on the message once you've dealt with it."
-    });
-    if (!waiting.length) {
-      root.createDiv({ cls: "odd-comments-empty", text: "Nobody's waiting on you. All done!" });
-      return;
-    }
-    const seen = new Set<string>();
-    for (const { thread } of waiting) {
-      if (seen.has(thread.id)) continue;
-      seen.add(thread.id);
-      const group = root.createDiv({ cls: "odd-comments-group" });
-      const title = group.createDiv({ cls: "odd-comments-group-title" });
-      this.fileTitle(title, thread.path);
-      const folder = thread.path.includes("/") ? thread.path.slice(0, thread.path.lastIndexOf("/")) : "";
-      if (folder) title.createSpan({ cls: "odd-comments-group-folder", text: folder });
-      this.card(group, thread, thread.path === this.filePath ? this.fileText : null);
-    }
-  }
-
   // ------------------------------------------------------------ all open
 
   private renderAll(root: HTMLElement) {
+    const intro = root.createDiv({ cls: "odd-comments-intro", text: "Showing all open comments." });
+    const current = this.filePath ? this.app.vault.getFileByPath(this.filePath) : null;
+    if (current) {
+      intro.appendText(" ");
+      this.switchLink(
+        intro,
+        `Show comments on ${current.extension === "md" ? current.basename : current.name} instead.`,
+        "page"
+      );
+    }
     const open = this.plugin.store.open();
     if (!open.length) {
       root.createDiv({ cls: "odd-comments-empty", text: "No open comments. All done!" });

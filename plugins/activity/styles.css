@@ -65,7 +65,8 @@
   gap: var(--size-4-2);
   margin-bottom: var(--size-4-4);
 }
-.odd-activity-chip {
+/* Two classes: beats Obsidian's grey button background. */
+.odd-activity-chips .odd-activity-chip {
   display: inline-flex;
   align-items: center;
   gap: var(--size-4-2);
@@ -74,15 +75,18 @@
   height: auto;
   font-size: var(--font-ui-small);
   box-shadow: none;
-  background: transparent;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
   color: var(--text-muted);
 }
-.odd-activity-chip:hover {
-  background: var(--background-modifier-hover);
+.odd-activity-chips .odd-activity-chip:hover {
+  background: var(--background-primary);
+  border-color: var(--background-modifier-border-hover);
   color: var(--text-normal);
 }
-.odd-activity-chip.is-active,
-.odd-activity-chip.is-active:hover {
+.odd-activity-chips .odd-activity-chip.is-active,
+.odd-activity-chips .odd-activity-chip.is-active:hover {
+  border-color: var(--interactive-accent);
   background: var(--interactive-accent);
   color: var(--text-on-accent);
 }
@@ -106,11 +110,12 @@
 }
 
 /* ---------- pinned mentions */
+/* Same outer edges as the feed's rows, so every time lines up on the right. */
 .odd-activity-mentions {
   border: 1px solid var(--interactive-accent);
   border-radius: var(--radius-l);
-  padding: var(--size-4-3);
-  margin-bottom: var(--size-4-4);
+  padding: var(--size-4-3) calc(var(--size-4-3) - 1px) var(--size-4-3) calc(var(--size-4-3) + 2px);
+  margin: 0 calc(-1 * var(--size-4-3)) var(--size-4-4);
   background: color-mix(in srgb, var(--interactive-accent) 6%, var(--background-primary));
 }
 .odd-activity-mentions-title {
@@ -129,20 +134,16 @@
 .odd-activity-mention + .odd-activity-mention {
   border-top: 1px solid var(--background-modifier-border);
 }
-.odd-activity-mention-actions {
-  display: flex;
-  gap: var(--size-4-2);
-  flex-shrink: 0;
+.odd-activity-mark-seen {
+  display: inline-block;
+  margin-top: var(--size-4-1);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
-.odd-activity-mention-actions button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--size-4-1);
-  font-size: var(--font-ui-small);
-}
-.odd-activity-mention-actions svg {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
+.odd-activity-mark-seen:hover {
+  color: var(--text-accent);
 }
 
 /* ---------- feed */
@@ -237,22 +238,6 @@
   width: var(--icon-xs);
   height: var(--icon-xs);
 }
-.odd-activity-link-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-top: 2px;
-  padding: 0;
-  height: auto;
-  box-shadow: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
-}
-.odd-activity-link-button:hover {
-  background: transparent;
-  color: var(--text-normal);
-}
 .odd-activity-files {
   margin: 2px 0 var(--size-4-1);
   padding-left: calc(var(--icon-xs) + var(--size-4-1));
@@ -313,12 +298,6 @@
 .odd-activity-message.is-new,
 .odd-activity-message-inline.is-new {
   color: var(--text-normal);
-}
-.odd-activity-message-inline.mentions-me,
-.odd-activity-message.mentions-me {
-  padding: 2px 6px;
-  border-radius: var(--radius-s);
-  background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
 }
 .odd-activity-more {
   color: var(--text-faint);

@@ -156,7 +156,7 @@ default) and from a left-ribbon button.
 
 **Mentions in comments**: built 2026-12-02 in odd-comments 0.2.0 (see its README), untried in
 Obsidian. Change from the first design: a reply does **not** close a mention, only ✓ (or resolving);
-the count is a badge on the existing 💬 ribbon button (opens "For you"), not a separate "@" icon.
+the count is a badge on the existing 💬 ribbon button (opens the Comments panel; the list of open mentions lives in Odd Activity), not a separate "@" icon.
 
 ---
 

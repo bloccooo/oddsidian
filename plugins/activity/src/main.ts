@@ -180,6 +180,7 @@ export default class ActivityPlugin extends Plugin {
   /** Recomputes the items from the cache and comments (no git), then redraws. */
   rebuild() {
     const api = commentsApi(this.app);
+    const pinned = new Set((api?.myOpenMentions() ?? []).map((m) => `${m.thread.id}:${m.index}`));
     const items = buildTimeline({
       commits: this.history.commits,
       threads: api?.threads() ?? [],
@@ -188,6 +189,7 @@ export default class ActivityPlugin extends Plugin {
       isMine: (k) => this.isMine(k),
       batchOf: (h) => this.history.batchOf(h),
       seenMessages: (id) => this.history.seenMessages(id),
+      hideMessage: (id, index) => pinned.has(`${id}:${index}`),
       versionsOf: (h) => this.history.versionsOf(h),
       since: this.history.start,
       dayOf: localDay
@@ -212,6 +214,13 @@ export default class ActivityPlugin extends Plugin {
     } else {
       await this.history.markCommitsSeen(item.kind === "files" ? item.commits : [item.commit]);
     }
+    this.rebuild();
+  }
+
+  /** "Mark as seen" on a pinned mention: ticks ✓ on it, and the conversation up to it is seen. */
+  async markMentionSeen(threadId: string, index: number) {
+    this.history.markThreadSeen(threadId, index + 1);
+    await commentsApi(this.app)?.checkMention(threadId, index, true);
     this.rebuild();
   }
 

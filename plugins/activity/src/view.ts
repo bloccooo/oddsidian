@@ -1,5 +1,5 @@
 // The Activity tab: open mentions pinned on top, then everything in time order, newest first.
-import { commentsApi, mentionIds, mentionsAsNames, type OpenMentionInfo } from "@oddsidian/shared/comments";
+import { commentsApi, mentionsAsNames, type OpenMentionInfo } from "@oddsidian/shared/comments";
 import { personDisplay, renderAvatar } from "@oddsidian/shared/identity";
 import { ItemView, type WorkspaceLeaf, getIcon, setIcon } from "obsidian";
 import { describeVersionChange } from "./log";
@@ -148,15 +148,10 @@ export class ActivityView extends ItemView {
     const title = box.createDiv({ cls: "odd-activity-mentions-title" });
     setIcon(title.createSpan(), "at-sign");
     title.createSpan({ text: mentions.length === 1 ? "1 mention for you" : `${mentions.length} mentions for you` });
-    for (const m of [...mentions].reverse()) this.renderMention(box, m, api.checkMention, api.openThread);
+    for (const m of [...mentions].reverse()) this.renderMention(box, m);
   }
 
-  private renderMention(
-    box: HTMLElement,
-    m: OpenMentionInfo,
-    check: (threadId: string, index: number, checked: boolean) => Promise<void>,
-    open: (id: string) => void
-  ) {
+  private renderMention(box: HTMLElement, m: OpenMentionInfo) {
     const row = box.createDiv({ cls: "odd-activity-mention" });
     const who = personDisplay(this.app, { id: m.message.authorId, name: m.message.author });
     renderAvatar(row, who, AVATAR).addClass("odd-activity-avatar");
@@ -174,13 +169,12 @@ export class ActivityView extends ItemView {
       });
     }
     body.createDiv({ cls: "odd-activity-message", text: this.plain(m.message.text) });
-    const buttons = row.createDiv({ cls: "odd-activity-mention-actions" });
-    const openBtn = buttons.createEl("button", { text: "Open" });
-    openBtn.onclick = () => open(m.thread.id);
-    const done = buttons.createEl("button", { cls: "mod-cta" });
-    setIcon(done.createSpan(), "check");
-    done.createSpan({ text: "Mark as checked" });
-    done.onclick = () => void check(m.thread.id, m.index, true);
+    const seen = body.createEl("a", { cls: "odd-activity-mark-seen", text: "Mark as seen", href: "#" });
+    seen.setAttr("aria-label", "Done with it: it leaves this list");
+    seen.onclick = (e) => {
+      e.preventDefault();
+      void this.plugin.markMentionSeen(m.thread.id, m.index);
+    };
   }
 
   // ------------------------------------------------------------ the feed
@@ -308,8 +302,6 @@ export class ActivityView extends ItemView {
         const list = body.createEl("ul", { cls: "odd-activity-versions" });
         for (const c of item.plugins) list.createEl("li", { text: describeVersionChange(c) });
       }
-      const open = body.createEl("button", { cls: "odd-activity-link-button", text: "Open Odd Manager" });
-      open.onclick = () => this.openSettingsTab("odd-manager");
     }
     if (item.settings.length) {
       const line = body.createDiv({ cls: "odd-activity-summary" });
@@ -323,12 +315,10 @@ export class ActivityView extends ItemView {
     const head = this.header(body, item.authors, time(item.at));
     if (item.resolved) head.insertBefore(createSpan({ cls: "odd-activity-tag", text: "resolved" }), head.lastChild);
 
-    const me = this.plugin.meId();
     const many = item.authors.length > 1;
     const message = (parent: HTMLElement, m: CommentItem["messages"][number], cls: string) => {
       const el = parent.createSpan({ cls });
       el.toggleClass("is-new", m.isNew);
-      el.toggleClass("mentions-me", me !== null && mentionIds(m.text).includes(me));
       if (many) el.createSpan({ cls: "odd-activity-name", text: `${this.names([m.author])}: ` });
       el.appendText(this.plain(m.text));
     };
@@ -338,7 +328,8 @@ export class ActivityView extends ItemView {
     line.appendText("on ");
     this.threadLink(line, item.path, item.threadId, item);
     line.appendText(":");
-    if (item.quote) body.createDiv({ cls: "odd-activity-quote", text: item.quote });
+    // On a canvas, the card's text doesn't help much.
+    if (item.quote && !item.path.endsWith(".canvas")) body.createDiv({ cls: "odd-activity-quote", text: item.quote });
 
     const shown = item.messages.slice(-MAX_MESSAGES);
     if (item.messages.length === 1) {
@@ -405,12 +396,5 @@ export class ActivityView extends ItemView {
         api?.openThread(threadId);
       }
     };
-  }
-
-  private openSettingsTab(id: string) {
-    const setting = (this.app as unknown as { setting?: { open(): void; openTabById(id: string): void } }).setting;
-    if (!setting) return;
-    setting.open();
-    setting.openTabById(id);
   }
 }

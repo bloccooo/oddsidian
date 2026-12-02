@@ -7,25 +7,27 @@ Notes to teammates that get dealt with and then disappear.
   In source mode it reads `[💬abc123]`: leave it there, it's the link to the thread. Lines with a
   comment get a yellow edge in the editor.
 - **A whole file**: right-click it in the file list → _Add comment_ (works for any file: pictures,
-  spreadsheets…), or _Comment on this page_ in the Comments panel.
-- **The comment button** at the top right of every page: with text selected (in the editor) or a
-  canvas card selected, it comments on that; otherwise it comments on the whole page. When the
-  page has open comments it shows 💬 N and opens them instead.
+  spreadsheets…), or _New comment_ in the Comments panel (on its page view).
+- **The comment button** at the top right of every page: when the page has open comments it
+  shows 💬 N and opens the Comments panel on that page. Otherwise it adds a comment: on the
+  selected text (in the editor) or canvas card, else on the whole page.
 - **A canvas card**: right-click the card → _Add comment_. Text cards get the 💬 mark at the end
   of their text; picture/file/link cards are remembered by their id and show a 💬 badge on the
   corner.
 - **A table cell** (Odd Tables): right-click the cell → _Comment on this cell_. The cell shows a 💬
   in its corner; the thread remembers the row and column (`"anchor": "cell", "row", "col"`).
 - **Comments panel** (💬 in the left ribbon, or the 💬 N button at the top of a page with open
-  comments): _This page_ shows the threads of the open file, in page order, with a reply box
-  (Enter sends, Shift+Enter new line) and ✓ _Resolve_. _All open_ shows the same cards for every
-  unresolved comment in the vault, grouped by file. Click a card to jump to the commented spot.
+  comments): by default it shows every unresolved comment in the vault, grouped by file, with a
+  reply box (Enter sends, Shift+Enter new line) and ✓ _Resolve_. The line at the top switches to
+  the open file's comments only ("Show comments on Combat instead", and back with "Show all
+  instead"); the 💬 N button opens that view directly. Click a card to jump to the commented
+  spot. On canvases the card doesn't repeat which canvas card the comment is on.
 - **Mentions**: type `@` in a new comment or a reply and pick a teammate (Odd Identity profiles; typing
   the full name by hand works too). Their name shows as a coloured pill. For them the mention stays
-  **open** until they click **✓ Mark as checked** under that message (undoable), or the comment is
-  resolved. Replying doesn't close it. Open mentions are listed under **For you** in the panel and
-  counted on the 💬 ribbon button (which then opens _For you_). A ✓ after a name in a pill means that
-  person checked it.
+  **open** until they click **mark as seen** in the reply box of that comment ("Reply or mark as
+  seen…", which ticks ✓ every mention of them there), or the comment is resolved. Replying doesn't
+  close it. Open mentions are pinned at the top of Odd Activity and counted on the 💬 ribbon
+  button. A ✓ after a name in a pill means that person has seen it.
 - **Draw on a picture** (png, jpg, webp, gif, bmp, avif opened in Obsidian's picture tab): in the
   _Add comment_ window click **Draw instead**, or **Draw on this file** in the Comments panel. A
   toolbar appears at the bottom of the tab: 6 colours, thickness, pencil / rectangle / circle /

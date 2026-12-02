@@ -206,6 +206,25 @@ describe("buildTimeline", () => {
     expect(items[2]!.authors).toEqual(["ada", "sam"]);
   });
 
+  it("leaves out messages that are pinned as mentions", () => {
+    const iso = (ms: number) => new Date(ms).toISOString();
+    const thread: CommentThreadInfo = {
+      id: "t1",
+      path: "Lore/Hero.md",
+      created: iso(T0),
+      messages: [
+        { author: "Ada", authorId: "ada", at: iso(T0), text: "first" },
+        { author: "Ada", authorId: "ada", at: iso(T0 + HOUR), text: "<@sam> look" }
+      ]
+    };
+    const items = buildTimeline(
+      input({ threads: [thread], hideMessage: (id, index) => id === "t1" && index === 1 })
+    ) as CommentItem[];
+    expect(items.map((i) => i.messages.map((m) => m.text))).toEqual([["first"]]);
+    const onlyMention = { ...thread, messages: thread.messages.slice(1) };
+    expect(buildTimeline(input({ threads: [onlyMention], hideMessage: () => true }))).toEqual([]);
+  });
+
   it("leaves out what's older than the window", () => {
     const old = commit(T0 - 10 * 24 * HOUR, [edit("a.md")]);
     const recent = commit(T0, [edit("b.md")]);

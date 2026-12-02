@@ -232,6 +232,8 @@ export interface TimelineInput {
   batchOf(hash: string): number | "new";
   /** How many messages of a thread were seen. */
   seenMessages(threadId: string): number;
+  /** Messages left out of the feed (mentions of you waiting on you: they're pinned on top). */
+  hideMessage?(threadId: string, index: number): boolean;
   /** Plugin version changes of a commit touching the lock file / Odd Manager, when known. */
   versionsOf(hash: string): VersionChange[] | undefined;
   /** Items older than this are left out (ms). */
@@ -344,7 +346,7 @@ function commentRuns(input: TimelineInput): CommentItem[] {
     const runs: CommentItemMessage[][] = [];
     t.messages.forEach((m, index) => {
       const at = Date.parse(m.at);
-      if (!Number.isFinite(at)) return;
+      if (!Number.isFinite(at) || input.hideMessage?.(t.id, index)) return;
       const author = input.messageAuthor(m);
       const msg: CommentItemMessage = {
         index,

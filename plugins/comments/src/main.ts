@@ -100,12 +100,8 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     this.registerEditorExtension(commentMarkers(this));
     this.registerMarkdownPostProcessor((el) => renderMarkers(el, this));
 
-    // With mentions waiting for me, the ribbon shows how many and opens "For you".
-    this.ribbon = this.addRibbonIcon(
-      "message-square",
-      "Comments",
-      () => void this.openPanel(this.myOpenMentions().length ? { mine: true } : { all: true })
-    );
+    // With mentions waiting for me, the ribbon shows how many.
+    this.ribbon = this.addRibbonIcon("message-square", "Comments", () => void this.openPanel({ all: true }));
     this.ribbon.addClass("odd-comments-ribbon");
     this.ribbonBadge = this.ribbon.createSpan({ cls: "odd-comments-ribbon-badge" });
     this.addCommands();
@@ -165,6 +161,9 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     const t = this.store.get(id);
     if (!t) return;
     await this.jumpTo(t, true);
+    // Other plugins react to the file opening by switching the sidebar (Odd Files shows its File
+    // info tab for pictures, PDFs…): let them, then show the panel on top.
+    await new Promise((r) => window.setTimeout(r, 150));
     await this.openPanel({ thread: id });
   }
 
@@ -195,6 +194,18 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     const t = this.store.get(threadId);
     if (!me || !t || !t.messages[index]) return;
     await this.store.save(setChecked(t, index, me, checked));
+  }
+
+  /** "Mark as seen" on a thread: ticks ✓ on every message there that mentions me. */
+  async markMentionsSeen(threadId: string) {
+    const me = this.myId();
+    let t = this.store.get(threadId);
+    if (!me || !t) return;
+    const start = t;
+    t.messages.forEach((m, index) => {
+      if (mentionIds(m.text).includes(me) && !m.checkedBy?.includes(me)) t = setChecked(t!, index, me, true);
+    });
+    if (t !== start) await this.store.save(t);
   }
 
   /** The API other plugins use (Odd Activity): see `@oddsidian/shared/comments`. */
@@ -294,11 +305,6 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
       }
     });
     this.addCommand({ id: "show", name: "Show this page's comments", callback: () => void this.openPanel({}) });
-    this.addCommand({
-      id: "show-mine",
-      name: "Show comments where I'm mentioned",
-      callback: () => void this.openPanel({ mine: true })
-    });
     this.addCommand({
       id: "show-all",
       name: "Show all open comments",
@@ -561,7 +567,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
 
   // ------------------------------------------------------------ navigation
 
-  async openPanel(opts: { thread?: string; all?: boolean; mine?: boolean }) {
+  async openPanel(opts: { thread?: string; all?: boolean }) {
     const leaf = await singleLeaf(this.app, COMMENTS_VIEW_TYPE);
     if (!leaf) return;
     await this.app.workspace.revealLeaf(leaf);
@@ -570,9 +576,8 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     if (opts.thread) {
       await view.focusThread(opts.thread);
       callPlugins(this.app, COMMENT_THREAD_OPENED, opts.thread);
-    } else if (opts.mine) view.showMine();
-    else if (opts.all) view.showAll();
-    else await view.setFile(this.app.workspace.getActiveFile()?.path ?? null);
+    } else if (opts.all) view.showAll();
+    else await view.showPage(this.app.workspace.getActiveFile()?.path ?? null);
   }
 
   private leafShowing(file: TFile): WorkspaceLeaf | null {
@@ -702,9 +707,9 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
   }
 
   /**
-   * A comment button in the header of every open file: "💬 N" opens the panel when the file has
-   * open comments, otherwise it adds a comment on the whole page. With text selected (or a canvas
-   * card), it always comments on that instead.
+   * A comment button in the header of every open file: "💬 N" opens the panel on that page when
+   * it has open comments. Otherwise it adds a comment: on the selected text (or canvas card), else
+   * on the whole page.
    */
   private renderHeaderActions() {
     const alive = new Set<FileView>();
@@ -725,9 +730,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
       if (count) el.createSpan({ cls: "odd-comments-header-count", text: String(count) });
       el.setAttr(
         "aria-label",
-        count
-          ? `${count === 1 ? "1 open comment" : `${count} open comments`} (with text selected: comment on it)`
-          : "Add comment"
+        count ? `${count === 1 ? "1 open comment" : `${count} open comments`}: show them` : "Add comment"
       );
     });
     for (const view of [...this.headerActions.keys()]) if (!alive.has(view)) this.headerActions.delete(view);
@@ -736,6 +739,10 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
   private async onHeaderAction(view: FileView) {
     const file = view.file;
     if (!file) return;
+    if (this.store.forFile(file.path).some((t) => !t.resolved)) {
+      await this.openPanel({});
+      return;
+    }
     if (view instanceof MarkdownView && view.getMode() === "source" && view.editor.somethingSelected()) {
       await this.commentOnSelection(view.editor, file);
       return;
@@ -745,9 +752,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
       await this.commentOnCard(view, file, node);
       return;
     }
-    const open = this.store.forFile(file.path).some((t) => !t.resolved);
-    if (open) await this.openPanel({});
-    else await this.commentOnFile(file);
+    await this.commentOnFile(file);
   }
 }
 
@@ -823,21 +828,21 @@ class CommentsSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("The comment button")
       .setDesc(
-        "At the top right of every page. With text or a canvas card selected it comments on that, " +
-          "otherwise on the whole page. When the page has open comments it shows how many and opens them."
+        "At the top right of every page. When the page has open comments it shows how many and opens them " +
+          "in the Comments panel. Otherwise it adds a comment: on the selected text or canvas card, else on the whole page."
       );
     new Setting(containerEl)
       .setName("Reply and resolve")
       .setDesc(
-        "The Comments panel (💬 in the left ribbon) shows the open page's comments and all open comments; click one to jump to it. " +
+        "The Comments panel (💬 in the left ribbon) shows all open comments, or just the open page's; click one to jump to it. " +
           "Resolve a comment when it's dealt with: its mark disappears from the page, and it's deleted for " +
           "good after a month."
       );
     new Setting(containerEl)
       .setName("Mention a teammate")
       .setDesc(
-        "Type @ in a comment and pick a name. They see it under For you in the Comments panel, and as a " +
-          "number on the 💬 button, until they tick ✓ Mark as checked on that message (or the comment is resolved)."
+        "Type @ in a comment and pick a name. They see it at the top of Odd Activity, and as a number on " +
+          "the 💬 button, until they click mark as seen (or the comment is resolved)."
       );
     new Setting(containerEl)
       .setName("Where comments are kept")

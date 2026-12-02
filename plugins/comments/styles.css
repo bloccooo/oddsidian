@@ -66,20 +66,19 @@
   padding: var(--size-4-2) var(--size-4-3) !important;
   font-size: var(--font-ui-small);
 }
-.odd-comments-tabs {
-  display: flex;
-  gap: var(--size-4-1);
+.odd-comments-intro {
+  color: var(--text-muted);
   margin-bottom: var(--size-4-3);
 }
-.odd-comments-tab {
-  flex: 1;
-  font-size: var(--font-ui-small);
-  box-shadow: none;
-  background: transparent;
-  color: var(--text-muted);
+.odd-comments-head .odd-comments-intro {
+  margin-bottom: 0;
 }
-.odd-comments-tab.is-active {
-  background: var(--interactive-normal);
+.odd-comments-switch {
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.odd-comments-switch:hover {
   color: var(--text-normal);
 }
 .odd-comments-head {
@@ -101,9 +100,15 @@
   color: var(--text-accent);
   text-decoration: underline;
 }
-.odd-comments-add {
+.odd-comments-add-row {
   display: flex;
-  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+.odd-comments-add {
+  flex: 1 1 auto;
+  display: flex;
+  justify-content: center;
   gap: var(--size-4-2);
   font-size: var(--font-ui-small);
 }
@@ -185,9 +190,35 @@
   word-break: break-word;
   user-select: text;
 }
-.odd-comment-reply {
-  width: 100%;
+.odd-comment-reply-box {
+  position: relative;
   margin-top: var(--size-4-2);
+}
+/* "Reply or mark as seen…", drawn over the empty reply box like a placeholder. */
+.odd-comment-reply-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--size-4-2);
+  color: var(--text-faint);
+  font-size: var(--font-ui-small);
+  cursor: text;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.odd-comment-reply-hint a {
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.odd-comment-reply-hint a:hover {
+  color: var(--text-accent);
+}
+.odd-comment-reply {
+  display: block;
+  width: 100%;
   resize: none;
   overflow: hidden;
   font-size: var(--font-ui-small);
@@ -278,28 +309,6 @@
   content: " ✓";
   color: var(--text-muted);
   font-weight: normal;
-}
-.odd-mention-check {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--size-4-1);
-  margin-top: var(--size-4-1);
-  padding: 2px 8px;
-  height: auto;
-  font-size: var(--font-ui-smaller);
-}
-.odd-mention-check svg {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
-}
-.odd-mention-check:not(.is-checked) {
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
-}
-.odd-mention-check.is-checked {
-  box-shadow: none;
-  background: transparent;
-  color: var(--text-muted);
 }
 .odd-mention-picker {
   position: fixed;
