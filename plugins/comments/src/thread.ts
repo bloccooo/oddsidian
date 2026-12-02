@@ -5,6 +5,7 @@
 // a canvas text card) also leave a readable marker `[💬id]` in that text; the plugin shows it as
 // a clickable badge. Whole-file comments and comments on canvas picture/file cards have no marker.
 
+import { type Drawing, parseDrawing, serializeDrawing } from "./drawing/shapes";
 import { MENTION_RE, mentionIds, mentionToken } from "@oddsidian/shared/comments";
 
 export { MENTION_RE, mentionIds, mentionToken, mentionsAsNames } from "@oddsidian/shared/comments";
@@ -52,6 +53,8 @@ export interface Thread {
   /** ISO date. */
   created: string;
   resolved?: { by: string; byId?: string; at: string };
+  /** Shapes drawn on the picture (whole-file comments on pictures), shown over it while open. */
+  drawing?: Drawing;
   messages: CommentMessage[];
 }
 
@@ -127,6 +130,8 @@ export function parseThread(text: string, fallbackId?: string): Thread | null {
   if (typeof r.row === "string") thread.row = r.row;
   if (typeof r.col === "string") thread.col = r.col;
   if (typeof r.quote === "string" && r.quote) thread.quote = r.quote;
+  const drawing = parseDrawing(r.drawing);
+  if (drawing) thread.drawing = drawing;
   const res = r.resolved as Record<string, unknown> | undefined;
   if (res && typeof res === "object" && typeof res.at === "string") {
     thread.resolved = { by: typeof res.by === "string" ? res.by : "", at: res.at };
@@ -134,6 +139,9 @@ export function parseThread(text: string, fallbackId?: string): Thread | null {
   }
   return thread;
 }
+
+/** Stands in for the drawing until it's written one shape per line (see serializeDrawing). */
+const DRAWING_SLOT = "@@odd-comments-drawing@@";
 
 /** Stable key order and one message per block, so git diffs (and rare conflicts) stay readable. */
 export function serializeThread(t: Thread): string {
@@ -148,6 +156,8 @@ export function serializeThread(t: Thread): string {
       ? { by: t.resolved.by, byId: t.resolved.byId, at: t.resolved.at }
       : { by: t.resolved.by, at: t.resolved.at };
   }
+  // Before the messages, so the slot is the first match (a message could quote it).
+  if (t.drawing) out.drawing = DRAWING_SLOT;
   out.messages = t.messages.map((m) => {
     const o: Record<string, unknown> = { author: m.author };
     if (m.authorId) o.authorId = m.authorId;
@@ -158,7 +168,9 @@ export function serializeThread(t: Thread): string {
     if (m.checkedBy?.length) o.checkedBy = m.checkedBy;
     return o;
   });
-  return `${JSON.stringify(out, null, 2)}\n`;
+  const json = JSON.stringify(out, null, 2);
+  const drawing = t.drawing;
+  return `${drawing ? json.replace(`"${DRAWING_SLOT}"`, () => serializeDrawing(drawing)) : json}\n`;
 }
 
 function strings(v: unknown): string[] {

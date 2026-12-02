@@ -1,9 +1,9 @@
 {
   "id": "odd-comments",
   "name": "Odd Comments",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "minAppVersion": "1.8.0",
-  "description": "Comment threads on pages, parts of a page, canvas cards and any file. Reply, resolve, list all open comments.",
+  "description": "Comment threads on pages, parts of a page, canvas cards and any file; draw on pictures. Reply, resolve, list all open comments.",
   "author": "blocco",
   "isDesktopOnly": false
 }

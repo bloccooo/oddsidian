@@ -3,6 +3,8 @@ import { personDisplay, renderAvatar } from "@oddsidian/shared/identity";
 import { callPlugins } from "@oddsidian/shared/obsidian";
 import { ItemView, TFile, type WorkspaceLeaf, setIcon } from "obsidian";
 import { enterSends } from "./compose";
+import { drawingSvg, renderShapes } from "./drawing/render";
+import { aspectChanged, isDrawable } from "./drawing/shapes";
 import { attachMentionPicker, renderMessageText } from "./mentions";
 import type CommentsPlugin from "./main";
 import { markerText, mentionIds, openMentions, sortForFile, timeAgo, type Thread } from "./thread";
@@ -163,6 +165,12 @@ export class CommentsView extends ItemView {
       setIcon(add.createSpan(), "message-square-plus");
       add.createSpan({ text: file.extension === "md" ? "Comment on this page" : "Comment on this file" });
       add.onclick = () => void this.plugin.commentOnFile(file);
+      if (isDrawable(file.extension)) {
+        const draw = head.createEl("button", { cls: "odd-comments-add" });
+        setIcon(draw.createSpan(), "pencil");
+        draw.createSpan({ text: "Draw on this file" });
+        draw.onclick = () => void this.plugin.drawOnFile(file);
+      }
     } else {
       head.createDiv({ cls: "odd-comments-hint", text: "This file isn't in the vault any more." });
     }
@@ -213,6 +221,7 @@ export class CommentsView extends ItemView {
   }
 
   private targetLabel(t: Thread): string {
+    if (t.drawing) return "A drawing on the picture";
     if (t.quote) return t.quote;
     if (t.anchor === "node") return "A card on the canvas";
     if (t.anchor === "cell") return "A table cell";
@@ -241,7 +250,7 @@ export class CommentsView extends ItemView {
 
     const head = card.createDiv({ cls: "odd-comment-card-head" });
     const target = head.createDiv({ cls: "odd-comment-target" });
-    target.toggleClass("is-quote", Boolean(t.quote));
+    target.toggleClass("is-quote", Boolean(t.quote) && !t.drawing);
     target.setText(this.targetLabel(t));
     const actions = head.createDiv({ cls: "odd-comment-card-actions" });
     const action = (icon: string, label: string, run: () => void) => {
@@ -262,6 +271,8 @@ export class CommentsView extends ItemView {
       });
     }
 
+    if (t.drawing) this.drawingPreview(card, t);
+
     const now = new Date();
     t.messages.forEach((m, index) => {
       const msg = card.createDiv({ cls: "odd-comment-message" });
@@ -274,7 +285,8 @@ export class CommentsView extends ItemView {
         text: timeAgo(m.at, now),
         attr: { "aria-label": m.at ? new Date(m.at).toLocaleString() : "" }
       });
-      renderMessageText(this.app, msg.createDiv({ cls: "odd-comment-text" }), m.text, m.checkedBy);
+      // A drawing can be posted without a message.
+      if (m.text) renderMessageText(this.app, msg.createDiv({ cls: "odd-comment-text" }), m.text, m.checkedBy);
       const me = this.plugin.myId();
       if (me && !t.resolved && mentionIds(m.text).includes(me)) {
         const done = m.checkedBy?.includes(me) ?? false;
@@ -328,6 +340,30 @@ export class CommentsView extends ItemView {
         area.value = "";
         this.render();
       });
+    });
+  }
+
+  /** The picture, small, with the thread's drawing on it. */
+  private drawingPreview(card: HTMLElement, t: Thread) {
+    const drawing = t.drawing;
+    const file = this.app.vault.getFileByPath(t.path);
+    if (!drawing || !file) return;
+    const box = card.createDiv({ cls: "odd-drawing-preview" });
+    const img = box.createEl("img", { attr: { src: this.app.vault.getResourcePath(file), alt: file.name } });
+    // The stored size only gives the coordinate space; the SVG is stretched over the picture.
+    const w = drawing.w || 1000;
+    const h = drawing.h || 1000;
+    renderShapes(drawingSvg(box, "odd-drawing-threads", w, h), drawing.shapes, w, h);
+    img.addEventListener("load", () => {
+      if (!t.resolved && aspectChanged(drawing, img.naturalWidth, img.naturalHeight)) {
+        box.insertAdjacentElement(
+          "afterend",
+          createDiv({
+            cls: "odd-comments-hint",
+            text: "The picture changed since this drawing was made: it may not line up any more."
+          })
+        );
+      }
     });
   }
 

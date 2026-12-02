@@ -5,6 +5,16 @@ export interface ComposeResult {
   text: string;
   /** Set when the person had no name yet and typed one. */
   name?: string;
+  /** "Draw instead" was clicked: start a drawing (the text, if any, goes with it). */
+  draw?: boolean;
+}
+
+export interface ComposeOptions {
+  title: string;
+  quote?: string;
+  askName: boolean;
+  /** Offer "Draw instead" (pictures). */
+  canDraw?: boolean;
 }
 
 /** Hooks Enter = send, Shift+Enter = new line onto a textarea. */
@@ -23,7 +33,7 @@ export class ComposeModal extends Modal {
 
   constructor(
     app: App,
-    private readonly opts: { title: string; quote?: string; askName: boolean },
+    private readonly opts: ComposeOptions,
     private readonly done: (r: ComposeResult | null) => void
   ) {
     super(app);
@@ -53,22 +63,35 @@ export class ComposeModal extends Modal {
       }
     });
     attachMentionPicker(this.app, area);
-    const send = () => {
+    const send = (draw = false) => {
       const text = area.value.trim();
-      if (!text) return;
+      if (!text && !draw) return;
       if (this.opts.askName && !name) {
         contentEl.querySelector<HTMLInputElement>("input")?.focus();
         return;
       }
-      this.result = { text, ...(this.opts.askName ? { name } : {}) };
+      this.result = { text, ...(this.opts.askName ? { name } : {}), ...(draw ? { draw: true } : {}) };
       this.close();
     };
-    enterSends(area, send);
+    enterSends(area, () => send());
 
-    new Setting(contentEl)
-      .setDesc("Enter sends, Shift+Enter for a new line.")
+    const buttons = new Setting(contentEl).setDesc("Enter sends, Shift+Enter for a new line.");
+    if (this.opts.canDraw) {
+      buttons.addButton((b) =>
+        b
+          .setButtonText("Draw instead")
+          .setTooltip("Draw on the picture (your text, if any, goes with the drawing)")
+          .onClick(() => send(true))
+      );
+    }
+    buttons
       .addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
-      .addButton((b) => b.setButtonText("Comment").setCta().onClick(send));
+      .addButton((b) =>
+        b
+          .setButtonText("Comment")
+          .setCta()
+          .onClick(() => send())
+      );
     window.setTimeout(() => {
       if (this.opts.askName) contentEl.querySelector<HTMLInputElement>("input")?.focus();
       else area.focus();
@@ -81,10 +104,7 @@ export class ComposeModal extends Modal {
   }
 }
 
-export function compose(
-  app: App,
-  opts: { title: string; quote?: string; askName: boolean }
-): Promise<ComposeResult | null> {
+export function compose(app: App, opts: ComposeOptions): Promise<ComposeResult | null> {
   return new Promise((resolve) => new ComposeModal(app, opts, resolve).open());
 }
 
@@ -123,4 +143,45 @@ export class NameModal extends Modal {
 
 export function askName(app: App): Promise<string | null> {
   return new Promise((resolve) => new NameModal(app, resolve).open());
+}
+
+/** A yes/no question (Discard? Post it?). Resolves true for `yes`; closing the window is `no`. */
+class ChoiceModal extends Modal {
+  private answer = false;
+
+  constructor(
+    app: App,
+    private readonly opts: { title: string; text: string; yes: string; no: string; warning?: boolean },
+    private readonly done: (yes: boolean) => void
+  ) {
+    super(app);
+  }
+
+  override onOpen() {
+    this.setTitle(this.opts.title);
+    new Setting(this.contentEl)
+      .setDesc(this.opts.text)
+      .addButton((b) => b.setButtonText(this.opts.no).onClick(() => this.close()))
+      .addButton((b) => {
+        b.setButtonText(this.opts.yes).onClick(() => {
+          this.answer = true;
+          this.close();
+        });
+        if (this.opts.warning) b.setWarning();
+        else b.setCta();
+        window.setTimeout(() => b.buttonEl.focus(), 0);
+      });
+  }
+
+  override onClose() {
+    this.contentEl.empty();
+    this.done(this.answer);
+  }
+}
+
+export function choose(
+  app: App,
+  opts: { title: string; text: string; yes: string; no: string; warning?: boolean }
+): Promise<boolean> {
+  return new Promise((resolve) => new ChoiceModal(app, opts, resolve).open());
 }

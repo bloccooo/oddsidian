@@ -26,6 +26,18 @@ Notes to teammates that get dealt with and then disappear.
   resolved. Replying doesn't close it. Open mentions are listed under **For you** in the panel and
   counted on the 💬 ribbon button (which then opens _For you_). A ✓ after a name in a pill means that
   person checked it.
+- **Draw on a picture** (png, jpg, webp, gif, bmp, avif opened in Obsidian's picture tab): in the
+  _Add comment_ window click **Draw instead**, or **Draw on this file** in the Comments panel. A
+  toolbar appears at the bottom of the tab: 6 colours, thickness, pencil / rectangle / circle /
+  arrow / text, undo (also Ctrl/Cmd+Z) and clear. Pencil draws freehand; rectangle, circle and
+  arrow go from where you press to where you let go; text makes a box where you drag (or click),
+  type in it, Enter places it (Shift+Enter new line, Esc drops it), and thickness is its size.
+  Add a message if you like (with @ mentions) and **Post**: it's a normal comment thread. Other
+  drawings fade while you draw. Esc or Cancel asks before throwing a drawing away; leaving the tab
+  asks whether to post it.
+- **Drawings show on the picture** while their comment is open, stacked oldest first. The 👁 button
+  at the top right of the tab hides them in that tab (they're back when it's reopened). Resolving
+  the comment removes its drawing. Comment cards in the panel show a small preview.
 - **Resolve** removes the 💬 mark from the page and moves the thread to the resolved list (under
   _Resolved_ in the panel, with _Reopen_). Resolved threads are deleted after a month (checked when
   Obsidian starts).
@@ -58,6 +70,27 @@ are synced, so checks follow you to other computers. Other plugins (Odd Activity
 `oddComments()` (types in `shared/src/comments.ts`): every thread, my open mentions, check a mention,
 open a thread. The plugin calls `commentsChanged()` and `oddCommentThreadOpened(id)` on every plugin.
 
+A thread started with a drawing has `"anchor": "file"` and a `drawing`, written one shape per line
+(its message text may be empty):
+
+```json
+"drawing": {
+  "w": 2048,
+  "h": 1536,
+  "shapes": [
+    {"t":"pen","c":"red","s":0.004,"p":[[0.12,0.3],[0.13,0.31]]},
+    {"t":"arrow","c":"blue","s":0.003,"a":[0.9,0.9],"b":[0.7,0.6]},
+    {"t":"text","c":"white","s":0.02,"a":[0.5,0.5],"b":[0.8,0.56],"text":"too dark"}
+  ]
+}
+```
+
+`t` is `pen`, `rect`, `ellipse` (inside the box `a`–`b`), `arrow` (from `a` to `b`) or `text` (box `a`–`b`).
+Positions are fractions of the picture (x of its width, y of its height), `s` (stroke width or font
+size) a fraction of its width, so drawings line up at any size. `w`/`h` are the picture's pixels when
+drawn: if its proportions change later (file replaced), the panel says it may not line up.
+`c` is one of `red yellow green blue black white`.
+
 `anchor` is `marker` (a `[💬id]` in the text of a note or canvas text card), `node` (a canvas
 card, `node` = its id), `cell` (an Odd Tables cell, `row` + `col` ids) or `file`. `path` is updated when files are renamed in Obsidian; when a
 teammate renamed it (git shows delete + create), the thread is found again by its marker. Being a
@@ -67,6 +100,9 @@ Git sync labels these files _Comment_ / _Resolved comment_ and writes "update co
 messages.
 
 ## Private APIs used (may break on Obsidian updates)
+
+- The picture tab's DOM (`.image-container` > `img`, view type `image`): the drawing layer is
+  placed over that `<img>`. If it changes, drawings don't show (threads still work).
 
 - `editor.cm` (the CodeMirror view behind an editor) to refresh badges when threads change.
 - The canvas internals (`view.canvas`, `selection`, `nodes`, `node.setText/setData`,

@@ -29,6 +29,8 @@ import { COMMENTS_CHANGED, COMMENT_THREAD_OPENED, type CommentsApi } from "@odds
 import { identityApi, personDisplay } from "@oddsidian/shared/identity";
 import { callPlugins, singleLeaf } from "@oddsidian/shared/obsidian";
 import { askName, compose } from "./compose";
+import { DrawingOverlays, IMAGE_VIEW_TYPE } from "./drawing/overlay";
+import { type Drawing, isDrawable } from "./drawing/shapes";
 import { commentMarkers, type MarkerHost, refreshEditorView } from "./editor";
 import { refreshRenderedBadges, renderMarkers } from "./reading";
 import { type Adapter, ThreadStore } from "./store";
@@ -73,6 +75,7 @@ interface EditorWithCm {
 
 export default class CommentsPlugin extends Plugin implements MarkerHost {
   store!: ThreadStore;
+  private drawings!: DrawingOverlays;
   private headerActions = new Map<FileView, HTMLElement>();
   private ribbon!: HTMLElement;
   private ribbonBadge!: HTMLElement;
@@ -81,6 +84,16 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
 
   override async onload() {
     this.store = new ThreadStore(this.app.vault.adapter as unknown as Adapter);
+    this.drawings = new DrawingOverlays({
+      app: this.app,
+      drawingsFor: (path) =>
+        this.store
+          .forFile(path)
+          .filter((t) => !t.resolved && t.drawing)
+          .sort((a, b) => a.created.localeCompare(b.created))
+          .map((t) => ({ id: t.id, drawing: t.drawing! })),
+      postDrawing: (path, drawing, text) => this.postDrawing(path, drawing, text)
+    });
     this.registerView(COMMENTS_VIEW_TYPE, (leaf) => new CommentsView(leaf, this));
     this.addSettingTab(new CommentsSettingTab(this.app, this));
 
@@ -131,6 +144,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
   }
 
   override onunload() {
+    this.drawings.destroy();
     for (const el of this.headerActions.values()) el.remove();
     this.headerActions.clear();
     for (const el of Array.from(document.querySelectorAll(".odd-comment-node-badge"))) el.remove();
@@ -339,20 +353,24 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
 
   // ------------------------------------------------------------ creating threads
 
-  private async startThread(title: string, quote: string | undefined): Promise<({ text: string } & Author) | null> {
+  private async startThread(
+    title: string,
+    quote: string | undefined,
+    canDraw = false
+  ): Promise<({ text: string; draw?: boolean } & Author) | null> {
     let known = this.currentAuthor();
     // With Odd Identity, set up the profile first; without it, the compose window asks a name.
     if (!known && identityApi(this.app)) {
       known = await this.ensureAuthor();
       if (!known) return null;
     }
-    const r = await compose(this.app, { title, quote, askName: !known });
+    const r = await compose(this.app, { title, quote, askName: !known, canDraw });
     if (!r) return null;
     if (r.name) {
       this.localName = r.name;
       known = { author: r.name };
     }
-    return { text: r.text, ...(known ?? { author: "" }) };
+    return { text: r.text, ...(r.draw ? { draw: true } : {}), ...(known ?? { author: "" }) };
   }
 
   private newThread(path: string, first: { text: string } & Author, extra: Partial<Thread>): Thread {
@@ -393,12 +411,47 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
   async commentOnFile(file: TFile) {
     const first = await this.startThread(
       file.extension === "md" ? "Comment on this page" : "Comment on this file",
-      file.name
+      file.name,
+      isDrawable(file.extension)
     );
     if (!first) return;
+    if (first.draw) {
+      await this.drawOnFile(file, first.text);
+      return;
+    }
     const thread = this.newThread(file.path, first, { anchor: "file" });
     await this.store.save(thread);
     await this.openPanel({ thread: thread.id });
+  }
+
+  /** Opens the picture (if it isn't already) and starts drawing on it; `text` prefills the message. */
+  async drawOnFile(file: TFile, text = "") {
+    if (!isDrawable(file.extension)) return;
+    // Ask who's drawing now, not after the drawing's done.
+    if (!(await this.ensureAuthor())) return;
+    let leaf = this.leafShowing(file);
+    if (!leaf) {
+      leaf = this.app.workspace.getLeaf(false);
+      await leaf.openFile(file);
+    }
+    this.app.workspace.setActiveLeaf(leaf, { focus: true });
+    await this.app.workspace.revealLeaf(leaf);
+    const view = leaf.view;
+    if (!(view instanceof FileView) || view.getViewType() !== IMAGE_VIEW_TYPE) {
+      new Notice("Drawing works on pictures shown in Obsidian's picture tab.");
+      return;
+    }
+    await this.drawings.begin(view, text);
+  }
+
+  /** A new thread on a picture, starting with a drawing (and maybe some text). */
+  private async postDrawing(path: string, drawing: Drawing, text: string): Promise<boolean> {
+    const author = await this.ensureAuthor();
+    if (!author) return false;
+    const thread = this.newThread(path, { text, ...author }, { anchor: "file", drawing });
+    await this.store.save(thread);
+    await this.openPanel({ thread: thread.id });
+    return true;
   }
 
   /** Text cards get a marker at the end of their text; other cards are remembered by id. */
@@ -621,6 +674,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     });
     refreshRenderedBadges(this);
     this.renderHeaderActions();
+    this.drawings.refresh();
     this.decorateCanvases();
     callPlugins(this.app, COMMENTS_CHANGED);
     const open = this.store.open().length;
@@ -759,6 +813,13 @@ class CommentsSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Comment on a whole file or a canvas card")
       .setDesc("Right-click a file in the file list, or a card on a canvas → Add comment.");
+    new Setting(containerEl)
+      .setName("Draw on a picture")
+      .setDesc(
+        "On a picture, click Draw instead in the comment window (or Draw on this file in the Comments panel). " +
+          "Draw, add a message if you like, then Post. Drawings show on the picture until their comment is " +
+          "resolved; the eye button at the top right of the tab hides them for a moment."
+      );
     new Setting(containerEl)
       .setName("The comment button")
       .setDesc(

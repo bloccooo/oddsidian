@@ -61,7 +61,8 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
 - **Comments**: select text → right-click → _Add comment_, or the comment button at the top right of
   a page (comments on the selection, or the whole page). Right-click a file or a canvas card works too.
   A 💬 mark shows where; the Comments panel (💬 in the left ribbon) has replies, _Resolve_ and a list
-  of every open comment. Resolved comments vanish after a month.
+  of every open comment. Resolved comments vanish after a month. On a picture, **Draw instead** lets you
+  scribble, box, circle, point or write on it: the drawing stays on the picture until it's resolved.
 - **Pictures**: hover a picture in a note and drag the handle in its corner to resize it. Pictures you
   paste or drop are saved as smaller WebP files (animated ones, SVGs and `*.raw.jpg`-style names are
   left alone). Right-click a picture or folder → _Make pictures smaller_ for ones already there.
@@ -91,7 +92,7 @@ plugins/git-sync/   odd-git-sync: one Sync button, per-file push/discard, always
 plugins/files/      odd-files: code/text editor, spreadsheet preview (SheetJS), SVG view, 3D viewer (three.js), HTML runner, .figma link files, File info sidebar tab
 plugins/gallery/    odd-gallery: gallery view, lightbox, ```gallery code block
 plugins/explorer/   odd-explorer: show hidden dot-files, paste files from the OS, emoji page icons
-plugins/comments/   odd-comments: comment threads on text, files and canvas cards (.comments/)
+plugins/comments/   odd-comments: comment threads on text, files, canvas cards, drawings on pictures (.comments/)
 plugins/images/     odd-images: drag-to-resize pictures in notes, added pictures saved as WebP
 plugins/table/      odd-table: .table files: small tables with tags, dates, sort/filter/group
 plugins/edits/      odd-edits: / block menu, @ file links, selection toolbar, coloured text
