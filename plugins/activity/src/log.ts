@@ -1,6 +1,15 @@
 // Reading git history: `git log` output → commits, which paths matter, lock-file diffs.
 // Pure (tested): no Obsidian imports.
 
+import {
+  CONFIG_DIR,
+  LOCK_PATH,
+  MANAGER_MANIFEST,
+  MANAGER_PLUGIN_ID,
+  isHiddenPath,
+  pluginName
+} from "@oddsidian/shared";
+
 /** What happened to one path in one commit (copies count as added, type changes as edits). */
 export interface FileChange {
   status: "A" | "M" | "D" | "R";
@@ -71,9 +80,6 @@ export function parseLog(out: string): Commit[] {
 
 // ---------------------------------------------------------------- what a path is
 
-export const LOCK_PATH = ".obsidian/team-plugins.json";
-export const MANAGER_MANIFEST = ".obsidian/plugins/odd-manager/manifest.json";
-
 /**
  * - `file`: the team's work (pages, pictures…).
  * - `lock`: the team plugin versions. `manager`: Odd Manager itself (committed in the vault).
@@ -87,47 +93,14 @@ export function pathKind(path: string): PathKind {
   if (path === LOCK_PATH) return "lock";
   if (path === MANAGER_MANIFEST) return "manager";
   if (path === ".gitignore" || path === ".gitattributes") return "settings";
-  if (path.startsWith(".obsidian/")) {
-    const rest = path.slice(".obsidian/".length);
+  if (path.startsWith(`${CONFIG_DIR}/`)) {
+    const rest = path.slice(CONFIG_DIR.length + 1);
     if (/^[^/]+\.json$/.test(rest)) return "settings";
     if (/^snippets\/[^/]+\.css$/.test(rest)) return "settings";
     if (/^plugins\/[^/]+\/data\.json$/.test(rest)) return "settings";
     return "ignored";
   }
-  return path.split("/").some((part) => part.startsWith(".")) ? "ignored" : "file";
-}
-
-const SETTINGS_LABELS: Record<string, string> = {
-  ".obsidian/app.json": "editor, links & files",
-  ".obsidian/core-plugins.json": "core plugins on/off",
-  ".obsidian/community-plugins.json": "enabled plugins",
-  ".obsidian/appearance.json": "appearance",
-  ".obsidian/hotkeys.json": "hotkeys",
-  ".obsidian/graph.json": "graph view",
-  ".gitignore": "files git ignores",
-  ".gitattributes": "big file (LFS) rules"
-};
-
-/** "odd-table" → "Odd Table". */
-export function pluginName(id: string): string {
-  return id
-    .split("-")
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
-}
-
-/** Plain-language name of a settings file, e.g. "Odd Table settings", "editor, links & files". */
-export function settingsLabel(path: string): string {
-  const known = SETTINGS_LABELS[path];
-  if (known) return known;
-  const plugin = /^\.obsidian\/plugins\/([^/]+)\/data\.json$/.exec(path);
-  if (plugin) return `${pluginName(plugin[1]!)} settings`;
-  const snippet = /^\.obsidian\/snippets\/([^/]+)\.css$/.exec(path);
-  if (snippet) return `style snippet “${snippet[1]}”`;
-  const core = /^\.obsidian\/([^/]+)\.json$/.exec(path);
-  if (core) return `${core[1]!.replace(/[-_]/g, " ")} settings`;
-  return path;
+  return isHiddenPath(path) ? "ignored" : "file";
 }
 
 // ---------------------------------------------------------------- plugin versions
@@ -182,7 +155,7 @@ export function diffManager(before: string | null, after: string | null): Versio
   const from = version(before);
   const to = version(after);
   if (from === to) return [];
-  const c: VersionChange = { id: "odd-manager" };
+  const c: VersionChange = { id: MANAGER_PLUGIN_ID };
   if (from) c.from = from;
   if (to) c.to = to;
   return [c];

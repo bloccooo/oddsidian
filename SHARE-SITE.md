@@ -104,7 +104,7 @@ share site, the webhook and (later) presence are all **per vault**.
 
 | Type                                | Rendering                                                                                                                                               |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.md`                               | Own markdown-it renderer in `shared/` (see below). Properties (frontmatter) hidden.                                                                     |
+| `.md`                               | Own markdown-it renderer in `relay/src/site/` (see below). Properties (frontmatter) hidden.                                                             |
 | `.canvas`                           | Pan/zoom viewer: text cards as markdown, images, groups, edges + labels; file cards link to the file if reachable, else a grey card with the name only. |
 | `.table`                            | Saved view (sort/filter/group/widths); visitors can re-sort/filter locally, never saved. Cell comments hidden.                                          |
 | `.xlsx` `.xls` `.ods` `.csv` `.tsv` | Read-only table (SheetJS, like Odd File Views).                                                                                                         |

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cameraDistance, findResource, joinPath, mtlLibraries, vaultBase } from "../src/model/formats";
+import { cameraDistance, findResource, mtlLibraries, vaultBase } from "../src/model/formats";
 import { type ModelSource, loadModel } from "../src/model/load";
 
 const files = new Set([
@@ -11,12 +11,6 @@ const files = new Set([
 const exists = (p: string) => files.has(p);
 
 describe("finding the files a model refers to", () => {
-  it("joins paths and refuses to leave the vault", () => {
-    expect(joinPath("Art/Props", "../Shared/./x.png")).toBe("Art/Shared/x.png");
-    expect(joinPath("", "x.png")).toBe("x.png");
-    expect(joinPath("Art", "../../x.png")).toBeNull();
-  });
-
   it("finds relative, encoded, backslashed and absolute references", () => {
     expect(findResource("Art/Props", "wood.png", exists)).toBe("Art/Props/wood.png");
     expect(findResource("Art/Props", "./wood%2Epng", exists)).toBe("Art/Props/wood.png");

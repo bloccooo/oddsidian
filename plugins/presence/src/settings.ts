@@ -1,4 +1,5 @@
-import { identityApi } from "@oddsidian/shared/identity";
+import { MANAGER_PLUGIN_ID } from "@oddsidian/shared";
+import { IDENTITY_PLUGIN_ID, identityApi } from "@oddsidian/shared/identity";
 import {
   openPluginSettings,
   settingsFootnote,
@@ -18,9 +19,6 @@ export interface PresenceSettings {
 }
 
 export const DEFAULT_SETTINGS: PresenceSettings = { activeMinutes: 5 };
-
-const MANAGER_ID = "odd-manager";
-const IDENTITY_ID = "odd-identity";
 
 export class PresenceSettingTab extends PluginSettingTab {
   private status: Setting | null = null;
@@ -125,11 +123,11 @@ export class PresenceSettingTab extends PluginSettingTab {
       row.addButton((b) => b.setButtonText("Set up my profile").onClick(() => void identity.setUp()));
     } else if (kind === "off" && !identity) {
       row.addButton((b) =>
-        b.setButtonText("Open Odd Identity").onClick(() => openPluginSettings(plugin.app, IDENTITY_ID))
+        b.setButtonText("Open Odd Identity").onClick(() => openPluginSettings(plugin.app, IDENTITY_PLUGIN_ID))
       );
     } else if (kind === "off") {
       row.addButton((b) =>
-        b.setButtonText("Open Odd Manager settings").onClick(() => openPluginSettings(plugin.app, MANAGER_ID))
+        b.setButtonText("Open Odd Manager settings").onClick(() => openPluginSettings(plugin.app, MANAGER_PLUGIN_ID))
       );
     } else {
       row.addButton((b) => b.setButtonText("Reconnect").onClick(() => plugin.connection.restart()));

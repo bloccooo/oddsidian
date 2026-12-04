@@ -1,4 +1,4 @@
-import { MANAGER_PLUGIN_ID, TESTED_OBSIDIAN_VERSION, compareVersions, shortCommit } from "@oddsidian/shared";
+import { MANAGER_PLUGIN_ID, TESTED_OBSIDIAN_VERSION, compareVersions, describeVaultStatus } from "@oddsidian/shared";
 import { type App, type ButtonComponent, Notice, PluginSettingTab, Setting, apiVersion } from "obsidian";
 import type { default as ManagerPlugin, PluginStatus } from "./main";
 
@@ -166,15 +166,8 @@ export class ManagerSettingTab extends PluginSettingTab {
           }
           try {
             const st = await this.plugin.vaultStatus();
-            if (st.error) {
-              check.setDesc(`Connected, but the relay can't get the vault from git: ${st.error}`);
-              check.descEl.addClass("mod-warning");
-            } else if (!st.head) {
-              check.setDesc("Connected. The relay is still getting a first copy of the vault.");
-            } else {
-              const when = st.pulledAt ? new Date(st.pulledAt).toLocaleString() : "?";
-              check.setDesc(`Connected ✓ The relay has the vault up to ${shortCommit(st.head)} (updated ${when}).`);
-            }
+            check.setDesc(`Connected${st.error ? "," : " ✓"} ${describeVaultStatus(st)}`);
+            if (st.error) check.descEl.addClass("mod-warning");
           } catch (e) {
             check.setDesc(e instanceof Error ? e.message : String(e));
             check.descEl.addClass("mod-warning");

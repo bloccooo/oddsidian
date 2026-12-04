@@ -9,7 +9,7 @@ import {
   summarize
 } from "@oddsidian/shared";
 import { PRESENCE_CHANGED, type PresencePeople, identityApi, personDisplay } from "@oddsidian/shared/identity";
-import { callPlugins, loadLocal, pluginMethod, relayConnection } from "@oddsidian/shared/obsidian";
+import { callPlugins, loadLocal, loadSettings, pluginMethod, relayConnection } from "@oddsidian/shared/obsidian";
 import { FileView, Plugin, type WorkspaceWindow, debounce } from "obsidian";
 import { Activity } from "./activity";
 import { PresenceConnection, type Target, statusText } from "./connection";
@@ -37,7 +37,7 @@ export default class PresencePlugin extends Plugin {
   private readonly refreshSoon = debounce(() => this.refresh(), 150, true);
 
   override async onload() {
-    this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<PresenceSettings> | null) };
+    this.settings = await loadSettings<PresenceSettings>(this, DEFAULT_SETTINGS);
     const saved = loadLocal<string>(this.app, CLIENT_KEY, "");
     this.client = isClientId(saved) ? saved : newClientId();
     if (this.client !== saved) this.app.saveLocalStorage(CLIENT_KEY, this.client);
@@ -100,7 +100,7 @@ export default class PresencePlugin extends Plugin {
   // ------------------------------------------------------------ personal settings (this computer)
 
   get visible(): boolean {
-    return loadLocal<boolean>(this.app, VISIBLE_KEY, true) === true;
+    return loadLocal(this.app, VISIBLE_KEY, true);
   }
 
   set visible(on: boolean) {
@@ -109,7 +109,7 @@ export default class PresencePlugin extends Plugin {
   }
 
   get seeYourself(): boolean {
-    return loadLocal<boolean>(this.app, SEE_YOURSELF_KEY, false) === true;
+    return loadLocal(this.app, SEE_YOURSELF_KEY, false);
   }
 
   set seeYourself(on: boolean) {

@@ -1,5 +1,4 @@
-// Obsidian-flavoured markdown → HTML for the share site. Import from
-// "@oddsidian/shared/markdown" (kept out of the main entry: it bundles markdown-it).
+// Obsidian-flavoured markdown → HTML for the share site.
 //
 // Scope (SHARE-SITE.md §4): CommonMark + GFM tables/strikethrough, wikilinks and markdown links
 // (only to what the visitor may open, otherwise plain text), embeds (images with `|width`, PDFs,
@@ -10,8 +9,7 @@
 import markdownIt, { type MarkdownIt } from "markdown-it";
 import footnote from "markdown-it-footnote";
 import type { RendererRule, StateCore, StateInline, Token } from "markdown-it";
-import { fileKind } from "./filetypes";
-import { splitLinkTarget } from "./links";
+import { fileKind, splitLinkTarget } from "@oddsidian/shared";
 
 type RenderRule = RendererRule;
 type Rule = (

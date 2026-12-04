@@ -1,3 +1,4 @@
+import { loadSettings } from "@oddsidian/shared/obsidian";
 import { MarkdownView, Notice, Plugin, TFolder, type TAbstractFile, type ViewCreator, normalizePath } from "obsidian";
 import type { NewFileKind } from "@oddsidian/shared/obsidian";
 import { CODE_VIEW_TYPE, CodeView } from "./code/view";
@@ -25,7 +26,7 @@ export default class OddFilesPlugin extends Plugin {
   private readonly measurer = new AssetMeasurer(this.app);
 
   override async onload() {
-    this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<OddFilesSettings> | null) };
+    this.settings = await loadSettings<OddFilesSettings>(this, DEFAULT_SETTINGS);
     this.addSettingTab(new OddFilesSettingTab(this.app, this));
 
     // View types are the ones the old plugins (odd-file-views, odd-file-info, odd-xlsx) used, so

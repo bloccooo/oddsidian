@@ -162,10 +162,7 @@ export default class IdentityPlugin extends Plugin {
 
   /** What the other Odd plugins already know about this person (names typed before profiles existed). */
   private prefill(): Draft {
-    const str = (key: string) => {
-      const v = loadLocal<unknown>(this.app, key, "");
-      return typeof v === "string" ? v.trim() : "";
-    };
+    const str = (key: string) => loadLocal(this.app, key, "").trim();
     const name = str("odd-comments:author") || str("odd-git-sync:authorName");
     return { name, initial: "", color: colorFor(name), email: str("odd-git-sync:authorEmail"), github: "" };
   }

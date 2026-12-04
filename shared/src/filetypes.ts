@@ -1,4 +1,10 @@
-// File kinds by extension, for the share site (how to show a file). Pure.
+// File kinds by extension, for the share site (how to show a file), and the view types of
+// Odd Files that other plugins open. Pure.
+
+/** Odd Files' views other plugins switch to or check for ("Open as text", double-click rules). */
+export const CODE_VIEW_TYPE = "odd-code";
+export const HTML_VIEW_TYPE = "odd-html";
+export const FIGMA_VIEW_TYPE = "odd-figma";
 
 export type FileKind = "markdown" | "canvas" | "image" | "pdf" | "video" | "audio" | "text" | "other";
 

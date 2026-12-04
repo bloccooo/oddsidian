@@ -75,3 +75,14 @@ export interface VaultStatus {
 export function shortCommit(hash: string): string {
   return hash.slice(0, 7);
 }
+
+/**
+ * The relay's copy of the vault in one sentence, for settings tabs, e.g. "The relay has the vault
+ * up to 1a2b3c4 (updated 04/12/2026, 10:12)."
+ */
+export function describeVaultStatus(st: VaultStatus): string {
+  if (st.error) return `The relay can't get the vault from git: ${st.error}`;
+  if (!st.head) return "The relay is still getting a first copy of the vault.";
+  const when = st.pulledAt ? new Date(st.pulledAt).toLocaleString() : "?";
+  return `The relay has the vault up to ${shortCommit(st.head)} (updated ${when}).`;
+}

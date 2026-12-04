@@ -11,6 +11,7 @@ import {
 } from "obsidian";
 import {
   loadLocal,
+  loadSettings,
   settingsHowItWorks,
   settingsIntro,
   settingsSection,
@@ -32,7 +33,7 @@ export default class GalleryPlugin extends Plugin {
   override settings: GallerySettings = DEFAULT_SETTINGS;
 
   override async onload() {
-    this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<GallerySettings> | null) };
+    this.settings = await loadSettings<GallerySettings>(this, DEFAULT_SETTINGS);
     this.addSettingTab(new GallerySettingTab(this.app, this));
     this.registerView(GALLERY_VIEW_TYPE, (leaf) => new GalleryView(leaf, this));
 

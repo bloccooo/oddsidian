@@ -2,26 +2,11 @@
 // are read and written through the vault adapter and re-scanned for teammates' changes
 // (after a git pull) on focus, on adapter events and every few seconds.
 // No `obsidian` import: the adapter is passed in, so tests can use a fake.
-import {
-  ARCHIVE_DIR,
-  COMMENTS_DIR,
-  isExpired,
-  newId,
-  parseThread,
-  parseThreadPath,
-  serializeThread,
-  threadPath,
-  type Thread
-} from "./thread";
+import { COMMENTS_ARCHIVE_DIR, COMMENTS_DIR, Listeners, type VaultAdapter, coalesce } from "@oddsidian/shared";
+import { isExpired, newId, parseThread, parseThreadPath, serializeThread, threadPath, type Thread } from "./thread";
 
-/** The part of Obsidian's DataAdapter we use. */
-export interface Adapter {
-  exists(path: string): Promise<boolean>;
-  list(path: string): Promise<{ files: string[]; folders: string[] }>;
-  read(path: string): Promise<string>;
-  write(path: string, data: string): Promise<void>;
-  remove(path: string): Promise<void>;
-  mkdir(path: string): Promise<void>;
+/** The part of Obsidian's DataAdapter we use: the stores' usual part, plus file times. */
+export interface Adapter extends VaultAdapter {
   stat(path: string): Promise<{ mtime: number; size: number } | null>;
 }
 
@@ -35,19 +20,12 @@ interface Entry {
 
 export class ThreadStore {
   private entries = new Map<string, Entry>();
-  private listeners = new Set<() => void>();
-  private scanning: Promise<void> | null = null;
-  private rescanQueued = false;
+  private listeners = new Listeners();
 
   constructor(private readonly adapter: Adapter) {}
 
   onChange(fn: () => void): () => void {
-    this.listeners.add(fn);
-    return () => this.listeners.delete(fn);
-  }
-
-  private emit() {
-    for (const fn of this.listeners) fn();
+    return this.listeners.add(fn);
   }
 
   get(id: string): Thread | undefined {
@@ -71,23 +49,7 @@ export class ThreadStore {
   }
 
   /** Re-reads changed thread files. Concurrent calls coalesce into one extra scan. */
-  scan(): Promise<void> {
-    if (this.scanning) {
-      this.rescanQueued = true;
-      return this.scanning;
-    }
-    this.scanning = (async () => {
-      try {
-        do {
-          this.rescanQueued = false;
-          await this.scanOnce();
-        } while (this.rescanQueued);
-      } finally {
-        this.scanning = null;
-      }
-    })();
-    return this.scanning;
-  }
+  readonly scan = coalesce(() => this.scanOnce());
 
   private async listDir(dir: string): Promise<string[]> {
     try {
@@ -99,7 +61,7 @@ export class ThreadStore {
   }
 
   private async scanOnce() {
-    const files = [...(await this.listDir(COMMENTS_DIR)), ...(await this.listDir(ARCHIVE_DIR))];
+    const files = [...(await this.listDir(COMMENTS_DIR)), ...(await this.listDir(COMMENTS_ARCHIVE_DIR))];
     const seen = new Set<string>();
     let changed = false;
     for (const file of files) {
@@ -133,13 +95,13 @@ export class ThreadStore {
         changed = true;
       }
     }
-    if (changed) this.emit();
+    if (changed) this.listeners.emit();
   }
 
   /** Writes a thread to `.comments/` or `.comments/archive/` (moving it if needed). */
   async save(thread: Thread): Promise<void> {
     const file = threadPath(thread.id, Boolean(thread.resolved));
-    const dir = thread.resolved ? ARCHIVE_DIR : COMMENTS_DIR;
+    const dir = thread.resolved ? COMMENTS_ARCHIVE_DIR : COMMENTS_DIR;
     if (!(await this.adapter.exists(COMMENTS_DIR))) await this.adapter.mkdir(COMMENTS_DIR);
     if (dir !== COMMENTS_DIR && !(await this.adapter.exists(dir))) await this.adapter.mkdir(dir);
     await this.adapter.write(file, serializeThread(thread));
@@ -149,7 +111,7 @@ export class ThreadStore {
     }
     const stat = await this.adapter.stat(file).catch(() => null);
     this.entries.set(thread.id, { thread, file, mtime: stat?.mtime ?? 0, size: stat?.size ?? 0 });
-    this.emit();
+    this.listeners.emit();
   }
 
   async delete(id: string): Promise<void> {
@@ -157,7 +119,7 @@ export class ThreadStore {
     if (!entry) return;
     if (await this.adapter.exists(entry.file)) await this.adapter.remove(entry.file);
     this.entries.delete(id);
-    this.emit();
+    this.listeners.emit();
   }
 
   /** Deletes resolved threads older than a month. Returns how many. */

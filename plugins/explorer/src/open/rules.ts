@@ -1,7 +1,9 @@
 // What a click in the file list does with a file. Pure (tested).
 
+import { CODE_VIEW_TYPE, FIGMA_VIEW_TYPE, HTML_VIEW_TYPE } from "@oddsidian/shared";
+
 /** View types where "open in the default app" makes no sense: Obsidian is the editor. */
-const IN_OBSIDIAN_VIEWS = new Set(["markdown", "canvas", "bases", "odd-code", "odd-html", "odd-figma"]);
+const IN_OBSIDIAN_VIEWS = new Set(["markdown", "canvas", "bases", CODE_VIEW_TYPE, HTML_VIEW_TYPE, FIGMA_VIEW_TYPE]);
 const IN_OBSIDIAN_EXTENSIONS = new Set(["md", "canvas", "base", "csv", "tsv", "figma"]);
 
 /**

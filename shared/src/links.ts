@@ -1,5 +1,7 @@
 // Obsidian-style link resolution without Obsidian (the relay's share site). Pure (tested).
 
+import { folderOf, joinPath } from "./paths";
+
 /** `Note#Heading|shown text` → { path: "Note", subpath: "#Heading", alias: "shown text" }. */
 export function splitLinkTarget(raw: string): { path: string; subpath: string; alias: string } {
   let rest = raw.trim();
@@ -13,24 +15,6 @@ export function splitLinkTarget(raw: string): { path: string; subpath: string; a
   const subpath = hash === -1 ? "" : rest.slice(hash);
   const path = (hash === -1 ? rest : rest.slice(0, hash)).trim();
   return { path, subpath, alias };
-}
-
-function dirname(path: string): string {
-  const i = path.lastIndexOf("/");
-  return i === -1 ? "" : path.slice(0, i);
-}
-
-/** Joins and normalises `a/b/../c` → `a/c`; null if it climbs above the vault root. */
-function joinPath(base: string, rel: string): string | null {
-  const out: string[] = [];
-  for (const part of `${base}/${rel}`.split("/")) {
-    if (!part || part === ".") continue;
-    if (part === "..") {
-      if (!out.length) return null;
-      out.pop();
-    } else out.push(part);
-  }
-  return out.join("/");
 }
 
 function safeDecode(s: string): string {
@@ -59,7 +43,7 @@ export function resolveLink(
 
   const candidates: string[] = [];
   if (!raw.startsWith("/")) {
-    const rel = joinPath(dirname(from), linkPath);
+    const rel = joinPath(folderOf(from), linkPath);
     if (rel !== null) candidates.push(...withMd(rel));
   }
   const abs = joinPath("", linkPath);

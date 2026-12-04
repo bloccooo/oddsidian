@@ -1,3 +1,4 @@
+import { CODE_VIEW_TYPE } from "@oddsidian/shared";
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, indentUnit } from "@codemirror/language";
@@ -25,7 +26,7 @@ import { detectIndent } from "./indent";
 import { languageForFile } from "./languages";
 import { parserFor } from "./modes";
 
-export const CODE_VIEW_TYPE = "odd-code";
+export { CODE_VIEW_TYPE };
 
 /** Marks changes we make ourselves (loading the file), so they don't trigger a save. */
 const fromDisk = Annotation.define<boolean>();

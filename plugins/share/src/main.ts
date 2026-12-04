@@ -1,6 +1,7 @@
 import {
   EXPLORER_BADGES_CHANGED,
   type ExplorerDecorations,
+  MANAGER_PLUGIN_ID,
   RELAY_CHANGED,
   type RelayConnection,
   SHARES_DIR,
@@ -15,9 +16,12 @@ import { identityApi } from "@oddsidian/shared/identity";
 import {
   callPlugins,
   isFileListMenu,
+  loadSettings,
   openPluginSettings,
   pluginMethod,
   relayConnection,
+  relayVaultStatus,
+  relayVaultSync,
   singleLeaf
 } from "@oddsidian/shared/obsidian";
 import {
@@ -33,13 +37,11 @@ import {
 } from "obsidian";
 import { shareDecorations } from "./explorer";
 import { confirmModal, editShareDialog } from "./modals";
-import { publishNow, relayStatus } from "./relay";
 import { DEFAULT_SETTINGS, type ShareSettings, ShareSettingTab } from "./settings";
 import { type Adapter, ShareStore } from "./store";
 import { SHARES_VIEW_TYPE, SharesView } from "./view";
 
 const RESCAN_MS = 30_000;
-const MANAGER_ID = "odd-manager";
 
 type PushFiles = (paths: string[], message: string) => Promise<boolean>;
 
@@ -52,7 +54,7 @@ export default class SharePlugin extends Plugin {
   private headerActions = new Map<FileView, HTMLElement>();
 
   override async onload() {
-    this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<ShareSettings> | null) };
+    this.settings = await loadSettings<ShareSettings>(this, DEFAULT_SETTINGS);
     this.store = new ShareStore(this.app.vault.adapter as unknown as Adapter);
     this.addSettingTab(new ShareSettingTab(this.app, this));
     this.registerView(SHARES_VIEW_TYPE, (leaf) => new SharesView(leaf, this));
@@ -146,7 +148,7 @@ export default class SharePlugin extends Plugin {
   }
 
   openRelaySettings() {
-    openPluginSettings(this.app, MANAGER_ID);
+    openPluginSettings(this.app, MANAGER_PLUGIN_ID);
   }
 
   async copyLink(share: Share) {
@@ -168,7 +170,7 @@ export default class SharePlugin extends Plugin {
     }
     if (loud) new Notice("Publishing…");
     try {
-      const status = await publishNow(c);
+      const status = await relayVaultSync(c);
       this.relayState = { status, error: status.error, checkedAt: Date.now() };
       if (loud) {
         new Notice(
@@ -187,7 +189,7 @@ export default class SharePlugin extends Plugin {
     const c = this.connection();
     if (!c) return;
     try {
-      const status = await relayStatus(c);
+      const status = await relayVaultStatus(c);
       this.relayState = { status, error: status.error, checkedAt: Date.now() };
     } catch (e) {
       this.relayState = { status: null, error: e instanceof Error ? e.message : String(e), checkedAt: Date.now() };

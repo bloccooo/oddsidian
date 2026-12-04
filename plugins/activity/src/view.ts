@@ -1,3 +1,4 @@
+import { folderOf } from "@oddsidian/shared";
 // The Activity tab: open mentions pinned on top, then everything in time order, newest first.
 import { commentsApi, mentionsAsNames, type OpenMentionInfo } from "@oddsidian/shared/comments";
 import { personDisplay, renderAvatar } from "@oddsidian/shared/identity";
@@ -14,7 +15,6 @@ import {
   type UpdateItem,
   changeName,
   displayName,
-  folderOf,
   groupChanges,
   localDay,
   matchesFilter,

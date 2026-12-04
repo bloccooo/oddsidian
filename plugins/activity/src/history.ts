@@ -7,17 +7,8 @@
 //   it loses the exact cut points, by design.
 // - The seen point (a commit) and seen comment counts are kept in local storage, so a rebuilt
 //   cache still knows roughly what you've seen.
-import type { GitReadResult } from "@oddsidian/shared";
-import {
-  type Commit,
-  LOCK_PATH,
-  MANAGER_MANIFEST,
-  type VersionChange,
-  diffLock,
-  diffManager,
-  logArgs,
-  parseLog
-} from "./log";
+import { type GitReadResult, LOCK_PATH, MANAGER_MANIFEST } from "@oddsidian/shared";
+import { type Commit, type VersionChange, diffLock, diffManager, logArgs, parseLog } from "./log";
 import { DAY, windowStart } from "./timeline";
 
 export type GitRead = (args: string[]) => Promise<GitReadResult>;

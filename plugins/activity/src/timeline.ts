@@ -6,8 +6,9 @@
 //   at its last change.
 // - Plugin and settings changes: one item per commit.
 // - Comments: one item per run of messages in a thread (same gap rule, cut at what you've seen).
+import { folderOf, settingsLabel } from "@oddsidian/shared";
 import type { CommentThreadInfo } from "@oddsidian/shared/comments";
-import { type Commit, type FileChange, type VersionChange, pathKind, settingsLabel } from "./log";
+import { type Commit, type FileChange, type VersionChange, pathKind } from "./log";
 
 export const HOUR = 3600_000;
 export const DAY = 24 * HOUR;
@@ -131,11 +132,6 @@ function ext(path: string): string {
 export function displayName(path: string): string {
   const base = path.split("/").pop() ?? path;
   return base.toLowerCase().endsWith(".md") ? base.slice(0, -3) : base;
-}
-
-export function folderOf(path: string): string {
-  const i = path.lastIndexOf("/");
-  return i === -1 ? "" : path.slice(0, i);
 }
 
 function noun(paths: string[]): [string, string] {
@@ -317,7 +313,7 @@ function updates(input: TimelineInput): UpdateItem[] {
     const kinds = c.files.map((f) => pathKind(f.path));
     const touchesPlugins = kinds.includes("lock") || kinds.includes("manager");
     const settings = [
-      ...new Set(c.files.filter((f) => pathKind(f.path) === "settings").map((f) => settingsLabel(f.path)))
+      ...new Set(c.files.filter((f) => pathKind(f.path) === "settings").map((f) => settingsLabel(f.path) ?? f.path))
     ];
     if (!touchesPlugins && !settings.length) continue;
     const plugins = input.versionsOf(c.hash) ?? [];

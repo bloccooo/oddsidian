@@ -18,7 +18,7 @@ import {
   resolveLink,
   sharePath
 } from "@oddsidian/shared";
-import { noteEmbeds, renderNote } from "@oddsidian/shared/markdown";
+import { noteEmbeds, renderNote } from "./markdown";
 import type { Context, Hono } from "hono";
 import fs from "node:fs";
 import path from "node:path";

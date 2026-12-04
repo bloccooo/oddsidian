@@ -1,5 +1,11 @@
 import { type App, Plugin, PluginSettingTab, Setting } from "obsidian";
-import { settingsHowItWorks, settingsIntro, settingsSection, toggleSetting } from "@oddsidian/shared/obsidian";
+import {
+  loadSettings,
+  settingsHowItWorks,
+  settingsIntro,
+  settingsSection,
+  toggleSetting
+} from "@oddsidian/shared/obsidian";
 import { AutoConvert } from "./convert/controller";
 import { DragResize } from "./resize/controller";
 
@@ -24,7 +30,7 @@ export default class ImagesPlugin extends Plugin {
   private convert: AutoConvert | null = null;
 
   override async onload() {
-    this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<ImagesSettings> | null) };
+    this.settings = await loadSettings<ImagesSettings>(this, DEFAULT_SETTINGS);
     this.addSettingTab(new ImagesSettingTab(this.app, this));
     this.convert = new AutoConvert(this);
     this.convert.load();

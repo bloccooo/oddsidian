@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  describeVersionChange,
-  diffLock,
-  diffManager,
-  parseLog,
-  pathKind,
-  pluginName,
-  settingsLabel
-} from "../src/log";
+import { describeVersionChange, diffLock, diffManager, parseLog, pathKind } from "../src/log";
 
 describe("parseLog", () => {
   it("reads commits, renames and odd paths", () => {
@@ -44,13 +36,6 @@ describe("paths", () => {
     expect(pathKind(".comments/abc123.json")).toBe("ignored");
     expect(pathKind(".people/ada-k3f9.json")).toBe("ignored");
     expect(pathKind("Art/.hidden/x.png")).toBe("ignored");
-  });
-
-  it("names settings in plain words", () => {
-    expect(settingsLabel(".obsidian/app.json")).toBe("editor, links & files");
-    expect(settingsLabel(".obsidian/plugins/odd-table/data.json")).toBe("Odd Table settings");
-    expect(settingsLabel(".obsidian/snippets/wide.css")).toBe("style snippet “wide”");
-    expect(pluginName("odd-git-sync")).toBe("Odd Git Sync");
   });
 });
 

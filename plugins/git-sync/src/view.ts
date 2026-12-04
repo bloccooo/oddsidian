@@ -2,7 +2,7 @@ import { ItemView, type WorkspaceLeaf, setIcon } from "obsidian";
 import type { GitSyncError } from "./git/errors";
 import type { RepoState } from "./git/repo";
 import type { ChangeKind, FileChange } from "./git/status";
-import { isSettingsPath, settingsLabel } from "./file-state";
+import { isSettingsPath, settingsLabel } from "@oddsidian/shared";
 import type GitSyncPlugin from "./main";
 import { choiceSummary, progressText } from "./resolve/labels";
 

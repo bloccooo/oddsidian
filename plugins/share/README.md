@@ -47,7 +47,7 @@ through a secret link on the relay. Design: [SHARE-SITE.md](../../SHARE-SITE.md)
   public `oddPushed()` is called by Odd Git Sync after every push; `oddRelayChanged()` by Odd
   Manager when the relay settings change.
 - Share format, link helpers and reachability: `shared/src/shares.ts`; renderer:
-  `shared/src/markdown.ts`; site: `relay/src/site/`.
+  `relay/src/site/markdown.ts`; site: `relay/src/site/`.
 
 Private APIs used: the vault `raw` event (to notice teammates' share files), `revealInFolder` of the file
 explorer, `app.setting.open/openTabById` (guarded), the plugin registry through

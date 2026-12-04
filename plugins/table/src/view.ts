@@ -1,3 +1,4 @@
+import { CODE_VIEW_TYPE } from "@oddsidian/shared";
 import {
   type App,
   DropdownComponent,
@@ -54,8 +55,6 @@ import { TYPE_ICONS, TYPE_LABELS, createPill } from "./ui";
 
 export const TABLE_VIEW_TYPE = "odd-table";
 export const TABLE_EXTENSION = "table";
-/** odd-files' code view (another plugin), for "Open as text" on a damaged table. */
-const CODE_VIEW_TYPE = "odd-code";
 
 const DEFAULT_WIDTHS: Record<ColumnType, number> = { text: 220, longtext: 260, checkbox: 100, tags: 200, date: 140 };
 const MIN_WIDTH = 60;

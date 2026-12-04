@@ -180,7 +180,7 @@ describe("buildTimeline", () => {
       kind: "update",
       pluginsChanged: true,
       plugins: [{ id: "odd-table", from: "0.1.0", to: "0.2.0" }],
-      settings: ["editor, links & files"]
+      settings: ["Editor, links & files"]
     });
   });
 

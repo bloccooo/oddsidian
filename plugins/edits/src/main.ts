@@ -1,4 +1,10 @@
-import { settingsHowItWorks, settingsIntro, settingsSection, toggleSetting } from "@oddsidian/shared/obsidian";
+import {
+  loadSettings,
+  settingsHowItWorks,
+  settingsIntro,
+  settingsSection,
+  toggleSetting
+} from "@oddsidian/shared/obsidian";
 import { type App, Plugin, PluginSettingTab } from "obsidian";
 import { calloutEditorExtension, calloutPostProcessor } from "./callout-ui";
 import { colorEditorExtension, colorPostProcessor } from "./color-render";
@@ -22,7 +28,7 @@ export default class EditsPlugin extends Plugin {
   override settings: EditsSettings = DEFAULT_SETTINGS;
 
   override async onload() {
-    this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<EditsSettings> | null) };
+    this.settings = await loadSettings<EditsSettings>(this, DEFAULT_SETTINGS);
     this.addSettingTab(new EditsSettingTab(this.app, this));
     this.registerEditorSuggest(new SlashSuggest(this));
     this.registerEditorSuggest(new MentionSuggest(this));

@@ -12,3 +12,6 @@ export * from "./explorer-badges";
 export * from "./presence";
 export * from "./retired";
 export * from "./git-sync";
+export * from "./vault-files";
+export * from "./paths";
+export * from "./folder-store";

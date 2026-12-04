@@ -1,6 +1,8 @@
 // 3D file types and finding the files a model refers to (textures, .bin, .mtl).
 // No Obsidian or three.js imports (tested).
 
+import { joinPath } from "@oddsidian/shared";
+
 export const MODEL_EXTENSIONS = ["glb", "gltf", "fbx", "obj", "stl", "dae"];
 
 /**
@@ -11,19 +13,6 @@ export const VAULT_URL = "odd-vault:/";
 
 export function vaultBase(folder: string): string {
   return folder === "" || folder === "/" ? VAULT_URL : `${VAULT_URL}${folder}/`;
-}
-
-/** Joins and cleans a path ("a/b/../c" → "a/c"); null if it climbs out of the vault. */
-export function joinPath(folder: string, relative: string): string | null {
-  const out: string[] = folder === "" || folder === "/" ? [] : folder.split("/");
-  for (const part of relative.split("/")) {
-    if (part === "" || part === ".") continue;
-    if (part === "..") {
-      if (out.length === 0) return null;
-      out.pop();
-    } else out.push(part);
-  }
-  return out.join("/");
 }
 
 /**

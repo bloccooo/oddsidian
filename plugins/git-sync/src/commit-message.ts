@@ -1,4 +1,4 @@
-import { isCommentPath, isProfilePath, isSettingsPath, isSharePath } from "./file-state";
+import { isCommentPath, isProfilePath, isSettingsPath, isSharePath } from "@oddsidian/shared";
 import type { FileChange } from "./git/status";
 
 const MAX_LENGTH = 72;

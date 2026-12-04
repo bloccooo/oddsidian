@@ -1,3 +1,4 @@
+import { loadLocal } from "@oddsidian/shared/obsidian";
 import { type App, Modal } from "obsidian";
 import groups from "unicode-emoji-json/data-by-group.json";
 import { matchesQuery, pushRecent } from "./value";
@@ -32,8 +33,7 @@ class EmojiModal extends Modal {
   }
 
   private recent(): string[] {
-    const v = this.app.loadLocalStorage(RECENT_KEY) as unknown;
-    return Array.isArray(v) ? v.filter((e): e is string => typeof e === "string") : [];
+    return loadLocal<unknown[]>(this.app, RECENT_KEY, []).filter((e): e is string => typeof e === "string");
   }
 
   override onOpen() {

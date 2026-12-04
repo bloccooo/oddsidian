@@ -5,8 +5,14 @@ packages:
   - "plugins/*"
 
 # One version for every package (`"obsidian": "catalog:"` in package.json).
+# Everything used by more than one package goes here.
 # Obsidian types: the newest published release not newer than TESTED_OBSIDIAN_VERSION
 # (shared/src/obsidian-version.ts), so code can't use APIs the team's app doesn't have.
 # npm has no 1.15.x types, hence 1.14.4. `pnpm lint` checks this.
 catalog:
   obsidian: 1.14.4
+  "@codemirror/commands": 6.11.2
+  "@codemirror/language": 6.13.1
+  "@codemirror/state": 6.7.6
+  "@codemirror/view": 6.43.13
+  vitest: 5.1.2

@@ -1,7 +1,17 @@
 // Small Obsidian helpers shared by the plugins. Import from "@oddsidian/shared/obsidian"
 // (kept out of the main entry so the relay never pulls in Obsidian types).
-import { type App, Notice, Platform, Setting, type TFolder, type WorkspaceLeaf } from "obsidian";
-import { RELAY_METHOD, type RelayConnection } from "./relay";
+import {
+  type App,
+  Notice,
+  Platform,
+  type Plugin,
+  type RequestUrlResponse,
+  Setting,
+  type TFolder,
+  type WorkspaceLeaf,
+  requestUrl
+} from "obsidian";
+import { RELAY_METHOD, type RelayConnection, VAULT_API_PATHS, type VaultStatus } from "./relay";
 
 interface AppWithPrivates {
   openWithDefaultApp?: (path: string) => void;
@@ -22,10 +32,21 @@ export function showInFolder(app: App, path: string): void {
   else new Notice("Showing files in the system file manager works only on desktop.");
 }
 
-/** Personal (per-device) setting, never written to the committed data.json. */
+/**
+ * Personal (per-device) setting, never written to the committed data.json. Gives `fallback` when
+ * nothing is stored, or when the stored value isn't of the same kind (string, number, array…).
+ */
 export function loadLocal<T>(app: App, key: string, fallback: T): T {
   const v = app.loadLocalStorage(key) as unknown;
-  return v === null || v === undefined ? fallback : (v as T);
+  if (v === null || v === undefined) return fallback;
+  if (fallback === null || fallback === undefined) return v as T;
+  const sameKind = Array.isArray(fallback) ? Array.isArray(v) : typeof v === typeof fallback;
+  return sameKind ? (v as T) : fallback;
+}
+
+/** A plugin's team settings (data.json, committed), over its defaults. */
+export async function loadSettings<T extends object>(plugin: Plugin, defaults: T): Promise<T> {
+  return { ...defaults, ...((await plugin.loadData()) as Partial<T> | null) };
 }
 
 /**
@@ -147,6 +168,43 @@ export function callPlugins(app: App, name: string, ...args: unknown[]): void {
  */
 export function relayConnection(app: App): RelayConnection | null {
   return pluginMethod<() => RelayConnection | null>(app, RELAY_METHOD)?.() ?? null;
+}
+
+/**
+ * A request to the relay, with the team token when there is one. Throws a plain-language error
+ * when the relay refuses the token or fails; statuses listed in `allow` come back as they are.
+ */
+export async function relayRequest(
+  c: { url: string; token: string },
+  path: string,
+  opts: { method?: "GET" | "POST"; allow?: number[] } = {}
+): Promise<RequestUrlResponse> {
+  const res = await requestUrl({
+    url: c.url + path,
+    method: opts.method ?? "GET",
+    headers: c.token ? { Authorization: `Bearer ${c.token}` } : {},
+    throw: false
+  });
+  if (opts.allow?.includes(res.status)) return res;
+  if (res.status === 401 || res.status === 403) {
+    throw new Error(
+      "The relay refused the team token. Check the vault name and the token in Settings → Odd Manager → Relay."
+    );
+  }
+  if (res.status >= 400) throw new Error(`Relay error ${res.status}`);
+  return res;
+}
+
+/** The relay's copy of the vault: which commit it serves and whether the last fetch worked. */
+export async function relayVaultStatus(c: RelayConnection): Promise<VaultStatus> {
+  return (await relayRequest(c, VAULT_API_PATHS.status(c.vault))).json as VaultStatus;
+}
+
+/** Asks the relay to fetch the vault now; resolves with its status afterwards. */
+export async function relayVaultSync(c: RelayConnection): Promise<VaultStatus> {
+  // 502 = the relay answered but couldn't fetch the vault: the status explains why.
+  const res = await relayRequest(c, VAULT_API_PATHS.sync(c.vault), { method: "POST", allow: [502] });
+  return res.json as VaultStatus;
 }
 
 /**

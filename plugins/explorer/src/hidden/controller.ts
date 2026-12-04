@@ -1,3 +1,4 @@
+import { loadLocal } from "@oddsidian/shared/obsidian";
 import { FileSystemAdapter, Notice, TFile, TFolder, debounce, setIcon } from "obsidian";
 import type ExplorerPlugin from "../main";
 import { type DiskEntry, type VaultSide, excluder, planHide, planReveal } from "./plan";
@@ -27,7 +28,7 @@ export class HiddenFiles {
   constructor(private readonly plugin: ExplorerPlugin) {}
 
   get shown(): boolean {
-    return this.plugin.app.loadLocalStorage(SHOWN_KEY) === true;
+    return loadLocal(this.plugin.app, SHOWN_KEY, false);
   }
 
   private get onChange(): VaultOnChange | null {

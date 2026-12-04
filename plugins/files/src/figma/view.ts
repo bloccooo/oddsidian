@@ -1,7 +1,8 @@
+import { FIGMA_VIEW_TYPE } from "@oddsidian/shared";
 import { ButtonComponent, Modal, Notice, Setting, TextFileView, type App } from "obsidian";
 import { type FigmaLink, figmaEmbedUrl, isFigmaUrl, parseFigmaFile, serializeFigmaFile } from "./file";
 
-export const FIGMA_VIEW_TYPE = "odd-figma";
+export { FIGMA_VIEW_TYPE };
 
 /** Shows a `.figma` link file: its name, buttons, and Figma's live embed of the design. */
 export class FigmaView extends TextFileView {

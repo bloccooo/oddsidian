@@ -1,4 +1,4 @@
-import { shortCommit } from "@oddsidian/shared";
+import { describeVaultStatus } from "@oddsidian/shared";
 import { settingsFootnote, settingsHowItWorks, settingsIntro, settingsSection } from "@oddsidian/shared/obsidian";
 import { type App, PluginSettingTab, Setting } from "obsidian";
 import type SharePlugin from "./main";
@@ -99,12 +99,9 @@ export class ShareSettingTab extends PluginSettingTab {
     else if (st.error) {
       row.setDesc(`Problem: ${st.error}`);
       row.descEl.addClass("mod-warning");
-    } else if (st.status?.head) {
-      const when = st.status.pulledAt ? new Date(st.status.pulledAt).toLocaleString() : "?";
-      row.setDesc(
-        `Shared pages show the vault as of version ${shortCommit(st.status.head)} (fetched ${when}). ` +
-          "This updates by itself after every sync."
-      );
-    } else row.setDesc("The relay is still getting a first copy of the vault.");
+    } else if (st.status) {
+      const text = describeVaultStatus(st.status);
+      row.setDesc(st.status.head ? `${text} Shared pages show that version and update after every sync.` : text);
+    }
   }
 }

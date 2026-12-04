@@ -7,7 +7,6 @@ import {
   type Registry,
   type RelayConnection,
   type TeamLockfile,
-  VAULT_API_PATHS,
   type VaultStatus,
   compareVersions,
   githubAssetUrl,
@@ -21,7 +20,7 @@ import {
   retiredReason,
   serializeLockfile
 } from "@oddsidian/shared";
-import { callPlugins } from "@oddsidian/shared/obsidian";
+import { callPlugins, loadLocal, relayRequest, relayVaultStatus } from "@oddsidian/shared/obsidian";
 import { Notice, Platform, Plugin, type PluginManifest, debounce, requestUrl } from "obsidian";
 import { DEFAULT_SETTINGS, type ManagerSettings, ManagerSettingTab, loadManagerSettings } from "./settings";
 
@@ -59,7 +58,7 @@ export default class ManagerPlugin extends Plugin {
 
   override async onload() {
     this.settings = loadManagerSettings(await this.loadData());
-    this.token = (this.app.loadLocalStorage(TOKEN_KEY) as string | null) ?? "";
+    this.token = loadLocal(this.app, TOKEN_KEY, "");
     this.addSettingTab(new ManagerSettingTab(this.app, this));
 
     this.addCommand({
@@ -111,16 +110,7 @@ export default class ManagerPlugin extends Plugin {
   async vaultStatus(): Promise<VaultStatus> {
     const c = this.oddRelay();
     if (!c) throw new Error(this.relaySetupProblem() ?? "Relay features are off.");
-    const res = await requestUrl({
-      url: c.url + VAULT_API_PATHS.status(c.vault),
-      headers: { Authorization: `Bearer ${c.token}` },
-      throw: false
-    });
-    if (res.status === 401) {
-      throw new Error("The relay refused the token for this vault. Check the vault name and the token.");
-    }
-    if (res.status >= 400) throw new Error(`Relay error ${res.status}`);
-    return res.json as VaultStatus;
+    return relayVaultStatus(c);
   }
 
   private get plugins(): PrivatePlugins {
@@ -153,17 +143,10 @@ export default class ManagerPlugin extends Plugin {
   }
 
   private async getFromRelay(path: string, allow404 = false) {
-    const res = await requestUrl({
-      url: this.relayUrl(path),
-      headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
-      throw: false
+    const res = await relayRequest({ url: this.relayUrl(""), token: this.token }, path, {
+      allow: allow404 ? [404] : []
     });
-    if (allow404 && res.status === 404) return null;
-    if (res.status === 401 || res.status === 403) {
-      throw new Error("The relay refused the team token. Check it in Settings → Odd Manager → Relay.");
-    }
-    if (res.status >= 400) throw new Error(`Relay error ${res.status} for ${path}`);
-    return res;
+    return res.status === 404 ? null : res;
   }
 
   private async getFromGitHub(url: string, allow404 = false) {

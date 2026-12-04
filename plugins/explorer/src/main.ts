@@ -1,5 +1,6 @@
 import { type App, Platform, Plugin, PluginSettingTab, Setting } from "obsidian";
 import {
+  loadSettings,
   settingsFootnote,
   settingsHowItWorks,
   settingsIntro,
@@ -49,7 +50,7 @@ export default class ExplorerPlugin extends Plugin {
   tidy: TidyButtons | null = null;
 
   override async onload() {
-    this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<ExplorerSettings> | null) };
+    this.settings = await loadSettings<ExplorerSettings>(this, DEFAULT_SETTINGS);
     this.addSettingTab(new ExplorerSettingTab(this.app, this));
 
     this.icons = new PageIcons(this);

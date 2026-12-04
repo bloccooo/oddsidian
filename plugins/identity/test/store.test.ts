@@ -16,6 +16,9 @@ function fakeAdapter(files: Record<string, string> = {}): Adapter & { files: Rec
     },
     mkdir: async (p) => {
       dirs.add(p);
+    },
+    remove: async (p) => {
+      delete files[p];
     }
   };
 }

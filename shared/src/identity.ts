@@ -7,6 +7,9 @@ import type { App } from "obsidian";
 import { pluginMethod } from "./obsidian";
 import { type Person, type PersonDisplay, displayFor } from "./people";
 
+/** Odd Identity's plugin id (to open its settings tab). */
+export const IDENTITY_PLUGIN_ID = "odd-identity";
+
 export interface IdentityApi {
   /** This device's profile, or null when the person hasn't set one up yet. */
   me(): Person | null;

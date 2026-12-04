@@ -9,8 +9,8 @@
     "@oddsidian/shared": "workspace:*"
   },
   "devDependencies": {
-    "@codemirror/state": "6.7.6",
-    "@codemirror/view": "6.43.13",
+    "@codemirror/state": "catalog:",
+    "@codemirror/view": "catalog:",
     "obsidian": "catalog:"
   }
 }

@@ -1,8 +1,9 @@
+import { HTML_VIEW_TYPE } from "@oddsidian/shared";
 import { FileView, type TFile, type WorkspaceLeaf, debounce } from "obsidian";
 import { CODE_VIEW_TYPE } from "../code/view";
 import { IFRAME_SANDBOX, folderBaseUrl, withBaseHref } from "./srcdoc";
 
-export const HTML_VIEW_TYPE = "odd-html";
+export { HTML_VIEW_TYPE };
 
 /** Runs a self-contained HTML sketch as a page, in a sandboxed frame (no Node, no vault access). */
 export class HtmlView extends FileView {

@@ -6,12 +6,11 @@
 // a clickable badge. Whole-file comments and comments on canvas picture/file cards have no marker.
 
 import { type Drawing, parseDrawing, serializeDrawing } from "./drawing/shapes";
+import { COMMENTS_ARCHIVE_DIR, COMMENTS_DIR } from "@oddsidian/shared";
 import { MENTION_RE, mentionIds, mentionToken } from "@oddsidian/shared/comments";
 
 export { MENTION_RE, mentionIds, mentionToken, mentionsAsNames } from "@oddsidian/shared/comments";
 
-export const COMMENTS_DIR = ".comments";
-export const ARCHIVE_DIR = `${COMMENTS_DIR}/archive`;
 /** Resolved threads are deleted once they've been resolved for this long. */
 export const ARCHIVE_DAYS = 30;
 
@@ -79,7 +78,7 @@ export function newId(taken: (id: string) => boolean, random: () => number = Mat
 }
 
 export function threadPath(id: string, resolved: boolean): string {
-  return `${resolved ? ARCHIVE_DIR : COMMENTS_DIR}/${id}.json`;
+  return `${resolved ? COMMENTS_ARCHIVE_DIR : COMMENTS_DIR}/${id}.json`;
 }
 
 /** `.comments/abc123.json` → `{id, resolved: false}`; anything else → null. */

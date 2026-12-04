@@ -1,3 +1,4 @@
+import { isCommentPath } from "@oddsidian/shared";
 import {
   type App,
   type Editor,
@@ -33,6 +34,7 @@ import { identityApi, personDisplay } from "@oddsidian/shared/identity";
 import {
   callPlugins,
   isFileListMenu,
+  loadLocal,
   settingsHowItWorks,
   settingsIntro,
   settingsSection,
@@ -45,7 +47,6 @@ import { commentMarkers, type MarkerHost, refreshEditorView } from "./editor";
 import { refreshRenderedBadges, renderMarkers } from "./reading";
 import { type Adapter, ThreadStore } from "./store";
 import {
-  COMMENTS_DIR,
   appendMarker,
   canvasNodeWithMarker,
   editCanvasNodeText,
@@ -69,8 +70,6 @@ import { mentionablePeople } from "./mentions";
 import { COMMENTS_VIEW_TYPE, CommentsView } from "./view";
 
 const AUTHOR_KEY = "odd-comments:author";
-/** git-sync already asks for a name: reuse it until the person sets one here. */
-const GIT_SYNC_AUTHOR_KEY = "odd-git-sync:authorName";
 const RESCAN_MS = 10_000;
 
 /** Who wrote a message: the name as written, plus the Odd Identity profile id when there is one. */
@@ -126,7 +125,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     // Teammates' threads arrive with a git pull, outside Obsidian's index (dot-folder).
     // "raw" is a private vault event fired for every file change, dot-folders included.
     const onRaw = (path: unknown) => {
-      if (typeof path === "string" && path.startsWith(`${COMMENTS_DIR}/`)) void this.store.scan();
+      if (typeof path === "string" && isCommentPath(path)) void this.store.scan();
     };
     const vaultEvents = this.app.vault as unknown as { on(name: string, cb: (p: unknown) => void): EventRef };
     this.registerEvent(vaultEvents.on("raw", onRaw));
@@ -245,10 +244,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
 
   /** Name typed in this plugin. Only used when Odd Identity isn't installed. */
   get localName(): string {
-    const own = this.app.loadLocalStorage(AUTHOR_KEY) as unknown;
-    if (typeof own === "string" && own.trim()) return own.trim();
-    const git = this.app.loadLocalStorage(GIT_SYNC_AUTHOR_KEY) as unknown;
-    return typeof git === "string" ? git.trim() : "";
+    return loadLocal(this.app, AUTHOR_KEY, "").trim();
   }
 
   set localName(name: string) {

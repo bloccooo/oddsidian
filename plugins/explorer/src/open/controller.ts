@@ -1,11 +1,10 @@
 import { FileSystemAdapter, Keymap, type PaneType, Platform, TFile } from "obsidian";
+import { CODE_VIEW_TYPE } from "@oddsidian/shared";
 import { openWithDefaultApp } from "@oddsidian/shared/obsidian";
 import type ExplorerPlugin from "../main";
 import { hasViewType, viewTypeForExtension } from "./registry";
 import { TEXT_SNIFF_MAX_SIZE, doubleClickOpensDefaultApp, looksLikeText } from "./rules";
 import { OTHER_FILE_VIEW_TYPE, OtherFileView } from "./view";
-
-const CODE_VIEW_TYPE = "odd-code";
 
 /**
  * Clicks in the file list:
