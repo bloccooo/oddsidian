@@ -63,6 +63,7 @@ describe("retired plugins", () => {
     expect(retiredReason("odd-xlsx")).toMatch(/Odd Files/);
     expect(retiredReason("odd-file-views")).toMatch(/Odd Files/);
     expect(retiredReason("odd-file-info")).toMatch(/Odd Files/);
+    expect(retiredReason("odd-agent")).toMatch(/stopped/);
     expect(retiredReason("odd-table")).toBeUndefined();
     expect(retiredReason("constructor")).toBeUndefined();
   });

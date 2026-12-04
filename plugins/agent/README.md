@@ -3,7 +3,10 @@
 Chat with Claude Code about the vault, in the right sidebar (robot button in the left bar, or the
 command _Open the Claude chat_). Desktop only. Design: HANDOFF.md §4.
 
-**Status: phase 1 (core) built, untried in Obsidian.**
+**Status: stopped, deprecated (2026-12-04).** Phase 1 (core) was built but never tried in Obsidian.
+Work on it has stopped: Odd Manager treats `odd-agent` as retired (`shared/src/retired.ts`), so
+it's hidden, never installed, and offered for removal where it's still around. The code stays
+here in case it's picked up again; to revive it, remove it from that list.
 
 ## Setup (each teammate)
 

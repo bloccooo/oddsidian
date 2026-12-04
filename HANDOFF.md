@@ -17,8 +17,8 @@ What's already built, conventions and decisions: [README.md](README.md) and each
 4. The smaller items in todo.md ("Backlog").
 5. **git-sync conflict resolution UI** (§2): phase 1 built, user tries it; then phases 2–3.
 6. Backlog designs in §3: odd-doctor, big file warning. (Mentions and odd-activity are built, untried.)
-7. **Odd Agent**: Claude Code chat panel (§4). Phase 1 built 2026-12-02 (0.1.0), untried in
-   Obsidian; phases 2–4 to do.
+7. **Odd Agent**: Claude Code chat panel (§4). **Stopped, deprecated (2026-12-04)**: phase 1
+   built but never tried; retired in Odd Manager. Phases 2–4 not planned.
 8. Manager: third-party community plugins pinned in the lock file and installed by the manager;
    anything unlisted gets disabled ("no plugin drift").
 9. **Deploy the relay** (todo.md "Deploy") once the v1 of the suite is done. blocco-infra
@@ -171,6 +171,9 @@ the count is a badge on the existing 💬 ribbon button (opens the Comments pane
 ---
 
 ## 4. Odd Agent `odd-agent`: Claude Code chat panel (agreed 2026-12-02)
+
+**Stopped, deprecated (2026-12-04):** work on it has stopped; Odd Manager treats `odd-agent` as
+retired (`shared/src/retired.ts`). The code and this design stay for reference.
 
 Planned as `odd-claude`; built as **`odd-agent`** (`plugins/agent/`). Phase 1 (core) built
 2026-12-02, untried in Obsidian: see `plugins/agent/README.md`. SDK bundling checked: it bundles
