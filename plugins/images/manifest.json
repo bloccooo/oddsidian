@@ -2,7 +2,7 @@
   "id": "odd-images",
   "name": "Odd Images",
   "version": "0.1.2",
-  "minAppVersion": "1.8.0",
+  "minAppVersion": "1.15.1",
   "description": "Resize pictures in notes by dragging their corner, and turn added pictures into smaller WebP files.",
   "author": "blocco",
   "isDesktopOnly": false

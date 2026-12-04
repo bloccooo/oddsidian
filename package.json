@@ -13,7 +13,7 @@
     "test:changed": "node ./scripts/test-changed.mjs",
     "typecheck": "pnpm -r --if-present typecheck",
     "check": "pnpm format && pnpm lint",
-    "lint": "prettier --check . && node ./scripts/check-installer.mjs && pnpm typecheck",
+    "lint": "prettier --check . && node ./scripts/check-installer.mjs && node ./scripts/check-obsidian-version.mjs && pnpm typecheck",
     "format": "prettier --write ."
   },
   "packageManager": "pnpm@10.14.0",

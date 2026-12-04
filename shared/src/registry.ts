@@ -23,7 +23,6 @@ export interface Registry {
 /** Files a plugin release may contain. `styles.css` is optional. */
 export const PLUGIN_FILES = ["manifest.json", "main.js", "styles.css"] as const;
 export type PluginFile = (typeof PLUGIN_FILES)[number];
-export const REQUIRED_PLUGIN_FILES: readonly PluginFile[] = ["manifest.json", "main.js"];
 
 export function isPluginFile(name: string): name is PluginFile {
   return (PLUGIN_FILES as readonly string[]).includes(name);

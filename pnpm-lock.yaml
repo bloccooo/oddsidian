@@ -4,6 +4,12 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    obsidian:
+      specifier: 1.14.4
+      version: 1.14.4
+
 importers:
 
   .:
@@ -37,7 +43,7 @@ importers:
         specifier: 24.19.4
         version: 24.19.4
       obsidian:
-        specifier: 1.14.4
+        specifier: 'catalog:'
         version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
       vitest:
         specifier: 5.1.2
@@ -56,7 +62,7 @@ importers:
         specifier: 24.19.4
         version: 24.19.4
       obsidian:
-        specifier: 1.14.4
+        specifier: 'catalog:'
         version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
       vitest:
         specifier: 5.1.2
@@ -75,7 +81,7 @@ importers:
         specifier: 6.43.13
         version: 6.43.13
       obsidian:
-        specifier: 1.14.4
+        specifier: 'catalog:'
         version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
       vitest:
         specifier: 5.1.2
@@ -97,7 +103,7 @@ importers:
         specifier: 6.43.13
         version: 6.43.13
       obsidian:
-        specifier: 1.14.4
+        specifier: 'catalog:'
         version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
       vitest:
         specifier: 5.1.2
@@ -122,7 +128,7 @@ importers:
         specifier: 24.19.4
         version: 24.19.4
       obsidian:
-        specifier: 1.14.4
+        specifier: 'catalog:'
         version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
       vitest:
         specifier: 5.1.2
@@ -171,7 +177,7 @@ importers:
         specifier: 0.187.0
         version: 0.187.0
       obsidian:
-        specifier: 1.14.4
+        specifier: 'catalog:'
         version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
       vitest:
         specifier: 5.1.2
@@ -190,7 +196,7 @@ importers:
         specifier: 6.43.13
         version: 6.43.13
       obsidian:
-        specifier: 1.14.4
+        specifier: 'catalog:'
         version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
       vitest:
         specifier: 5.1.2
@@ -218,7 +224,7 @@ importers:
         specifier: 24.19.4
         version: 24.19.4
       obsidian:
-        specifier: 1.14.4
+        specifier: 'catalog:'
         version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
       vitest:
         specifier: 5.1.2
@@ -237,7 +243,7 @@ importers:
         specifier: 6.43.13
         version: 6.43.13
       obsidian:
-        specifier: 1.14.4
+        specifier: 'catalog:'
         version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
       vitest:
         specifier: 5.1.2
@@ -256,7 +262,7 @@ importers:
         specifier: 6.43.13
         version: 6.43.13
       obsidian:
-        specifier: 1.14.4
+        specifier: 'catalog:'
         version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
       vitest:
         specifier: 5.1.2
@@ -275,7 +281,7 @@ importers:
         specifier: 6.43.13
         version: 6.43.13
       obsidian:
-        specifier: 1.14.4
+        specifier: 'catalog:'
         version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
 
   plugins/presence:
@@ -291,7 +297,7 @@ importers:
         specifier: 6.43.13
         version: 6.43.13
       obsidian:
-        specifier: 1.14.4
+        specifier: 'catalog:'
         version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
       vitest:
         specifier: 5.1.2
@@ -310,7 +316,7 @@ importers:
         specifier: 6.43.13
         version: 6.43.13
       obsidian:
-        specifier: 1.14.4
+        specifier: 'catalog:'
         version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
       vitest:
         specifier: 5.1.2
@@ -329,7 +335,7 @@ importers:
         specifier: 6.43.13
         version: 6.43.13
       obsidian:
-        specifier: 1.14.4
+        specifier: 'catalog:'
         version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
       vitest:
         specifier: 5.1.2
@@ -382,7 +388,7 @@ importers:
         specifier: 3.0.4
         version: 3.0.4
       obsidian:
-        specifier: 1.14.4
+        specifier: 'catalog:'
         version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
       vitest:
         specifier: 5.1.2

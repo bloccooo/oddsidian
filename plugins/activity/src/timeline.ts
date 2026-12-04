@@ -70,7 +70,6 @@ export interface CommentItem extends BaseItem {
 }
 
 export type Item = FilesItem | UpdateItem | CommentItem;
-export type ItemKind = Item["kind"];
 
 // ---------------------------------------------------------------- net file changes
 

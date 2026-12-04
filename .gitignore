@@ -1,3 +1,5 @@
+review
+
 # dependencies
 node_modules
 .pnpm-store
@@ -27,3 +29,6 @@ npm-debug.log*
 
 # Personal agent notes (Claude Code local memory)
 CLAUDE.local.md
+
+# Claude Code agent worktrees
+.claude/worktrees

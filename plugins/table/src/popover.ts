@@ -90,10 +90,6 @@ export function closePopover(kind?: string) {
   if (current && (!kind || current.kind === kind)) current.close();
 }
 
-export function openPopoverKind(): string | null {
-  return current?.kind ?? null;
-}
-
 /** True right after a popover of this kind closed: a click on its own button shouldn't reopen it. */
 export function justClosed(kind: string): boolean {
   return lastClosed.kind === kind && Date.now() - lastClosed.at < 300;

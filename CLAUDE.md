@@ -2,8 +2,8 @@
 
 Read `README.md` (what exists, conventions, commands) and `HANDOFF.md` + `todo.md` (future work).
 
-
 ## Running things
+
 - Local relay: `pnpm dev-relay` → http://localhost:8787. `TEAM_TOKEN` from envi (tag `oddsidian`,
   the user enters the passphrase). Check:
   `envi exec -- sh -c 'curl -s -H "Authorization: Bearer $TEAM_TOKEN" localhost:8787/api/registry'`
@@ -16,6 +16,7 @@ Read `README.md` (what exists, conventions, commands) and `HANDOFF.md` + `todo.m
   (network: github.com, raw.githubusercontent.com, release-assets.githubusercontent.com).
 
 ## Checks before handing back
+
 - Always `pnpm format && pnpm lint`. Docs/data-only edits: that's enough.
 - Test only changed packages (`pnpm --filter <pkg> test`), plus dependents that import the
   changed code (grep first). No `pnpm test:changed` for `shared/` changes: it runs everything.
@@ -24,6 +25,7 @@ Read `README.md` (what exists, conventions, commands) and `HANDOFF.md` + `todo.m
 - Summary: say what was tested, what was skipped, why. Full `pnpm test` only for CI or on request.
 
 ## Sandbox (this machine)
+
 - No `.git`/`.idea` creation, local ports, Docker, envi or `gh`: give the user the command.
   Relay and Obsidian can't run here; route tests run in-process. Git test repos under `$TMPDIR`.
 - pnpm shim (corepack cache unwritable):
@@ -32,6 +34,7 @@ Read `README.md` (what exists, conventions, commands) and `HANDOFF.md` + `todo.m
   `node <npx cache>/node_modules/pnpm/bin/pnpm.cjs`, `PATH=$TMPDIR/bin:$PATH`. Rebuild if stale.
 
 ## User preferences
+
 - Explain steps the user wants to learn; ask before doing vault setup. Editing the monorepo is fine.
 - The user commits and pushes.
 - Tidy, modular code. Users are non-technical: plain-language UI text.

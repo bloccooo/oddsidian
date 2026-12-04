@@ -19,7 +19,7 @@
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.43.13",
     "@types/markdown-it-footnote": "3.0.4",
-    "obsidian": "1.14.4",
+    "obsidian": "catalog:",
     "vitest": "5.1.2"
   },
   "dependencies": {

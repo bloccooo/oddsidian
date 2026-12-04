@@ -169,8 +169,3 @@ export function insertGallery(app: App, editor: Editor, at: number) {
     applyEdit(editor, insertBlock(editor.getValue(), at, "```gallery\n" + folder.path + "\n```\n"));
   }).open();
 }
-
-export function fileOf(app: App, path: string): TFile | null {
-  const f = app.vault.getAbstractFileByPath(path);
-  return f instanceof TFile ? f : null;
-}

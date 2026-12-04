@@ -3,3 +3,10 @@ packages:
   - "shared"
   - "relay"
   - "plugins/*"
+
+# One version for every package (`"obsidian": "catalog:"` in package.json).
+# Obsidian types: the newest published release not newer than TESTED_OBSIDIAN_VERSION
+# (shared/src/obsidian-version.ts), so code can't use APIs the team's app doesn't have.
+# npm has no 1.15.x types, hence 1.14.4. `pnpm lint` checks this.
+catalog:
+  obsidian: 1.14.4
