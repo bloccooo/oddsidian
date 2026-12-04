@@ -434,26 +434,38 @@ function headingIds(m: MarkdownIt) {
 
 // ---------------------------------------------------------------- ```gallery
 
+/** A ```gallery block: one picture or folder per line, plus `size:` and `subfolders:` options. */
+interface Gallery {
+  targets: string[];
+  size: number;
+  subfolders: boolean;
+}
+
+function parseGallery(content: string): Gallery {
+  const g: Gallery = { targets: [], size: 160, subfolders: false };
+  for (const raw of content.split("\n")) {
+    const line = raw.trim();
+    const opt = /^(size|subfolders):\s*(.+)$/i.exec(line);
+    if (opt) {
+      if (opt[1]!.toLowerCase() === "size") g.size = Math.min(600, Math.max(60, Number(opt[2]) || 160));
+      else g.subfolders = /^(yes|true|on)$/i.test(opt[2]!.trim());
+      continue;
+    }
+    const target = line.replace(/^!?\[\[(.*)\]\]$/, "$1");
+    if (target) g.targets.push(target);
+  }
+  return g;
+}
+
+const isGalleryFence = (t: Token) => t.type === "fence" && t.info.trim() === "gallery";
+
 function galleryFence(m: MarkdownIt) {
   const fence = m.renderer.rules.fence!;
   m.renderer.rules.fence = rule((tokens, idx, opts, env, self) => {
     const token = tokens[idx]!;
-    if (token.info.trim() !== "gallery") return fence(tokens, idx, opts, env, self);
-    const images: string[] = [];
-    let size = 160;
-    let subfolders = false;
-    for (const raw of token.content.split("\n")) {
-      const line = raw.trim();
-      const opt = /^(size|subfolders):\s*(.+)$/i.exec(line);
-      if (opt) {
-        if (opt[1]!.toLowerCase() === "size") size = Math.min(600, Math.max(60, Number(opt[2]) || 160));
-        else subfolders = /^(yes|true|on)$/i.test(opt[2]!.trim());
-        continue;
-      }
-      const target = line.replace(/^!?\[\[(.*)\]\]$/, "$1");
-      if (target) images.push(target);
-    }
-    const found = images.flatMap((t) => env.ctx.galleryImages?.(t, env.from, subfolders) ?? []);
+    if (!isGalleryFence(token)) return fence(tokens, idx, opts, env, self);
+    const { targets, size, subfolders } = parseGallery(token.content);
+    const found = targets.flatMap((t) => env.ctx.galleryImages?.(t, env.from, subfolders) ?? []);
     const items = [...new Set(found)]
       .map((p) => `<a href="${esc(env.ctx.rawUrl(p))}"><img src="${esc(env.ctx.rawUrl(p))}" alt="" loading="lazy"></a>`)
       .join("");
@@ -465,29 +477,27 @@ function galleryFence(m: MarkdownIt) {
 
 /**
  * Embed targets of a note without rendering it: `![[x]]`, `![](x)` and ```gallery lines
- * (gallery folders come back as-is: the caller expands them). Code blocks are skipped.
+ * (gallery folders come back as-is: the caller expands them). Uses the same parser as the
+ * renderer, so what the share site lets visitors download is exactly what the page shows
+ * (nothing from code blocks or inline code).
  */
-export function noteEmbeds(src: string): { embeds: string[]; gallery: string[] } {
+export function noteEmbeds(src: string): { embeds: string[]; gallery: { target: string; subfolders: boolean }[] } {
   const embeds: string[] = [];
-  const gallery: string[] = [];
-  let fence: string | null = null;
-  for (const line of stripFrontmatter(src).split(/\r?\n/)) {
-    const f = /^\s*(```+|~~~+)\s*(\S*)/.exec(line);
-    if (f) {
-      if (fence === null) fence = f[2] === "gallery" ? "gallery" : "code";
-      else fence = null;
-      continue;
+  const gallery: { target: string; subfolders: boolean }[] = [];
+  const walk = (tokens: Token[]) => {
+    for (const t of tokens) {
+      if (t.type === "wikiembed") {
+        embeds.push(splitLinkTarget(t.content.replace(/\\\|/g, "|")).path);
+      } else if (t.type === "image") {
+        const href = String(t.attrGet("src") ?? "");
+        if (!isExternal(href)) embeds.push(safeDecode(href));
+      } else if (isGalleryFence(t)) {
+        const { targets, subfolders } = parseGallery(t.content);
+        for (const target of targets) gallery.push({ target, subfolders });
+      }
+      if (t.children) walk(t.children);
     }
-    if (fence === "gallery") {
-      const t = line.trim();
-      if (t && !/^(size|subfolders):/i.test(t)) gallery.push(t.replace(/^!?\[\[(.*)\]\]$/, "$1"));
-      continue;
-    }
-    if (fence) continue;
-    for (const m of line.matchAll(/!\[\[([^\]\n]+)\]\]/g)) embeds.push(splitLinkTarget(m[1]!).path);
-    for (const m of line.matchAll(/!\[[^\]\n]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) {
-      if (!isExternal(m[1]!)) embeds.push(safeDecode(m[1]!));
-    }
-  }
+  };
+  walk(md.parse(prepareSource(src), {}));
   return { embeds: embeds.filter(Boolean), gallery };
 }

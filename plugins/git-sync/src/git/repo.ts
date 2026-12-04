@@ -65,6 +65,8 @@ export class GitRepo {
   private readonly author: () => Author;
   /** Whether this git has `merge-tree --write-tree` (2.38+). Checked once. */
   private mergeTreeOk: boolean | null = null;
+  /** The last git command queued (see `run`). */
+  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(opts: RepoOptions) {
     this.cwd = opts.cwd;
@@ -75,7 +77,26 @@ export class GitRepo {
 
   // ---------------------------------------------------------------- low level
 
+  /**
+   * Runs one git command, after the ones already started have finished. Two git processes at
+   * once in the same repo fight over its lock files (`index.lock`, `refs/…lock`) and fail:
+   * e.g. the background fetch while Sync fetches, or the status refresh while Sync commits.
+   */
   run(args: string[], timeoutMs?: number): Promise<GitResult> {
+    const next = this.queue.then(() => this.spawn(args, timeoutMs));
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
+  /**
+   * A read-only command for other plugins (Odd Activity's history): not queued, so it doesn't
+   * wait behind a slow fetch, and run with `--no-optional-locks` so it never takes a lock.
+   */
+  runReadOnly(args: string[]): Promise<GitResult> {
+    return this.spawn(["--no-optional-locks", ...args]);
+  }
+
+  private spawn(args: string[], timeoutMs?: number): Promise<GitResult> {
     // Identity on every call: rebases rewrite commits and need a committer too.
     return runGit(this.gitBinary().trim() || "git", this.cwd, [...this.authorArgs(), ...args], { timeoutMs });
   }

@@ -109,6 +109,10 @@ export class TableView extends TextFileView implements HoverParent {
   private resizedAt = 0;
   /** Row ids in the order shown (collapsed groups left out), for Enter / Tab moves and row numbers. */
   private order: string[] = [];
+  /** The file changed on disk (a teammate's edit, a pull) while a cell was being edited: loaded when the edit ends. */
+  private pendingData: string | null = null;
+  /** `table` was reloaded from disk but not redrawn yet (only the edited cell would have been). */
+  private stale = false;
 
   constructor(leaf: WorkspaceLeaf) {
     super(leaf);
@@ -163,9 +167,19 @@ export class TableView extends TextFileView implements HoverParent {
       this.redoStack = [];
       this.collapsed.clear();
       this.scroller = null;
+      this.pendingData = null;
     } else if (!this.error && data === serializeTable(this.table)) {
       return;
+    } else if (this.editing) {
+      // Redrawing now would throw away what's being typed: wait for the edit to end.
+      this.pendingData = data;
+      return;
     }
+    this.parseData(data);
+    this.render();
+  }
+
+  private parseData(data: string) {
     this.raw = data;
     try {
       this.table = data.trim() ? parseTable(data) : newTable();
@@ -173,11 +187,12 @@ export class TableView extends TextFileView implements HoverParent {
     } catch (e) {
       this.error = e instanceof TableFormatError ? e.message : `Couldn't read this table: ${String(e)}`;
     }
-    this.render();
   }
 
   override clear() {
     this.editing = null;
+    this.pendingData = null;
+    this.stale = false;
     closePopover();
     this.table = emptyTable();
     this.raw = "";
@@ -319,6 +334,7 @@ export class TableView extends TextFileView implements HoverParent {
 
   render() {
     this.finishEditing(false);
+    this.stale = false;
     closePopover("cell");
     const el = this.contentEl;
     const top = this.scroller?.scrollTop ?? 0;
@@ -995,6 +1011,28 @@ export class TableView extends TextFileView implements HoverParent {
     e?.finish(commit);
   }
 
+  /**
+   * An inline editor is closing, before it saves its value. A change from disk that came in
+   * meanwhile is loaded first, so the value is then saved on top of it (rows and columns are
+   * looked up by id) and neither the teammate's edit nor this one is lost.
+   */
+  private endEdit(key: string) {
+    if (this.editing?.key === key) this.editing = null;
+    const pending = this.pendingData;
+    if (pending === null) return;
+    this.pendingData = null;
+    this.parseData(pending);
+    this.stale = true;
+    // A file that no longer reads can't take the edit (`change` refuses): show its error now.
+    if (this.error) this.render();
+  }
+
+  /** After an edit that saved nothing: the whole table if it was reloaded meanwhile, else `fallback`. */
+  private settle(fallback: () => void) {
+    if (this.stale) this.render();
+    else fallback();
+  }
+
   private onCellClick(e: MouseEvent, td: HTMLElement, rowId: string, colId: string) {
     if ((e.target as HTMLElement).closest("a, input, textarea") || td.hasClass("is-editing")) return;
     this.startEdit(rowId, colId);
@@ -1023,7 +1061,8 @@ export class TableView extends TextFileView implements HoverParent {
   /** Saves one cell; redraws only that cell unless the row may move (sorted, filtered, grouped). */
   private setValue(rowId: string, colId: string, value: CellValue | undefined) {
     const v = this.table.view;
-    const moves = v.group === colId || v.sort.some((s) => s.col === colId) || v.filter.some((f) => f.col === colId);
+    const moves =
+      this.stale || v.group === colId || v.sort.some((s) => s.col === colId) || v.filter.some((f) => f.col === colId);
     this.change(() => {
       const row = findRow(this.table, rowId);
       const col = findColumn(this.table, colId);
@@ -1094,10 +1133,10 @@ export class TableView extends TextFileView implements HoverParent {
       if (done) return;
       done = true;
       suggest.close();
-      if (this.editing?.key === key) this.editing = null;
+      this.endEdit(key);
       const value = input.value.trim();
       if (commit && value !== original) this.setValue(row.id, col.id, value);
-      else this.redrawCell(row.id, col.id);
+      else this.settle(() => this.redrawCell(row.id, col.id));
     };
     this.editing = { key, finish };
     input.addEventListener("keydown", (e) => {
@@ -1126,10 +1165,10 @@ export class TableView extends TextFileView implements HoverParent {
       minWidth: Math.max(td.offsetWidth, 340),
       onClose: () => {
         holder.suggest?.close();
-        if (this.editing?.key === key) this.editing = null;
+        this.endEdit(key);
         const value = (holder.ta?.value ?? original).replace(/\s+$/, "");
         if (value !== original) this.setValue(row.id, col.id, value);
-        else td.removeClass("is-editing");
+        else this.settle(() => td.removeClass("is-editing"));
       }
     });
     const ta = pop.el.createEl("textarea", { cls: "odd-table-longtext-input", attr: { placeholder: "Write here…" } });
@@ -1183,11 +1222,11 @@ export class TableView extends TextFileView implements HoverParent {
       placement: "over",
       minWidth: Math.max(td.offsetWidth, 260),
       onClose: () => {
-        if (this.editing?.key === key) this.editing = null;
+        this.endEdit(key);
         const same = selected.length === before.length && selected.every((id, i) => before[i] === id);
         const added = created.filter((o) => selected.includes(o.id));
         if (cancelled || (same && !added.length)) {
-          td.removeClass("is-editing");
+          this.settle(() => td.removeClass("is-editing"));
           return;
         }
         if (!added.length) return this.setValue(row.id, col.id, selected);
@@ -1353,9 +1392,9 @@ export class TableView extends TextFileView implements HoverParent {
     const finish = (commit: boolean) => {
       if (done) return;
       done = true;
-      if (this.editing?.key === key) this.editing = null;
+      this.endEdit(key);
       if (commit && input.value !== original) this.setValue(row.id, col.id, input.value || undefined);
-      else this.redrawCell(row.id, col.id);
+      else this.settle(() => this.redrawCell(row.id, col.id));
     };
     this.editing = { key, finish };
     clear.addEventListener("mousedown", (e) => {

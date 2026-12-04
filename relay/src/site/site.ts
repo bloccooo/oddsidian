@@ -447,7 +447,7 @@ function embedsOf(vault: VaultMirror, snap: Snapshot, p: string): string[] {
     const { embeds, gallery } = noteEmbeds(text);
     out = [
       ...embeds.map((t) => resolveLink(t, p, snap.files)).filter((x): x is string => x !== null),
-      ...gallery.flatMap((t) => galleryFiles(snap, t, p, true))
+      ...gallery.flatMap((g) => galleryFiles(snap, g.target, p, g.subfolders))
     ];
     snap.embeds.set(p, out);
   }

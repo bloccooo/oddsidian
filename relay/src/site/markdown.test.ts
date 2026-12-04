@@ -85,7 +85,39 @@ describe("note helpers", () => {
   it("finds embeds without rendering", () => {
     const src =
       "![[a.png]] ![x](b%20c.png) ![y](https://x.com/z.png)\n```\n![[code.png]]\n```\n```gallery\nArt\n[[d.png]]\nsize: 3\n```";
-    expect(noteEmbeds(src)).toEqual({ embeds: ["a.png", "b c.png"], gallery: ["Art", "d.png"] });
+    expect(noteEmbeds(src)).toEqual({
+      embeds: ["a.png", "b c.png"],
+      gallery: [
+        { target: "Art", subfolders: false },
+        { target: "d.png", subfolders: false }
+      ]
+    });
+  });
+
+  it("only counts embeds the page actually shows", () => {
+    const src = [
+      "`![[inline.png]]`",
+      "",
+      "    ![[indented.png]]",
+      "",
+      "```",
+      "~~~",
+      "![[fenced.png]]",
+      "```",
+      "",
+      "> ![[quoted.png]]",
+      "",
+      "- ![](list%20item.png)",
+      "",
+      "```gallery",
+      "Photos",
+      "subfolders: yes",
+      "```"
+    ].join("\n");
+    expect(noteEmbeds(src)).toEqual({
+      embeds: ["quoted.png", "list item.png"],
+      gallery: [{ target: "Photos", subfolders: true }]
+    });
   });
 
   it("extracts sections and icons", () => {

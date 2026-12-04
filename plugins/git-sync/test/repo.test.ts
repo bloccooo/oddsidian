@@ -206,6 +206,26 @@ describe("state", () => {
   });
 });
 
+describe("one git command at a time", () => {
+  it("a background fetch and status refreshes don't break a sync running at the same time", async () => {
+    write(alice, "a.md", "alice");
+    await alice.syncAll("edits");
+    write(bob, "b.md", "bob");
+    // What the plugin can fire together: the timer's fetch, refreshes from file events, the Sync button.
+    const results = await Promise.allSettled([
+      bob.fetch(),
+      bob.state(),
+      bob.syncAll("edits"),
+      bob.state(),
+      bob.fetch(),
+      bob.runReadOnly(["log", "-1", "--format=%an"])
+    ]);
+    expect(results.filter((r) => r.status === "rejected")).toEqual([]);
+    expect(git(remote, "log", "--format=%an", "main").trim().split("\n").slice(0, 2)).toEqual(["Bob", "Alice"]);
+    expect(fs.existsSync(path.join(bob.cwd, ".git", "index.lock"))).toBe(false);
+  });
+});
+
 describe("discard", () => {
   it("restores a modified file and deletes a new one", async () => {
     write(bob, "note.md", "scribbles");

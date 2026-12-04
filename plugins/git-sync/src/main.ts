@@ -46,6 +46,8 @@ export default class GitSyncPlugin extends Plugin {
   /** Last unsynced list announced to the other plugins (to only announce changes). */
   private announced = "";
   private fetchTimer: number | null = null;
+  /** Counts `refresh()` calls, so an older one finishing late doesn't overwrite a newer state. */
+  private refreshRun = 0;
   /** Conflict mode: files to resolve and the choices so far. Syncing is paused while active. */
   session!: ConflictSession;
   /** Other plugins' pushes asked for during conflict mode, sent after Finish or Cancel. */
@@ -417,7 +419,7 @@ export default class GitSyncPlugin extends Plugin {
    */
   async oddGitRead(args: string[]): Promise<GitReadResult> {
     if (!isReadOnlyGit(args)) return { code: 2, stdout: "", stderr: `Not a read-only git command: ${args[0] ?? ""}` };
-    const r = await this.repo.run(args);
+    const r = await this.repo.runReadOnly(args);
     return { code: r.code, stdout: r.stdout, stderr: r.stderr };
   }
 
@@ -553,11 +555,16 @@ export default class GitSyncPlugin extends Plugin {
 
   async refresh() {
     if (this.busy) return this.render();
+    // Refreshes can overlap (file events, window focus, end of a sync): only the latest counts.
+    const run = ++this.refreshRun;
+    let state: RepoState | null;
     try {
-      this.state = await this.repo.state();
+      state = await this.repo.state();
     } catch {
-      this.state = null;
+      state = null;
     }
+    if (run !== this.refreshRun) return;
+    this.state = state;
     this.render();
   }
 

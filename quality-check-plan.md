@@ -42,33 +42,6 @@ Run headless if you like (example for step 01): `claude -p "$(sed -n '/^### 01/,
 
 ## PROMPTS
 
-### 02 · Structure & duplication
-
-Read the RULES section of `quality-check-plan.md` and follow it.
-Task: is the code well structured and are conventions centralised → `review/02-structure.md`.
-
-Start from `review/00-tools.md` (already found: the store pattern copied in comments, identity,
-share). Read only:
-
-- `shared/src/index.ts` and the file list of `shared/src/` (to know what already exists)
-- `plugins/{comments,identity,share}/src/store.ts`
-- `scripts/build-plugins.mjs`, one plugin's `package.json` + `manifest.json` + `tsconfig.json`
-  (to see the per-plugin boilerplate)
-- Everything else: grep only, open just the matching lines.
-
-Answer:
-
-1. The copied store pattern: what a shared helper would look like (signature only).
-2. Scattered conventions: grep for hard-coded plugin ids (`"odd-`), relay URL/paths, the `.obsidian`
-   folder name, CSS class prefixes, settings load/save, `new Notice(` wrappers, date/time
-   formatting, path normalisation. Which are repeated across plugins instead of living in `shared/`?
-3. Things in `shared/` used by only one plugin (could move back), or plugin code other plugins
-   reach into directly (bad coupling: plugins importing each other or reading each other's files).
-4. Per-plugin boilerplate (package.json, tsconfig, vitest config, settings tab skeleton): could it
-   be generated or shared?
-5. Leftovers: TODO/FIXME/XXX comments, commented-out code, files nothing imports
-   (grep `TODO|FIXME|XXX` and list counts per plugin, not every line).
-
 ### 03 · Code smells
 
 Read the RULES section of `quality-check-plan.md` and follow it.
