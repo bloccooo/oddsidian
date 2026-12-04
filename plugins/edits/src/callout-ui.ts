@@ -115,7 +115,8 @@ async function writeStyle(app: App, callout: HTMLElement, change: StyleChange) {
     const lines: string[] = [];
     for (let n = start.number; n <= view.state.doc.lines; n++) lines.push(view.state.doc.line(n).text);
     const target = headerLines(lines, 0)[headerIndex(root, callout)];
-    if (target === undefined) return new Notice("Couldn't find this callout in the note.");
+    if (target === undefined)
+      return new Notice("Couldn't find this callout in the note. Close and reopen the note, then try again.");
     const line = view.state.doc.line(start.number + target);
     view.dispatch({ changes: { from: line.from, to: line.to, insert: setCalloutStyle(line.text, change) } });
     return;

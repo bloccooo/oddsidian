@@ -151,7 +151,7 @@ export class ManagerSettingTab extends PluginSettingTab {
 
     const check = new Setting(el)
       .setName("Connection")
-      .setDesc("Check that the relay knows this vault and accepts the token.")
+      .setDesc("Check that the relay knows this vault and accepts the team token.")
       .addButton((b) =>
         b.setButtonText("Check").onClick(async () => {
           check.descEl.removeClass("mod-warning");
@@ -243,7 +243,7 @@ export class ManagerSettingTab extends PluginSettingTab {
       .setName(`Odd Manager ${self} is available`)
       .setDesc(
         `You have ${mine}. Update the manager first, then the other plugins. ` +
-          "The manager is saved in the vault, so push after updating."
+          "The manager is saved in the vault, so sync after updating."
       )
       .addButton((b) =>
         b
@@ -293,7 +293,8 @@ export class ManagerSettingTab extends PluginSettingTab {
         try {
           await this.plugin.setLocked(r.id, toggle.checked);
         } catch (e) {
-          new Notice(e instanceof Error ? e.message : String(e));
+          console.error(`[odd-manager] couldn't change ${r.id}`, e);
+          new Notice(`Couldn't change ${r.id}: ${e instanceof Error ? e.message : String(e)}`);
         }
         await this.refresh();
       };
@@ -324,7 +325,8 @@ export class ManagerSettingTab extends PluginSettingTab {
       try {
         await this.plugin.removeRetired(id);
       } catch (e) {
-        new Notice(e instanceof Error ? e.message : String(e));
+        console.error(`[odd-manager] couldn't remove ${id}`, e);
+        new Notice(`Couldn't remove ${id}. Try again, or restart Obsidian first.`);
       }
       await this.refresh();
     };

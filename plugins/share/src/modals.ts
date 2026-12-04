@@ -85,13 +85,13 @@ class ShareModal extends Modal {
 
     new Setting(el).setName("Content").setHeading();
     if (this.draft.paths.length === 0) {
-      new Setting(el).setDesc("Nothing yet: add a page or a folder.");
+      new Setting(el).setDesc("Nothing yet: add a note or a folder.");
     }
     for (const path of this.draft.paths) {
       const file = this.app.vault.getAbstractFileByPath(path);
       const row = new Setting(el)
         .setName(path)
-        .setDesc(!file ? "Not in the vault anymore" : file instanceof TFolder ? "Folder, with everything inside" : "")
+        .setDesc(!file ? "Not in the vault any more" : file instanceof TFolder ? "Folder, with everything inside" : "")
         .addExtraButton((b) =>
           b
             .setIcon("x")
@@ -104,7 +104,7 @@ class ShareModal extends Modal {
       row.settingEl.addClass("odd-share-modal-item");
     }
     new Setting(el).addButton((b) =>
-      b.setButtonText("Add a page or folder…").onClick(async () => {
+      b.setButtonText("Add a note or folder…").onClick(async () => {
         const picked = await pickPath(this.app, this.draft.paths);
         if (!picked) return;
         this.draft.paths = addPath(this.draft.paths, picked);
@@ -216,7 +216,7 @@ class PathPicker extends FuzzySuggestModal<TAbstractFile> {
     private readonly done: (path: string | null) => void
   ) {
     super(app);
-    this.setPlaceholder("Page, file or folder to add…");
+    this.setPlaceholder("Note, file or folder to add…");
   }
 
   getItems(): TAbstractFile[] {

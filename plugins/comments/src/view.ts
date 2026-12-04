@@ -144,7 +144,7 @@ export class CommentsView extends ItemView {
     const path = this.filePath;
     const file = path ? this.app.vault.getFileByPath(path) : null;
     if (!path) {
-      const intro = root.createDiv({ cls: "odd-comments-intro", text: "Open a note to see its comments. " });
+      const intro = root.createDiv({ cls: "odd-comments-intro", text: "Open a file to see its comments. " });
       this.switchLink(intro, "Show all instead.", "all");
       return;
     }

@@ -149,7 +149,8 @@ export default class IdentityPlugin extends Plugin {
         new Notice("Profile saved. Sync to share it with your team.");
         return person;
       } catch (e) {
-        new Notice(`Couldn't save your profile: ${e instanceof Error ? e.message : String(e)}`);
+        console.error("[odd-identity] couldn't save the profile", e);
+        new Notice("Couldn't save your profile. Try again; if it keeps failing, restart Obsidian.");
         return null;
       } finally {
         this.setupOpen = null;
@@ -238,7 +239,8 @@ class IdentitySettingTab extends PluginSettingTab {
         () => {
           if (!draft.name) return;
           void this.plugin.saveMe({ ...draft, id: me.id }).catch((e: unknown) => {
-            new Notice(`Couldn't save your profile: ${e instanceof Error ? e.message : String(e)}`);
+            console.error("[odd-identity] couldn't save the profile", e);
+            new Notice("Couldn't save your profile. Try again; if it keeps failing, restart Obsidian.");
           });
         },
         600,

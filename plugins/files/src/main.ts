@@ -152,7 +152,8 @@ export default class OddFilesPlugin extends Plugin {
           const file = await this.app.vault.create(path, serializeFigmaFile({ ...link, name: link.name || name }));
           await this.app.workspace.getLeaf(false).openFile(file);
         } catch (e) {
-          new Notice(`Couldn't create the link: ${e instanceof Error ? e.message : String(e)}`);
+          console.error("[odd-files] couldn't create the Figma link", e);
+          new Notice("Couldn't create the link. Try again.");
         }
       },
       nameFromFigmaUrl

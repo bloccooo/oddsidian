@@ -66,7 +66,7 @@ export default class GitSyncPlugin extends Plugin {
   override async onload() {
     const adapter = this.app.vault.adapter;
     if (!(adapter instanceof FileSystemAdapter)) {
-      new Notice("Git sync works only on desktop.");
+      new Notice("Odd Git Sync works only on desktop.");
       return;
     }
     this.settings = await loadSettings(this);
@@ -395,9 +395,7 @@ export default class GitSyncPlugin extends Plugin {
     try {
       if (await this.repo.isInterrupted()) {
         await this.repo.repair();
-        new Notice(
-          "Git sync: finishing the conflict was interrupted. It was cancelled cleanly; your choices are kept."
-        );
+        new Notice("Finishing the conflict was interrupted. It was cancelled cleanly; your choices are kept.");
       }
       const files = await this.repo.detectConflicts();
       if (!files || files.length === 0) this.session.end();
@@ -512,8 +510,8 @@ export default class GitSyncPlugin extends Plugin {
   private notBusy() {
     new Notice(
       this.busy
-        ? `Git sync is busy (${this.busy.toLowerCase()}). Try again in a moment.`
-        : "Git sync is waiting for your answer in the open window."
+        ? `Odd Git Sync is busy (${this.busy.toLowerCase()}). Try again in a moment.`
+        : "Odd Git Sync is waiting for your answer in the open window."
     );
   }
 
@@ -558,20 +556,20 @@ export default class GitSyncPlugin extends Plugin {
       if (e instanceof ConflictsFound) {
         if (opts.enterConflictMode === false) {
           new Notice(
-            "Git sync: a change was saved on this computer but not sent yet: the conflict has to be resolved first. " +
+            "A change was saved on this computer but not sent yet: the conflict has to be resolved first. " +
               "It goes with your next Sync.",
             15_000
           );
         } else {
           this.session.start(e.files);
-          new Notice(`Git sync: ${e.message}`, 15_000);
+          new Notice(e.message, 15_000);
           void this.openResolver();
         }
         return false;
       }
       this.lastError =
         e instanceof GitSyncError ? e : new GitSyncError(String(e), e instanceof Error ? (e.stack ?? "") : "");
-      new Notice(`Git sync: ${this.lastError.message}`, 15_000);
+      new Notice(`Odd Git Sync: ${this.lastError.message}`, 15_000);
       console.error("[odd-git-sync]", this.lastError.message, this.lastError.details);
       return false;
     } finally {

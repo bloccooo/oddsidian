@@ -176,7 +176,7 @@ export class AutoConvert {
         links.push(`!${app.fileManager.generateMarkdownLink(file, sourcePath)}`);
       } catch (e) {
         console.error("[odd-images] couldn't add a picture", e);
-        new Notice(`Couldn't add “${picture.name}”: ${e instanceof Error ? e.message : String(e)}`);
+        new Notice(`Couldn't add “${picture.name}”. Try again; if it keeps failing, the picture may be damaged.`);
       }
     }
     window.clearTimeout(slow);
@@ -265,7 +265,7 @@ export class AutoConvert {
       return result;
     } catch (e) {
       console.error("[odd-images] couldn't convert", file.path, e);
-      new Notice(`Couldn't make “${file.name}” smaller: ${e instanceof Error ? e.message : String(e)}`);
+      new Notice(`Couldn't make “${file.name}” smaller. Try again; if it keeps failing, the picture may be damaged.`);
       return { kind: "failed" };
     }
   }

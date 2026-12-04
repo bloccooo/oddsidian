@@ -173,18 +173,17 @@ export class GitRepo {
     }
     const top = await this.run(["rev-parse", "--show-toplevel"]);
     if (top.code !== 0) {
-      throw new GitSyncError("This vault isn't a git repository yet. Ask a teammate to set it up.", top.stderr);
+      throw new GitSyncError("This vault isn't set up for syncing yet. Ask a teammate to set it up.", top.stderr);
     }
     // Git reports repo-relative paths, Obsidian vault-relative ones: they must be the same folder.
     if (realpathSync(top.stdout.trim()) !== realpathSync(this.cwd)) {
       throw new GitSyncError(
-        `The vault must be the root of its git repository, but the repository starts at ${top.stdout.trim()}. Ask a teammate to fix the setup.`
+        `Syncing is set up for a bigger folder than this vault (${top.stdout.trim()}). Ask a teammate to fix the setup.`
       );
     }
     if (await this.isInterrupted()) {
       throw new GitSyncError(
-        "A previous git operation was left unfinished in this vault. " +
-          "Run the command “Git sync: repair unfinished sync” to cancel it cleanly (your files are kept)."
+        "A sync was cut off before it finished. Open the sync panel and click Repair: it cancels it cleanly and keeps your files."
       );
     }
     const mixed = await this.unmergedFiles();
@@ -192,7 +191,7 @@ export class GitRepo {
       // Saving now would share the "<<<<<<<" conflict markers with the whole team.
       throw new GitSyncError(
         `Your unsaved edits and teammates' changes are mixed together in: ${mixed.join(", ")}. ` +
-          "Run the command “Git sync: repair unfinished sync”: it keeps both versions.",
+          "Open the sync panel and click Repair: it keeps both versions.",
         "",
         mixed
       );
@@ -201,12 +200,12 @@ export class GitRepo {
     if (branch.code !== 0 || branch.stdout.trim() !== BRANCH) {
       const current = branch.stdout.trim() || "a detached commit";
       throw new GitSyncError(
-        `This vault is on “${current}” instead of “${BRANCH}”. Git sync only works on ${BRANCH}; ask a teammate to switch it back.`
+        `This vault is on “${current}” instead of “${BRANCH}”. Odd Git Sync only works on ${BRANCH}; ask a teammate to switch it back.`
       );
     }
     const remote = await this.run(["remote", "get-url", REMOTE]);
     if (remote.code !== 0) {
-      throw new GitSyncError(`This vault has no “${REMOTE}” remote configured. Ask a teammate to set it up.`);
+      throw new GitSyncError("This vault doesn't know where to sync to yet. Ask a teammate to set it up.");
     }
     // Make sure LFS filters are active for this repo (cheap, idempotent, local-only).
     const filter = await this.run(["config", "--get", "filter.lfs.process"]);
@@ -221,7 +220,7 @@ export class GitRepo {
     const email = a.email?.trim() || (await this.run(["config", "user.email"])).stdout.trim();
     if (!name || !email) {
       throw new GitSyncError(
-        "Please fill in your name and email first: Settings → Odd Identity (or Settings → Git sync)."
+        "Please fill in your name and email first: Settings → Odd Identity (or Settings → Odd Git Sync)."
       );
     }
   }
@@ -376,7 +375,7 @@ export class GitRepo {
       throw new GitSyncError("This file has a conflict; it can't be discarded from here.");
     }
     if (await this.isInterrupted()) {
-      throw new GitSyncError("A previous git operation is unfinished. Run “Git sync: repair unfinished sync” first.");
+      throw new GitSyncError("A sync was cut off before it finished. Open the sync panel and click Repair first.");
     }
     const hasHead = await this.hasRef("HEAD");
     for (const p of [change.path, ...(change.from ? [change.from] : [])]) {
@@ -725,7 +724,7 @@ export class GitRepo {
       if (/Applying autostash resulted in conflicts/i.test(r.stdout + r.stderr)) {
         throw new GitSyncError(
           "Teammates' changes were downloaded, but your unsaved edits clash with them. Nothing is lost. " +
-            "Run the command “Git sync: repair unfinished sync”: it keeps both versions.",
+            "Open the sync panel and click Repair: it keeps both versions.",
           r.stdout + r.stderr
         );
       }
@@ -735,8 +734,8 @@ export class GitRepo {
     const { result: abort } = await this.safeAbort(["rebase", "--abort"]);
     if (abort.code !== 0 && (await this.isInterrupted())) {
       throw new GitSyncError(
-        "Merging with teammates' changes failed, and git couldn't cancel cleanly. " +
-          "Run “Git sync: repair unfinished sync”, or ask a teammate for help.",
+        "Combining with teammates' changes failed and couldn't be cancelled cleanly. " +
+          "Open the sync panel and click Repair, or ask a teammate for help.",
         r.stderr + "\n" + abort.stderr
       );
     }

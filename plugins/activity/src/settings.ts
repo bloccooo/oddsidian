@@ -98,7 +98,7 @@ export class ActivitySettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("Reset activity view")
+      .setName("Reset activity page")
       .setDesc(
         "Clears the cache, works out the activity page again from the history, and forgets what you marked as seen."
       )
@@ -109,7 +109,7 @@ export class ActivitySettingTab extends PluginSettingTab {
             await this.plugin.rebuildCache();
           } catch (e) {
             console.error("[odd-activity]", e);
-            new Notice("Couldn't reset the activity view. Close Obsidian's settings and try again.");
+            new Notice("Couldn't reset the activity page. Close Obsidian's settings and try again.");
           } finally {
             b.setDisabled(false).setButtonText("Reset");
           }

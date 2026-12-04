@@ -75,7 +75,7 @@ describe("preflight", () => {
   it("refuses when the vault is a subfolder of the repo", async () => {
     fs.mkdirSync(path.join(alice.cwd, "sub"));
     await expect(makeRepo(path.join(alice.cwd, "sub"), "Alice").preflight()).rejects.toThrow(
-      /root of its git repository/
+      /bigger folder than this vault/
     );
   });
 
@@ -277,7 +277,7 @@ describe("repair", () => {
       // expected conflict
     }
     expect(await bob.isInterrupted()).toBe(true);
-    await expect(bob.pull()).rejects.toThrow(/unfinished/);
+    await expect(bob.pull()).rejects.toThrow(/cut off before it finished/);
     expect((await bob.repair()).repaired).toBe(true);
     expect(await bob.isInterrupted()).toBe(false);
     expect(read(bob, "note.md")).toBe("line 1\nline 2 (bob)\nline 3\n");

@@ -33,14 +33,8 @@ export function explainGitFailure(action: string, stderr: string): GitSyncError 
       s
     );
   }
-  return new GitSyncError(`Couldn't ${action}. Git said: ${firstLine(s) || "unknown error"}`, s);
-}
-
-function firstLine(s: string): string {
-  return (
+  return new GitSyncError(
+    `Couldn't ${action}. Try again in a minute. If it keeps happening, open the sync panel and send what's under Details to a teammate.`,
     s
-      .split("\n")
-      .map((l) => l.trim())
-      .find((l) => l && !l.startsWith("hint:")) ?? ""
   );
 }

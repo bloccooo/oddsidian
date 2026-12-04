@@ -137,7 +137,7 @@ class GalleryBlockChild extends MarkdownRenderChild {
     if (block.sources.length === 0) {
       el.createDiv({
         cls: "odd-gallery-empty",
-        text: "Write a folder path inside the gallery block, e.g. Art/Concepts"
+        text: "Write a folder name inside the gallery block, for example Art/Concepts."
       });
     }
     for (const m of missing) el.createDiv({ cls: "odd-gallery-missing", text: `Not found: ${m}` });

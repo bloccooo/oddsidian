@@ -89,7 +89,7 @@ export function renderProfileForm(el: HTMLElement, draft: Draft, changed: () => 
 
   new Setting(el)
     .setName("Email")
-    .setDesc("Saved with your changes in the history (git). Visible to the team.")
+    .setDesc("Saved with your changes in the vault's history. Visible to the team.")
     .addText((t) => {
       t.inputEl.type = "email";
       t.setPlaceholder("alex@example.com")
@@ -102,7 +102,7 @@ export function renderProfileForm(el: HTMLElement, draft: Draft, changed: () => 
 
   new Setting(el)
     .setName("GitHub account")
-    .setDesc("Your account name on GitHub or the team's Git server, without the @. Optional.")
+    .setDesc("Your account name on GitHub or the team's server, without the @. Optional.")
     .addText((t) =>
       t
         .setPlaceholder("alex")

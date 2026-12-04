@@ -191,7 +191,7 @@ activity of everyone in the vault.")`, shown as "**Odd Activity:** Gives you…"
 3. **Vault settings**: `settingsSection(el, "vault")`. Settings saved in `data.json`, committed, so the
    same for the whole team.
 4. **My preferences**: `settingsSection(el, "mine")`. Settings that apply only to you, on this
-   computer (local storage), including buttons that only touch your copy (Reset activity view). Always
+   computer (local storage), including buttons that only touch your copy (Reset activity page). Always
    right before How it works.
 5. **How it works**: `settingsHowItWorks(el, [[feature, explanation], …])`, one box per main feature.
 6. **Footnote**: `settingsFootnote(el, "…")`, light text outside any box. Which other Odd plugins it

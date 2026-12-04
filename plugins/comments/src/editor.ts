@@ -25,7 +25,7 @@ export function createBadge(host: MarkerHost, id: string): HTMLElement {
   el.createSpan({ cls: "odd-comment-badge-icon", text: "💬" });
   if (!t) {
     el.addClass("is-missing");
-    el.setAttr("aria-label", "This comment isn't here yet (sync to get it) or was deleted.");
+    el.setAttr("aria-label", "This comment isn't here yet (click Sync to get it) or was deleted.");
   } else {
     if (t.resolved) el.addClass("is-resolved");
     if (t.messages.length > 1) el.createSpan({ cls: "odd-comment-badge-count", text: String(t.messages.length) });

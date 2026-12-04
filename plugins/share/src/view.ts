@@ -115,7 +115,7 @@ export class SharesView extends ItemView {
       if (!file) row.addClass("is-missing");
       setIcon(row.createSpan({ cls: "odd-share-item-icon" }), file instanceof TFolder ? "folder" : "file");
       const name = row.createSpan({ cls: "odd-share-item-name", text: path });
-      name.title = file ? path : `${path}: not in the vault anymore. Remove it in ⋯ → Settings.`;
+      name.title = file ? path : `${path}: not in the vault any more. Remove it in ⋯ → Settings.`;
       name.onclick = () => this.openItem(file);
       if (!file) row.createSpan({ cls: "odd-share-item-missing", text: "deleted or moved" });
     });

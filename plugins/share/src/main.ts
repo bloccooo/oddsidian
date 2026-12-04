@@ -193,7 +193,9 @@ export default class SharePlugin extends Plugin {
       this.relayState = { status, error: status.error, checkedAt: Date.now() };
       if (loud) {
         new Notice(
-          status.error ? `The relay couldn't get the vault: ${status.error}` : "Published: links show what's pushed."
+          status.error
+            ? `The relay couldn't get the vault: ${status.error}`
+            : "Published. Links show the vault as of the last sync."
         );
       }
     } catch (e) {
@@ -394,7 +396,7 @@ export default class SharePlugin extends Plugin {
         const names = shares.map((s) => `“${s.share.name}”`).join(", ");
         const name = path.split("/").pop();
         new Notice(
-          `“${name}” was shared in ${names}. It's gone from the vault, so visitors can't see it anymore. ` +
+          `“${name}” was shared in ${names}. It's gone from the vault, so visitors can't see it any more. ` +
             "Remove it from the share in the Shares panel, or bring it back.",
           15_000
         );

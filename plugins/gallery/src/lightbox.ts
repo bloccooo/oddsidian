@@ -13,7 +13,7 @@ export function openLightbox(app: App, images: TFile[], start: number) {
   const img = stage.createEl("img", { cls: "odd-lightbox-img" });
   const broken = stage.createDiv({
     cls: "odd-lightbox-broken is-hidden",
-    text: "This picture can't be shown. It may not be downloaded yet (sync again), or the file may be damaged."
+    text: "This picture can't be shown. It may not be downloaded yet (click Sync), or the file may be damaged."
   });
   const bar = overlay.createDiv({ cls: "odd-lightbox-bar" });
   const caption = bar.createDiv({ cls: "odd-lightbox-caption" });

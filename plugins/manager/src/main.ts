@@ -208,7 +208,16 @@ export default class ManagerPlugin extends Plugin {
 
   async readLockfile(): Promise<TeamLockfile | null> {
     if (!(await this.app.vault.adapter.exists(this.lockPath))) return null;
-    return parseLockfile(await this.app.vault.adapter.read(this.lockPath));
+    try {
+      return parseLockfile(await this.app.vault.adapter.read(this.lockPath));
+    } catch (e) {
+      console.error("[odd-manager] lock file", e);
+      throw new Error(
+        "The list of team plugins in this vault is damaged, so nothing was installed. " +
+          "Sync to get a teammate's copy, or ask whoever looks after the team plugins to fix it.",
+        { cause: e }
+      );
+    }
   }
 
   async writeLockfile(lock: TeamLockfile) {
@@ -260,7 +269,7 @@ export default class ManagerPlugin extends Plugin {
     try {
       const lock = await this.readLockfile();
       if (!lock) {
-        if (interactive) new Notice(`No ${LOCKFILE_NAME} in this vault yet.`);
+        if (interactive) new Notice("No team plugins are chosen for this vault yet.");
         return;
       }
       const changed: string[] = [];
@@ -302,8 +311,8 @@ export default class ManagerPlugin extends Plugin {
         }
       }
 
-      if (changed.length) new Notice(`Team plugins updated: ${changed.join(", ")}`);
-      if (desktopOnly.length) new Notice(`Works only on desktop: ${desktopOnly.join(", ")}`);
+      if (changed.length) new Notice(`Team plugins updated: ${changed.join(", ")}.`);
+      if (desktopOnly.length) new Notice(`Works only on desktop: ${desktopOnly.join(", ")}.`);
       if (failed.length) new Notice(failureText(failed), 15_000);
       if (interactive && !changed.length && !failed.length) new Notice("Team plugins are up to date.");
     } catch (e) {
@@ -324,7 +333,10 @@ export default class ManagerPlugin extends Plugin {
     const styles = await this.download(id, version, "styles.css", true);
     const manifest = JSON.parse(manifestText!) as PluginManifest;
     if (manifest.id !== id || manifest.version !== version) {
-      throw new Error(`release ${id} ${version} contains manifest for ${manifest.id} ${manifest.version}`);
+      console.error(`[odd-manager] ${id} ${version} contains the manifest of ${manifest.id} ${manifest.version}`);
+      throw new Error(
+        `${id} ${version} was published wrongly, so it wasn't installed. Tell whoever looks after the team plugins.`
+      );
     }
 
     const dir = this.pluginDir(id);
@@ -353,7 +365,7 @@ export default class ManagerPlugin extends Plugin {
       }
       if (bumped.length) {
         await this.writeLockfile(lock);
-        new Notice(`Lock file updated:\n${bumped.join("\n")}\n\nPush it so teammates get the update.`, 10_000);
+        new Notice(`Team plugins updated:\n${bumped.join("\n")}\n\nSync so teammates get the update.`, 10_000);
       }
       // Always end with the pinned versions installed, even when nothing was bumped.
       await this.installFromLockfile(true);
@@ -390,13 +402,13 @@ export default class ManagerPlugin extends Plugin {
     const dir = this.pluginDir(id);
     if (await this.app.vault.adapter.exists(dir)) await this.app.vault.adapter.rmdir(dir, true);
     delete this.plugins.manifests[id];
-    new Notice(wasPinned ? `${id} removed. Push the vault so teammates lose it too.` : `${id} removed.`);
+    new Notice(wasPinned ? `${id} removed. Sync so teammates lose it too.` : `${id} removed.`);
   }
 
   /** The manager is committed in the vault; updating it changes committed files. */
   async updateSelf(version: string) {
     await this.installVersion(MANAGER_PLUGIN_ID, version);
-    new Notice(`Odd Manager ${version} downloaded. Reload Obsidian, then push the change so teammates get it.`, 10_000);
+    new Notice(`Odd Manager ${version} downloaded. Reload Obsidian, then sync so teammates get it.`, 10_000);
   }
 }
 
