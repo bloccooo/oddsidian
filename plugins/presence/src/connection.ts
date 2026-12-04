@@ -36,10 +36,14 @@ export type Status =
   | { kind: "off"; why: string }
   | { kind: "connecting" }
   | { kind: "connected" }
-  | { kind: "waiting"; why: string; retryAt: number };
+  | { kind: "waiting"; why: string; retryAt: number }
+  /** Another window of this computer took over; this one comes back on focus or Reconnect. */
+  | { kind: "paused"; why: string };
 
 const OPEN = 1;
 const MAX_BACKOFF_MS = 60_000;
+/** How long the relay may take to accept the connection. */
+const CONNECT_TIMEOUT_MS = 15_000;
 
 export class PresenceConnection {
   readonly peers = new Map<string, Peer>();
@@ -52,6 +56,7 @@ export class PresenceConnection {
   private heard = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private connectTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly opts: {
@@ -82,7 +87,7 @@ export class PresenceConnection {
 
   /** The window came back / the network is back: retry now instead of waiting. */
   nudge() {
-    if (this.status.kind === "waiting") {
+    if (this.status.kind === "waiting" || this.status.kind === "paused") {
       this.clearRetry();
       this.open();
     }
@@ -124,8 +129,21 @@ export class PresenceConnection {
       return this.retry(`Can't reach the relay (${e instanceof Error ? e.message : String(e)}).`);
     }
     this.ws = ws;
+    this.connectTimer = setTimeout(() => {
+      this.connectTimer = null;
+      if (this.ws !== ws) return;
+      // The relay never accepted the connection (unreachable host, stuck proxy): give up and retry.
+      this.ws = null;
+      try {
+        ws.close(4000, "timeout");
+      } catch {
+        // never opened
+      }
+      this.retry("The relay didn't answer.");
+    }, CONNECT_TIMEOUT_MS);
     ws.onopen = () => {
       if (this.ws !== ws) return;
+      this.clearConnectTimer();
       this.heard = this.now();
       this.send({
         t: "hello",
@@ -147,10 +165,15 @@ export class PresenceConnection {
     ws.onclose = (ev) => {
       if (this.ws !== ws) return;
       this.ws = null;
+      this.clearConnectTimer();
       this.clearPing();
       this.clearPeers();
       if (ev.code === PRESENCE_CLOSE.replaced) {
-        return this.setStatus({ kind: "off", why: "Connected again from another window." });
+        return this.setStatus({ kind: "paused", why: "Presence moved to another Obsidian window." });
+      }
+      if (ev.code === PRESENCE_CLOSE.unauthorized) {
+        // Retrying won't help: wait for new relay settings (Odd Manager calls oddRelayChanged).
+        return this.setStatus({ kind: "off", why: closeReason(ev.code, ev.reason) });
       }
       this.retry(closeReason(ev.code, ev.reason));
     };
@@ -216,6 +239,7 @@ export class PresenceConnection {
 
   private drop() {
     this.clearRetry();
+    this.clearConnectTimer();
     this.clearPing();
     const ws = this.ws;
     this.ws = null;
@@ -239,6 +263,11 @@ export class PresenceConnection {
   private clearRetry() {
     if (this.retryTimer !== null) clearTimeout(this.retryTimer);
     this.retryTimer = null;
+  }
+
+  private clearConnectTimer() {
+    if (this.connectTimer !== null) clearTimeout(this.connectTimer);
+    this.connectTimer = null;
   }
 
   private clearPing() {
@@ -265,6 +294,8 @@ export function statusText(s: Status, now = Date.now()): string {
   switch (s.kind) {
     case "off":
       return s.why;
+    case "paused":
+      return `${s.why} It comes back when you use this window.`;
     case "connecting":
       return "Connecting…";
     case "connected":

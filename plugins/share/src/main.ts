@@ -42,6 +42,8 @@ import { type Adapter, ShareStore } from "./store";
 import { SHARES_VIEW_TYPE, SharesView } from "./view";
 
 const RESCAN_MS = 30_000;
+/** After a delete, wait for a pull to finish (a teammate's rename arrives with their share file). */
+const DELETE_CHECK_MS = 3000;
 
 type PushFiles = (paths: string[], message: string) => Promise<boolean>;
 
@@ -87,6 +89,10 @@ export default class SharePlugin extends Plugin {
       })
     );
 
+    // A shared file or folder deleted (here or by a pull): visitors can't see it anymore.
+    this.registerEvent(this.app.vault.on("delete", (file) => this.checkDeletedSoon(file.path)));
+    this.registerEvent(this.app.vault.on("create", () => this.refreshPanelsSoon()));
+
     this.register(this.store.onChange(() => this.refreshUi()));
     // Teammates' shares arrive with a git pull, outside Obsidian's index (dot-folder).
     // "raw" is a private vault event fired for every file change, dot-folders included.
@@ -127,6 +133,11 @@ export default class SharePlugin extends Plugin {
     if (this.connection()) this.publishSoon();
   }
 
+  /** Odd Git Sync: what's not on the server changed (the panel shows shares not online yet). */
+  oddSyncStateChanged() {
+    this.refreshPanelsSoon();
+  }
+
   /** Odd Manager's relay settings changed. */
   oddRelayChanged() {
     this.relayState = null;
@@ -151,14 +162,22 @@ export default class SharePlugin extends Plugin {
     openPluginSettings(this.app, MANAGER_PLUGIN_ID);
   }
 
-  async copyLink(share: Share) {
+  /** Copies the share's link; false when there's no link or the clipboard refused. */
+  async copyLink(share: Share): Promise<boolean> {
     const link = this.linkFor(share);
     if (!link) {
       new Notice("Turn on relay features in Settings → Odd Manager → Relay to get links.");
-      return;
+      return false;
     }
-    await navigator.clipboard.writeText(link);
+    try {
+      await navigator.clipboard.writeText(link);
+    } catch (e) {
+      console.warn("[odd-share] copying the link failed", e);
+      new Notice("Couldn't copy the link: copy it from the Shares panel.");
+      return false;
+    }
     new Notice(`Link to “${share.name}” copied.`);
+    return true;
   }
 
   /** Asks the relay to fetch the latest pushed version. Quiet unless `loud`. */
@@ -199,17 +218,37 @@ export default class SharePlugin extends Plugin {
 
   /**
    * Pushes the changed share files right away (only them) through Odd Git Sync, then asks the
-   * relay to publish. Shared pages themselves appear as last pushed.
+   * relay to publish. Shared pages themselves appear as last pushed. When the push fails (Odd
+   * Git Sync says why), `notOnline` tells what that means for the link; it stays until closed.
+   * While Odd Git Sync is in conflict mode the push waits: the panel shows "Not online yet".
    */
-  private async push(files: string[], message: string) {
+  private async push(files: string[], message: string, notOnline: string) {
     const pushFiles = pluginMethod<PushFiles>(this.app, "oddPushFiles");
     if (!pushFiles) {
       new Notice("Saved. Sync to publish the change (Odd Git Sync isn't on).");
       return;
     }
-    const ok = await pushFiles(files, message);
+    let ok = false;
+    try {
+      ok = await pushFiles(files, message);
+    } catch (e) {
+      console.error("[odd-share] push failed", e);
+    }
+    if (!ok) new Notice(notOnline, 0);
     // oddPushed() publishes after the push; without relay features there's nothing to do.
-    if (ok && !this.connection()) new Notice("Turn on relay features in Settings → Odd Manager → Relay to get links.");
+    else if (!this.connection()) new Notice("Turn on relay features in Settings → Odd Manager → Relay to get links.");
+    this.refreshPanels();
+  }
+
+  /** The share file has changes that aren't on the server yet (null: unknown, no Odd Git Sync). */
+  notOnline(share: Share): boolean | null {
+    const unsynced = pluginMethod<() => string[]>(this.app, "oddUnsyncedFiles");
+    if (!unsynced) return null;
+    try {
+      return unsynced().includes(sharePath(share.slug));
+    } catch {
+      return null;
+    }
   }
 
   // ------------------------------------------------------------ actions
@@ -224,9 +263,15 @@ export default class SharePlugin extends Plugin {
     const draft = await editShareDialog(this.app, null, { name, paths });
     if (!draft) return;
     const share = await this.store.create(draft.name, draft.paths, this.me(), draft.expires);
-    if (this.linkFor(share)) await this.copyLink(share);
+    const copied = this.linkFor(share) !== null && (await this.copyLink(share));
     void this.openPanel([share.slug]);
-    await this.push([sharePath(share.slug)], `Share ${share.name}`);
+    await this.push(
+      [sharePath(share.slug)],
+      `Share ${share.name}`,
+      copied
+        ? `The link to “${share.name}” was copied, but it won't work yet: it goes online with your next Sync.`
+        : `“${share.name}” is saved, but it isn't online yet: it goes online with your next Sync.`
+    );
   }
 
   /** "Settings" of a share in the panel: same dialog, plus "New link". */
@@ -240,9 +285,19 @@ export default class SharePlugin extends Plugin {
       expires: draft.expires,
       token: draft.newLink ? newShareToken() : s.token
     }));
-    if (!res) return;
-    if (draft.newLink) await this.copyLink(res.share);
-    await this.push([res.file], `Update share ${res.share.name}`);
+    if (!res) {
+      new Notice(`“${share.name}” was deleted by someone else in the meantime, so your changes weren't saved.`);
+      return;
+    }
+    const copied = draft.newLink && (await this.copyLink(res.share));
+    await this.push(
+      [res.file],
+      `Update share ${res.share.name}`,
+      copied
+        ? `The new link to “${res.share.name}” was copied, but it won't work yet: it goes online with your next ` +
+            "Sync. Until then, the old link still works."
+        : `Your changes to “${res.share.name}” are saved. Visitors see them after your next Sync.`
+    );
   }
 
   async deleteShare(share: Share) {
@@ -254,7 +309,11 @@ export default class SharePlugin extends Plugin {
     );
     if (!ok) return;
     const file = await this.store.delete(share.slug);
-    await this.push([file], `Stop sharing ${share.name}`);
+    await this.push(
+      [file],
+      `Stop sharing ${share.name}`,
+      `“${share.name}” is deleted here, but its link keeps working until your next Sync.`
+    );
   }
 
   // ------------------------------------------------------------ UI
@@ -308,9 +367,40 @@ export default class SharePlugin extends Plugin {
   refreshUi() {
     callPlugins(this.app, EXPLORER_BADGES_CHANGED);
     this.renderHeaderActions();
+    this.refreshPanels();
+  }
+
+  private refreshPanels() {
+    if (this.unloaded) return;
     for (const leaf of this.app.workspace.getLeavesOfType(SHARES_VIEW_TYPE)) {
       if (leaf.view instanceof SharesView) leaf.view.render();
     }
+  }
+
+  private refreshPanelsSoon = debounce(() => this.refreshPanels(), 500, true);
+
+  /**
+   * A path was deleted: if a share lists it directly (not just inside a shared folder) and it's
+   * still gone a moment later, say that visitors can't see it anymore.
+   */
+  private checkDeletedSoon(path: string) {
+    if (!this.store.containing(path).some((s) => s.via === path)) return;
+    window.setTimeout(async () => {
+      if (this.unloaded) return;
+      await this.store.scan();
+      if (this.app.vault.getAbstractFileByPath(path)) return;
+      const shares = this.store.containing(path).filter((s) => s.via === path);
+      if (shares.length) {
+        const names = shares.map((s) => `“${s.share.name}”`).join(", ");
+        const name = path.split("/").pop();
+        new Notice(
+          `“${name}” was shared in ${names}. It's gone from the vault, so visitors can't see it anymore. ` +
+            "Remove it from the share in the Shares panel, or bring it back.",
+          15_000
+        );
+      }
+      this.refreshUi();
+    }, DELETE_CHECK_MS);
   }
 
   /**

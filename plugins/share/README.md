@@ -13,6 +13,8 @@ through a secret link on the relay. Design: [SHARE-SITE.md](../../SHARE-SITE.md)
   name), content (add/remove pages and folders), access ("Anyone with the link", the only
   option for now), temporary share + "Link valid until". Then the share file is **pushed right
   away** (only that file, through Odd Git Sync), the relay publishes, the link is copied.
+  If the push fails, a notice says the link won't work until the next Sync, and the share's card
+  shows "Not online yet" until it's on the server.
 - **Once shared**, the page's button becomes a solid accent cloud: click → the Shares panel,
   scrolled to that share, which flashes. Shared files and folders get the same cloud in the
   file list (drawn by Odd Explorer).
@@ -31,7 +33,8 @@ through a secret link on the relay. Design: [SHARE-SITE.md](../../SHARE-SITE.md)
   works until …" when temporary, and its content (click to open). ⋯ → **Settings** (the same
   dialog, plus **New link**: the current one stops working) or **Delete**.
 - Moving or renaming a shared file or folder on this computer updates the shares (pushed with
-  the next Sync).
+  the next Sync). Deleting one (here or by a teammate) shows a notice; the panel marks it
+  "deleted or moved", and a share with nothing left gets a **Nothing left** pill.
 
 ## Settings
 

@@ -43,7 +43,8 @@ Nothing else; file contents never leave your computer.
 A WebSocket to the relay (`/api/vaults/<vault>/presence`), token in the first message. The
 relay keeps everything in memory; it remembers a disconnected computer's unsynced files for
 7 days (lost if the relay restarts). Reconnects by itself (1 s → 1 min, and right away when the
-window gets focus). Each computer has a random id per vault (local storage `odd-presence:client`).
+window gets focus; gives up on a connection attempt after 15 s). A refused team token stops the
+retries until the relay settings change. Each computer has a random id per vault (local storage `odd-presence:client`).
 
 Private APIs used: the view header's `.view-header-title-container` and `.view-header`
 (avatars, banner; guarded), the plugin registry through `pluginMethod`/`callPlugins`.

@@ -1,5 +1,13 @@
 import { type Share, addPath, isHiddenPath, isoDay } from "@oddsidian/shared";
-import { type App, FuzzySuggestModal, Modal, Setting, type TAbstractFile, TFolder } from "obsidian";
+import {
+  type App,
+  type ButtonComponent,
+  FuzzySuggestModal,
+  Modal,
+  Setting,
+  type TAbstractFile,
+  TFolder
+} from "obsidian";
 
 /** What the share dialog returns. */
 export interface ShareDraft {
@@ -27,6 +35,9 @@ class ShareModal extends Modal {
   private draft: ShareDraft;
   private temporary: boolean;
   private done = false;
+  /** Share/Save, and the date row: kept to update them while typing without re-rendering. */
+  private cta: ButtonComponent | null = null;
+  private dateRow: Setting | null = null;
 
   constructor(
     app: App,
@@ -65,7 +76,10 @@ class ShareModal extends Modal {
       .setName("Page name")
       .setDesc("The title visitors see.")
       .addText((t) => {
-        t.setValue(this.draft.name).onChange((v) => (this.draft.name = v));
+        t.setValue(this.draft.name).onChange((v) => {
+          this.draft.name = v;
+          this.updateCta();
+        });
         if (!this.existing) window.setTimeout(() => t.inputEl.select(), 0);
       });
 
@@ -113,15 +127,16 @@ class ShareModal extends Modal {
           this.render();
         })
       );
+    this.dateRow = null;
     if (this.temporary) {
-      new Setting(el)
-        .setName("Link valid until")
-        .setDesc("Including that day.")
-        .addText((t) => {
-          t.inputEl.type = "date";
-          t.inputEl.min = isoDay(new Date());
-          t.setValue(this.draft.expires ?? "").onChange((v) => (this.draft.expires = v || null));
+      this.dateRow = new Setting(el).setName("Link valid until").addText((t) => {
+        t.inputEl.type = "date";
+        t.inputEl.min = isoDay(new Date());
+        t.setValue(this.draft.expires ?? "").onChange((v) => {
+          this.draft.expires = v || null;
+          this.updateCta();
         });
+      });
     }
 
     if (this.existing) {
@@ -144,17 +159,36 @@ class ShareModal extends Modal {
 
     new Setting(el)
       .addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
-      .addButton((b) =>
-        b
+      .addButton((b) => {
+        this.cta = b
           .setButtonText(this.existing ? "Save" : "Share")
           .setCta()
-          .setDisabled(this.draft.paths.length === 0)
           .onClick(() => {
-            if (!this.draft.name.trim() || this.draft.paths.length === 0) return;
+            if (!this.valid()) return;
             this.done = true;
             this.close();
-          })
-      );
+          });
+      });
+    this.updateCta();
+  }
+
+  /** A name, some content, and for a temporary share a date from today on. */
+  private valid(): boolean {
+    return this.draft.name.trim() !== "" && this.draft.paths.length > 0 && this.dateOk();
+  }
+
+  private dateOk(): boolean {
+    // ISO days compare as strings.
+    return !this.temporary || (this.draft.expires !== null && this.draft.expires >= isoDay(new Date()));
+  }
+
+  private updateCta() {
+    this.cta?.setDisabled(!this.valid());
+    if (this.dateRow) {
+      const ok = this.dateOk();
+      this.dateRow.setDesc(ok ? "Including that day." : "Pick a date from today on.");
+      this.dateRow.descEl.toggleClass("mod-warning", !ok);
+    }
   }
 
   override onClose() {

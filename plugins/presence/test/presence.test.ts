@@ -174,9 +174,9 @@ describe("connection", () => {
   it("reconnects with growing delays and explains why", () => {
     const { c, sockets } = setup();
     c.configure(target);
-    sockets[0]!.drop(4401);
+    sockets[0]!.drop();
     expect(c.status.kind).toBe("waiting");
-    expect(statusText(c.status)).toMatch(/refused the team token/);
+    expect(statusText(c.status)).toMatch(/Can't reach the relay/);
     vi.advanceTimersByTime(1000);
     expect(sockets).toHaveLength(2);
     sockets[1]!.drop();
@@ -190,7 +190,39 @@ describe("connection", () => {
     expect(sockets).toHaveLength(4);
   });
 
-  it("starts over when the relay goes silent, and stops when replaced", () => {
+  it("stops retrying when the relay refuses the token, until the settings change", () => {
+    const { c, sockets } = setup();
+    c.configure(target);
+    sockets[0]!.drop(4401);
+    expect(c.status.kind).toBe("off");
+    expect(statusText(c.status)).toMatch(/refused the team token/);
+    vi.advanceTimersByTime(120_000);
+    c.nudge();
+    expect(sockets).toHaveLength(1);
+    c.configure({ ...target, token: "fixed" });
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("gives up on a connection the relay never accepts, then retries", () => {
+    const { c, sockets } = setup();
+    c.configure(target);
+    vi.advanceTimersByTime(14_000);
+    expect(c.status.kind).toBe("connecting");
+    vi.advanceTimersByTime(1000);
+    expect(sockets[0]!.closed).toBe(4000);
+    expect(c.status.kind).toBe("waiting");
+    expect(statusText(c.status)).toMatch(/didn't answer/);
+    vi.advanceTimersByTime(1000);
+    expect(sockets).toHaveLength(2);
+    // A connection that opens in time isn't cut off.
+    sockets[1]!.open();
+    sockets[1]!.receive({ t: "welcome", peers: [] });
+    vi.advanceTimersByTime(20_000);
+    expect(sockets[1]!.closed).toBeNull();
+    expect(c.status.kind).toBe("connected");
+  });
+
+  it("starts over when the relay goes silent, and pauses when another window takes over", () => {
     const { c, sockets } = setup();
     c.configure(target);
     const ws = sockets[0]!;
@@ -203,9 +235,12 @@ describe("connection", () => {
     const ws2 = sockets[1]!;
     ws2.open();
     ws2.drop(4409);
-    expect(c.status.kind).toBe("off");
+    expect(c.status.kind).toBe("paused");
     vi.advanceTimersByTime(120_000);
     expect(sockets).toHaveLength(2);
+    // Back to this window: take over again.
+    c.nudge();
+    expect(sockets).toHaveLength(3);
   });
 
   it("goes offline with a reason, and doesn't reconnect for the same target", () => {

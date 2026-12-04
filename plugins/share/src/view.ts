@@ -49,13 +49,12 @@ export class SharesView extends ItemView {
     root.empty();
     root.addClass("odd-share-view");
 
+    const relayProblem = this.plugin.relayState?.error;
     if (!this.plugin.connection()) {
-      const warn = root.createDiv({ cls: "odd-share-warning" });
-      warn.createSpan({ text: "No links until the relay is set up. " });
-      warn.createEl("a", { text: "Set up", href: "#" }).onclick = (e) => {
-        e.preventDefault();
-        this.plugin.openRelaySettings();
-      };
+      this.warning(root, "No links until the relay is set up. ", "Set up");
+    } else if (relayProblem) {
+      // The last publish (after a push) or check failed: links may show an old version.
+      this.warning(root, `Shared pages aren't updating. ${relayProblem} `, "Relay settings");
     }
 
     const shares = this.plugin.store.all();
@@ -64,13 +63,30 @@ export class SharesView extends ItemView {
     root.scrollTop = scroll;
   }
 
+  private warning(root: HTMLElement, text: string, action: string) {
+    const warn = root.createDiv({ cls: "odd-share-warning" });
+    warn.createSpan({ text });
+    warn.createEl("a", { text: action, href: "#" }).onclick = (e) => {
+      e.preventDefault();
+      this.plugin.openRelaySettings();
+    };
+  }
+
   private renderShare(root: HTMLElement, share: Share) {
     const card = root.createDiv({ cls: "odd-share-card", attr: { "data-share": share.slug } });
 
     const head = card.createDiv({ cls: "odd-share-card-head" });
     setIcon(head.createSpan({ cls: "odd-share-cloud" }), "cloud");
     head.createDiv({ cls: "odd-share-name", text: share.name });
+    const files = share.paths.map((p) => this.app.vault.getAbstractFileByPath(p));
     if (isShareExpired(share, isoDay(new Date()))) head.createSpan({ cls: "odd-share-pill", text: "Expired" });
+    else if (files.length > 0 && files.every((f) => !f)) {
+      head.createSpan({
+        cls: "odd-share-pill",
+        text: "Nothing left",
+        attr: { title: "Everything in it was deleted or moved." }
+      });
+    }
     button(head, "more-horizontal", "More", (e) => this.shareMenu(share, e));
 
     const link = this.plugin.linkFor(share);
@@ -81,20 +97,28 @@ export class SharesView extends ItemView {
       button(row, "external-link", "Open in the browser", () => window.open(link));
     }
 
+    if (this.plugin.notOnline(share)) {
+      card.createDiv({
+        cls: "odd-share-status",
+        text: "Not online yet: this share goes online with your next Sync."
+      });
+    }
+
     if (share.expires) {
       card.createDiv({ cls: "odd-share-expiry", text: `Link works until ${formatDay(share.expires)}` });
     }
 
     const list = card.createDiv({ cls: "odd-share-items" });
-    for (const path of share.paths) {
-      const file = this.app.vault.getAbstractFileByPath(path);
+    share.paths.forEach((path, i) => {
+      const file = files[i] ?? null;
       const row = list.createDiv({ cls: "odd-share-item" });
       if (!file) row.addClass("is-missing");
       setIcon(row.createSpan({ cls: "odd-share-item-icon" }), file instanceof TFolder ? "folder" : "file");
       const name = row.createSpan({ cls: "odd-share-item-name", text: path });
-      name.title = file ? path : `${path} (not in the vault anymore)`;
+      name.title = file ? path : `${path}: not in the vault anymore. Remove it in ⋯ → Settings.`;
       name.onclick = () => this.openItem(file);
-    }
+      if (!file) row.createSpan({ cls: "odd-share-item-missing", text: "deleted or moved" });
+    });
   }
 
   private shareMenu(share: Share, e: MouseEvent) {

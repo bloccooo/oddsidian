@@ -52,7 +52,10 @@ function openPicker(app: App, callout: HTMLElement, button: HTMLElement) {
   openPopover(button, (el, close) => {
     const pick = (change: StyleChange) => {
       close();
-      void writeStyle(app, callout, change);
+      writeStyle(app, callout, change).catch((e) => {
+        console.error("[odd-edits] changing the callout failed", e);
+        new Notice("Couldn't change this callout. Try again.");
+      });
     };
     swatchRow(el, "Colour", [
       {
@@ -125,13 +128,18 @@ async function writeStyle(app: App, callout: HTMLElement, change: StyleChange) {
   const file = ctx ? app.vault.getAbstractFileByPath(ctx.sourcePath) : null;
   if (!section || !info || !(file instanceof TFile)) return new Notice("Open the note to change this callout.");
   const n = headerIndex(section, callout);
+  let found = true;
   await app.vault.process(file, (text) => {
     const lines = text.split("\n");
     const target = headerLines(lines, info.lineStart, info.lineEnd)[n];
-    if (target === undefined) return text;
+    if (target === undefined) {
+      found = false; // the note changed since it was shown
+      return text;
+    }
     lines[target] = setCalloutStyle(lines[target]!, change);
     return lines.join("\n");
   });
+  if (!found) new Notice("The note changed in the meantime. Try again.");
 }
 
 export function calloutPostProcessor(app: App) {

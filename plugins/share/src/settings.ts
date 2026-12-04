@@ -83,8 +83,13 @@ export class ShareSettingTab extends PluginSettingTab {
       .setDesc("Checking…")
       .addButton((b) =>
         b.setButtonText("Trigger share sync").onClick(async () => {
+          b.setDisabled(true);
           status.setDesc("Syncing shares…");
-          await this.plugin.publishNow(false);
+          try {
+            await this.plugin.publishNow(false);
+          } finally {
+            b.setDisabled(false);
+          }
           this.showStatus(status);
         })
       );

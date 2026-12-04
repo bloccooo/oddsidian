@@ -170,30 +170,57 @@ export function relayConnection(app: App): RelayConnection | null {
   return pluginMethod<() => RelayConnection | null>(app, RELAY_METHOD)?.() ?? null;
 }
 
+const RELAY_TIMEOUT_MS = 15_000;
+
 /**
  * A request to the relay, with the team token when there is one. Throws a plain-language error
- * when the relay refuses the token or fails; statuses listed in `allow` come back as they are.
+ * when the relay can't be reached, doesn't answer within `timeoutMs`, refuses the token or fails
+ * (the raw error goes to the console); statuses listed in `allow` come back as they are.
  */
 export async function relayRequest(
   c: { url: string; token: string },
   path: string,
-  opts: { method?: "GET" | "POST"; allow?: number[] } = {}
+  opts: { method?: "GET" | "POST"; allow?: number[]; timeoutMs?: number } = {}
 ): Promise<RequestUrlResponse> {
-  const res = await requestUrl({
-    url: c.url + path,
-    method: opts.method ?? "GET",
-    headers: c.token ? { Authorization: `Bearer ${c.token}` } : {},
-    throw: false
-  });
+  let res: RequestUrlResponse;
+  let timer = 0;
+  try {
+    // requestUrl can't be cancelled: past the timeout its answer is just ignored.
+    const timeout = new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => reject(new RelayTimeout()), opts.timeoutMs ?? RELAY_TIMEOUT_MS);
+    });
+    const request = requestUrl({
+      url: c.url + path,
+      method: opts.method ?? "GET",
+      headers: c.token ? { Authorization: `Bearer ${c.token}` } : {},
+      throw: false
+    });
+    res = await Promise.race([request, timeout]);
+  } catch (e) {
+    // `throw: false` only covers HTTP errors: no network still throws (raw Electron text).
+    console.warn("[oddsidian] relay unreachable:", c.url + path, e);
+    throw new Error(
+      e instanceof RelayTimeout
+        ? "The relay didn't answer. Try again in a moment."
+        : "Can't reach the relay. Check your internet connection."
+    );
+  } finally {
+    window.clearTimeout(timer);
+  }
   if (opts.allow?.includes(res.status)) return res;
   if (res.status === 401 || res.status === 403) {
     throw new Error(
       "The relay refused the team token. Check the vault name and the token in Settings → Odd Manager → Relay."
     );
   }
-  if (res.status >= 400) throw new Error(`Relay error ${res.status}`);
+  if (res.status >= 400) {
+    console.warn(`[oddsidian] relay error ${res.status}:`, c.url + path);
+    throw new Error(`The relay had a problem (error ${res.status}). Try again later.`);
+  }
   return res;
 }
+
+class RelayTimeout extends Error {}
 
 /** The relay's copy of the vault: which commit it serves and whether the last fetch worked. */
 export async function relayVaultStatus(c: RelayConnection): Promise<VaultStatus> {

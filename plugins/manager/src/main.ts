@@ -146,7 +146,8 @@ export default class ManagerPlugin extends Plugin {
 
   private async getFromRelay(path: string, allow404 = false) {
     const res = await relayRequest({ url: this.relayUrl(""), token: this.token }, path, {
-      allow: allow404 ? [404] : []
+      allow: allow404 ? [404] : [],
+      timeoutMs: 120_000 // plugin downloads can be big
     });
     return res.status === 404 ? null : res;
   }
