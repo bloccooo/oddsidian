@@ -1,39 +1,26 @@
 import { CODE_VIEW_TYPE } from "@oddsidian/shared";
 import {
   type App,
-  DropdownComponent,
-  ExtraButtonComponent,
   type HoverParent,
   type HoverPopover,
   Keymap,
-  Menu,
   Notice,
-  Platform,
   Scope,
-  TextComponent,
   TextFileView,
-  type TFile,
   type WorkspaceLeaf,
-  debounce,
   parseLinktext,
   setIcon
 } from "obsidian";
 import { pluginMethod } from "@oddsidian/shared/obsidian";
-import { openColumnPopover } from "./column-popover";
-import { type Inline, parseInline, plainText } from "@oddsidian/shared/table";
 import {
   type CellValue,
   type Column,
   type ColumnType,
-  OPS_BY_TYPE,
+  type Inline,
   type Row,
   type Table,
   TableFormatError,
-  type TagOption,
   addRow,
-  deleteColumn,
-  deleteRow,
-  duplicateRow,
   emptyTable,
   findColumn,
   findRow,
@@ -41,56 +28,41 @@ import {
   makeColumn,
   moveColumn,
   moveRow,
-  newOptionId,
   newTable,
-  nextTagColor,
+  parseInline,
   parseTable,
   serializeTable,
   setCell
 } from "@oddsidian/shared/table";
-import { Popover, closePopover, justClosed } from "./popover";
-import { type Arranged, OP_LABELS, type RowGroup, VALUELESS_OPS, arrange, defaultOp } from "./query";
-import { LinkSuggest } from "./suggest";
-import { TYPE_ICONS, TYPE_LABELS, createPill } from "./ui";
+import { type Editing, editDate, editLongText, editText } from "./cell-editors";
+import { openColumnPopover } from "./column-popover";
+import { type MenuHost, columnMenu, groupMenu, rowMenu } from "./menus";
+import { type CellRef, cellKey, neighbour } from "./navigation";
+import { closePopover, justClosed } from "./popover";
+import { type Arranged, type RowGroup, arrange } from "./query";
+import { openFilterPopover, openSortPopover } from "./rules-popovers";
+import { TagPicker, type TagPickerHost } from "./tag-picker";
+import { TYPE_ICONS, TYPE_LABELS, createPill, formatDate } from "./ui";
 
 export const TABLE_VIEW_TYPE = "odd-table";
 export const TABLE_EXTENSION = "table";
 
 const DEFAULT_WIDTHS: Record<ColumnType, number> = { text: 220, longtext: 260, checkbox: 100, tags: 200, date: 140 };
 const MIN_WIDTH = 60;
+/** Undo steps kept (each is a copy of the whole table). */
+const MAX_UNDO = 200;
+/** A mouse-up this soon after resizing a column is the end of the drag, not a click on the header. */
+const AFTER_RESIZE_MS = 300;
+/** How long a cell flashes when a comment shows it (matches the CSS animation). */
+const FLASH_MS = 1600;
 const HANDLE_WIDTH = 40;
 const ADD_WIDTH = 44;
-/** Columns Tab moves between while typing (a checkbox has nothing to type). */
-const TABBABLE: ColumnType[] = ["text", "longtext", "date", "tags"];
-
-type Move = "up" | "down" | "left" | "right";
-interface CellRef {
-  row: string;
-  col: string;
-}
 
 /** Odd Comments' public methods (optional plugin). */
 type CellThreads = (path: string) => { id: string; row: string; col: string }[];
-type CommentOnCell = (file: TFile, row: string, col: string, quote: string) => Promise<void>;
 type OpenThread = (id: string) => void;
 
-const cellKey = (rowId: string, colId: string) => `${rowId}:${colId}`;
-const undoKey = () => (Platform.isMacOS ? "⌘Z" : "Ctrl+Z");
-
-interface Editing {
-  key: string;
-  finish: (commit: boolean) => void;
-}
-
 type Drag = { kind: "row"; id: string; group: string } | { kind: "col"; id: string };
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" });
-
-/** "2026-11-29" → "Nov 29, 2026" (in the system's language). */
-export function formatDate(iso: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  return m ? dateFormat.format(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : iso;
-}
 
 /** A .table file: an editable table with sort, filter and group, saved as one JSON line per row. */
 export class TableView extends TextFileView implements HoverParent {
@@ -111,6 +83,7 @@ export class TableView extends TextFileView implements HoverParent {
   private order: string[] = [];
   /** The file changed on disk (a teammate's edit, a pull) while a cell was being edited: loaded when the edit ends. */
   private pendingData: string | null = null;
+  private readonly host = this.makeHost();
   /** `table` was reloaded from disk but not redrawn yet (only the edited cell would have been). */
   private stale = false;
 
@@ -206,7 +179,7 @@ export class TableView extends TextFileView implements HoverParent {
     fn();
     if (serializeTable(this.table) !== before) {
       this.undoStack.push(before);
-      if (this.undoStack.length > 200) this.undoStack.shift();
+      if (this.undoStack.length > MAX_UNDO) this.undoStack.shift();
       this.redoStack = [];
       this.requestSave();
     }
@@ -396,12 +369,14 @@ export class TableView extends TextFileView implements HoverParent {
       : v.sort.length === 1
         ? `Sorted by ${name(v.sort[0]?.col)}`
         : `Sorted by ${v.sort.length} columns`;
-    tool("sort", "arrow-up-down", sortLabel, v.sort.length > 0, (b) => this.openSortPopover(b));
+    tool("sort", "arrow-up-down", sortLabel, v.sort.length > 0, (b) => openSortPopover(this.host, b));
     const filterLabel = !v.filter.length
       ? "Filter"
       : `${v.filter.length} ${v.filter.length === 1 ? "filter" : "filters"}`;
-    tool("filter", "filter", filterLabel, v.filter.length > 0, (b) => this.openFilterPopover(b));
-    tool("group", "layers", v.group ? `Grouped by ${name(v.group)}` : "Group", !!v.group, (b) => this.groupMenu(b));
+    tool("filter", "filter", filterLabel, v.filter.length > 0, (b) => openFilterPopover(this.host, b));
+    tool("group", "layers", v.group ? `Grouped by ${name(v.group)}` : "Group", !!v.group, (b) =>
+      groupMenu(this.host, b)
+    );
   }
 
   private renderTable(parent: HTMLElement, a: Arranged) {
@@ -478,12 +453,13 @@ export class TableView extends TextFileView implements HoverParent {
     setIcon(more, "more-horizontal");
 
     th.addEventListener("click", (e) => {
-      if ((e.target as HTMLElement).closest(".odd-table-resizer") || Date.now() - this.resizedAt < 300) return;
-      this.columnMenu(col, th);
+      if ((e.target as HTMLElement).closest(".odd-table-resizer") || Date.now() - this.resizedAt < AFTER_RESIZE_MS)
+        return;
+      columnMenu(this.host, col, th);
     });
     th.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      this.columnMenu(col, th);
+      columnMenu(this.host, col, th);
     });
 
     const handle = th.createDiv({ cls: "odd-table-resizer" });
@@ -569,12 +545,12 @@ export class TableView extends TextFileView implements HoverParent {
     });
     handle.createSpan({ cls: "odd-table-rownum", text: String(this.order.length) });
     setIcon(handle.createSpan({ cls: "odd-table-grip" }), "grip-vertical");
-    handle.addEventListener("click", () => this.rowMenu(row.id, g, handle));
+    handle.addEventListener("click", () => rowMenu(this.host, row.id, g, handle));
     tr.addEventListener("contextmenu", (e) => {
       if ((e.target as HTMLElement).closest("input, textarea, a")) return;
       e.preventDefault();
       const cell = (e.target as HTMLElement).closest<HTMLElement>("td.odd-table-cell");
-      this.rowMenu(row.id, g, null, e, cell?.dataset.col);
+      rowMenu(this.host, row.id, g, null, e, cell?.dataset.col);
     });
 
     for (const col of this.table.columns) {
@@ -703,168 +679,10 @@ export class TableView extends TextFileView implements HoverParent {
     td.removeClass("is-flashing");
     void td.offsetWidth; // restart the animation
     td.addClass("is-flashing");
-    window.setTimeout(() => td.removeClass("is-flashing"), 1600);
+    window.setTimeout(() => td.removeClass("is-flashing"), FLASH_MS);
   }
 
-  /** Text shown above a comment about a cell: "Column · value" (or the row's first text). */
-  private cellQuote(rowId: string, colId: string): string {
-    const row = findRow(this.table, rowId);
-    const col = findColumn(this.table, colId);
-    if (!row || !col) return "";
-    const v = row.cells[col.id];
-    let value = "";
-    if (col.type === "checkbox") value = v === true ? "✓" : "☐";
-    else if (col.type === "date" && typeof v === "string") value = formatDate(v);
-    else if (col.type === "tags" && Array.isArray(v)) {
-      value = v
-        .map((id) => col.options.find((o) => o.id === id)?.name ?? "")
-        .filter(Boolean)
-        .join(", ");
-    } else if (typeof v === "string") value = plainText(v);
-    const first = this.table.columns.find((c) => c.type === "text" && c.id !== col.id);
-    const rowName = first && typeof row.cells[first.id] === "string" ? plainText(row.cells[first.id] as string) : "";
-    const text = [rowName, `${col.name}: ${value || "(empty)"}`].filter(Boolean).join(" · ");
-    return text.length > 120 ? `${text.slice(0, 119)}…` : text;
-  }
-
-  // ---------- menus ----------
-
-  private columnMenu(col: Column, th: HTMLElement) {
-    const menu = new Menu();
-    const index = () => this.table.columns.findIndex((c) => c.id === col.id);
-    menu.addItem((i) =>
-      i
-        .setTitle("Edit column…")
-        .setIcon("pencil")
-        .onClick(() => this.editColumn(col.id))
-    );
-    menu.addSeparator();
-    menu.addItem((i) =>
-      i
-        .setTitle("Sort ascending")
-        .setIcon("arrow-up")
-        .onClick(() => this.change(() => (this.table.view.sort = [{ col: col.id, desc: false }])))
-    );
-    menu.addItem((i) =>
-      i
-        .setTitle("Sort descending")
-        .setIcon("arrow-down")
-        .onClick(() => this.change(() => (this.table.view.sort = [{ col: col.id, desc: true }])))
-    );
-    menu.addItem((i) =>
-      i
-        .setTitle("Filter by this column")
-        .setIcon("filter")
-        .onClick(() => {
-          this.change(() => this.table.view.filter.push({ col: col.id, op: defaultOp(col.type), value: "" }));
-          const tool = this.contentEl.querySelector<HTMLElement>('.odd-table-tool[data-kind="filter"]');
-          if (tool) this.openFilterPopover(tool);
-        })
-    );
-    const grouped = this.table.view.group === col.id;
-    menu.addItem((i) =>
-      i
-        .setTitle(grouped ? "Stop grouping" : "Group by this column")
-        .setIcon("layers")
-        .onClick(() => this.change(() => (this.table.view.group = grouped ? null : col.id)))
-    );
-    menu.addSeparator();
-    menu.addItem((i) =>
-      i
-        .setTitle("Insert left")
-        .setIcon("arrow-left")
-        .onClick(() => this.newColumn(index()))
-    );
-    menu.addItem((i) =>
-      i
-        .setTitle("Insert right")
-        .setIcon("arrow-right")
-        .onClick(() => this.newColumn(index() + 1))
-    );
-    menu.addSeparator();
-    menu.addItem((i) =>
-      i
-        .setTitle("Delete column")
-        .setIcon("trash-2")
-        .setWarning(true)
-        .onClick(() => {
-          this.change(() => deleteColumn(this.table, col.id));
-          new Notice(`Column “${col.name || "Untitled"}” deleted. ${undoKey()} to undo.`);
-        })
-    );
-    const r = th.getBoundingClientRect();
-    menu.showAtPosition({ x: r.left, y: r.bottom });
-  }
-
-  private rowMenu(rowId: string, g: RowGroup, anchor: HTMLElement | null, e?: MouseEvent, colId?: string) {
-    const menu = new Menu();
-    const index = () => this.table.rows.findIndex((r) => r.id === rowId);
-    const comment = pluginMethod<CommentOnCell>(this.app, "commentOnTableCell");
-    if (comment && colId && this.file) {
-      const file = this.file;
-      menu.addItem((i) =>
-        i
-          .setTitle("Comment on this cell")
-          .setIcon("message-square")
-          .onClick(() => void comment(file, rowId, colId, this.cellQuote(rowId, colId)))
-      );
-      menu.addSeparator();
-    }
-    menu.addItem((i) =>
-      i
-        .setTitle("Insert above")
-        .setIcon("arrow-up")
-        .onClick(() => this.insertRow(index(), g))
-    );
-    menu.addItem((i) =>
-      i
-        .setTitle("Insert below")
-        .setIcon("arrow-down")
-        .onClick(() => this.insertRow(index() + 1, g))
-    );
-    menu.addItem((i) =>
-      i
-        .setTitle("Duplicate")
-        .setIcon("copy")
-        .onClick(() => this.change(() => duplicateRow(this.table, rowId)))
-    );
-    menu.addSeparator();
-    menu.addItem((i) =>
-      i
-        .setTitle("Delete row")
-        .setIcon("trash-2")
-        .setWarning(true)
-        .onClick(() => this.change(() => deleteRow(this.table, rowId)))
-    );
-    if (e) menu.showAtMouseEvent(e);
-    else if (anchor) {
-      const r = anchor.getBoundingClientRect();
-      menu.showAtPosition({ x: r.left, y: r.bottom });
-    }
-  }
-
-  private groupMenu(anchor: HTMLElement) {
-    const menu = new Menu();
-    const v = this.table.view;
-    menu.addItem((i) =>
-      i
-        .setTitle("No grouping")
-        .setChecked(!v.group)
-        .onClick(() => this.change(() => (this.table.view.group = null)))
-    );
-    menu.addSeparator();
-    for (const col of this.table.columns) {
-      menu.addItem((i) =>
-        i
-          .setTitle(col.name || "Untitled")
-          .setIcon(TYPE_ICONS[col.type])
-          .setChecked(v.group === col.id)
-          .onClick(() => this.change(() => (this.table.view.group = col.id)))
-      );
-    }
-    const r = anchor.getBoundingClientRect();
-    menu.showAtPosition({ x: r.left, y: r.bottom + 4 });
-  }
+  // ---------- columns and rows ----------
 
   /** The column panel, opened from the column's type icon. */
   private editColumn(colId: string) {
@@ -890,117 +708,6 @@ export class TableView extends TextFileView implements HoverParent {
     this.rowEls.get(id)?.scrollIntoView({ block: "nearest" });
     const first = this.table.columns.find((c) => c.type === "text");
     if (first) this.startEdit(id, first.id);
-  }
-
-  // ---------- sort & filter panels ----------
-
-  private columnDropdown(parent: HTMLElement, value: string, onChange: (id: string) => void) {
-    const d = new DropdownComponent(parent);
-    for (const c of this.table.columns) d.addOption(c.id, c.name || "Untitled");
-    d.setValue(value).onChange(onChange);
-    return d;
-  }
-
-  private removeButton(parent: HTMLElement, onClick: () => void) {
-    new ExtraButtonComponent(parent).setIcon("x").setTooltip("Remove").onClick(onClick);
-  }
-
-  private addLine(parent: HTMLElement, text: string, onClick: () => void) {
-    const add = parent.createDiv({ cls: "odd-table-rules-add" });
-    setIcon(add.createSpan({ cls: "odd-table-rules-add-icon" }), "plus");
-    add.createSpan({ text });
-    add.onclick = onClick;
-  }
-
-  private openSortPopover(anchor: HTMLElement) {
-    const pop = new Popover({ anchor, cls: "odd-table-rules", kind: "sort", minWidth: 340 });
-    const draw = () => {
-      pop.el.empty();
-      const rules = this.table.view.sort;
-      if (!rules.length)
-        pop.el.createDiv({ cls: "odd-table-rules-empty", text: "Rows are in the order you gave them." });
-      rules.forEach((rule, i) => {
-        const line = pop.el.createDiv({ cls: "odd-table-rule" });
-        this.columnDropdown(line, rule.col, (id) => {
-          this.change(() => (this.table.view.sort[i]!.col = id));
-          draw();
-        });
-        new DropdownComponent(line)
-          .addOption("asc", "Ascending")
-          .addOption("desc", "Descending")
-          .setValue(rule.desc ? "desc" : "asc")
-          .onChange((d) => this.change(() => (this.table.view.sort[i]!.desc = d === "desc")));
-        this.removeButton(line, () => {
-          this.change(() => this.table.view.sort.splice(i, 1));
-          draw();
-        });
-      });
-      const unused = this.table.columns.find((c) => !rules.some((r) => r.col === c.id));
-      if (unused) {
-        this.addLine(pop.el, "Add a sort", () => {
-          this.change(() => this.table.view.sort.push({ col: unused.id, desc: false }));
-          draw();
-        });
-      }
-    };
-    draw();
-  }
-
-  private openFilterPopover(anchor: HTMLElement) {
-    const pop = new Popover({ anchor, cls: "odd-table-rules", kind: "filter", minWidth: 420 });
-    const draw = () => {
-      pop.el.empty();
-      const rules = this.table.view.filter;
-      if (!rules.length) pop.el.createDiv({ cls: "odd-table-rules-empty", text: "Every row is shown." });
-      if (rules.length > 1) pop.el.createDiv({ cls: "odd-table-rules-empty", text: "Rows must match all of these." });
-      rules.forEach((rule, i) => {
-        const col = findColumn(this.table, rule.col);
-        if (!col) return;
-        const line = pop.el.createDiv({ cls: "odd-table-rule" });
-        this.columnDropdown(line, rule.col, (id) => {
-          const next = findColumn(this.table, id);
-          if (!next) return;
-          this.change(() => (this.table.view.filter[i] = { col: id, op: defaultOp(next.type), value: "" }));
-          draw();
-        });
-        const ops = new DropdownComponent(line);
-        for (const op of OPS_BY_TYPE[col.type]) ops.addOption(op, OP_LABELS[op]);
-        ops.setValue(rule.op).onChange((op) => {
-          this.change(() => (this.table.view.filter[i]!.op = op as typeof rule.op));
-          draw();
-        });
-        if (!VALUELESS_OPS.includes(rule.op)) this.filterValue(line, col, rule.value, i);
-        this.removeButton(line, () => {
-          this.change(() => this.table.view.filter.splice(i, 1));
-          draw();
-        });
-      });
-      const first = this.table.columns[0];
-      if (first) {
-        this.addLine(pop.el, "Add a filter", () => {
-          this.change(() => this.table.view.filter.push({ col: first.id, op: defaultOp(first.type), value: "" }));
-          draw();
-        });
-      }
-    };
-    draw();
-  }
-
-  private filterValue(line: HTMLElement, col: Column, value: string, i: number) {
-    const set = (v: string) => this.change(() => (this.table.view.filter[i]!.value = v));
-    if (col.type === "tags") {
-      const d = new DropdownComponent(line).addOption("", "Choose a tag…");
-      for (const o of col.options) d.addOption(o.id, o.name || "Untitled");
-      d.setValue(value).onChange(set);
-    } else if (col.type === "date") {
-      const input = line.createEl("input", { type: "date", cls: "odd-table-rule-date" });
-      input.value = value;
-      input.addEventListener("change", () => set(input.value));
-    } else {
-      const t = new TextComponent(line).setPlaceholder("Value").setValue(value);
-      t.inputEl.addClass("odd-table-rule-text");
-      t.onChange(debounce((v: string) => set(v), 250, true));
-    }
   }
 
   // ---------- editing cells ----------
@@ -1046,13 +753,13 @@ export class TableView extends TextFileView implements HoverParent {
     if (!row || !col || !td) return;
     switch (col.type) {
       case "text":
-        return this.editText(td, row, col);
+        return editText(this.host, td, row, col);
       case "longtext":
-        return this.editLongText(td, row, col);
+        return editLongText(this.host, td, row, col);
       case "tags":
-        return this.editTags(td, row, col);
+        return void new TagPicker(this.host, td, row, col);
       case "date":
-        return this.editDate(td, row, col);
+        return editDate(this.host, td, row, col);
       case "checkbox":
         return this.setValue(row.id, col.id, row.cells[col.id] !== true);
     }
@@ -1078,350 +785,47 @@ export class TableView extends TextFileView implements HoverParent {
     if (row && col && td) this.renderCell(td, row, col);
   }
 
-  /**
-   * The cell Enter (down), Shift+Enter (up), Tab (right) and Shift+Tab (left) go to, in the order
-   * shown. Tab skips checkboxes and wraps to the next / previous row. Worked out before saving
-   * the current cell, since saving may move its row (sorted or grouped tables).
-   */
-  private neighbour(rowId: string, colId: string, move: Move): CellRef | null {
-    const r = this.order.indexOf(rowId);
-    if (r < 0) return null;
-    if (move === "up" || move === "down") {
-      const next = this.order[r + (move === "down" ? 1 : -1)];
-      return next ? { row: next, col: colId } : null;
-    }
-    const cols = this.table.columns.filter((c) => TABBABLE.includes(c.type) || c.id === colId);
-    const c = cols.findIndex((x) => x.id === colId);
-    const dir = move === "right" ? 1 : -1;
-    const sameRow = cols[c + dir];
-    if (sameRow && sameRow.id !== colId) return { row: rowId, col: sameRow.id };
-    const nextRow = this.order[r + dir];
-    const wrapCols = cols.filter((x) => TABBABLE.includes(x.type));
-    const wrapCol = dir === 1 ? wrapCols[0] : wrapCols[wrapCols.length - 1];
-    return nextRow && wrapCol ? { row: nextRow, col: wrapCol.id } : null;
-  }
-
   private goTo(target: CellRef | null) {
     if (!target) return;
     this.cellEls.get(cellKey(target.row, target.col))?.scrollIntoView({ block: "nearest", inline: "nearest" });
     this.startEdit(target.row, target.col);
   }
 
-  /** Enter / Tab handling shared by the inline editors. Returns true if the key was a move. */
-  private moveKey(e: KeyboardEvent, rowId: string, colId: string, finish: (commit: boolean) => void): boolean {
-    let move: Move | null = null;
-    if (e.key === "Enter") move = e.shiftKey ? "up" : "down";
-    else if (e.key === "Tab") move = e.shiftKey ? "left" : "right";
-    if (!move) return false;
-    e.preventDefault();
-    const target = this.neighbour(rowId, colId, move);
-    finish(true);
-    this.goTo(target);
-    return true;
-  }
-
-  private editText(td: HTMLElement, row: Row, col: Column) {
-    const key = cellKey(row.id, col.id);
-    const original = typeof row.cells[col.id] === "string" ? (row.cells[col.id] as string) : "";
-    td.empty();
-    td.addClass("is-editing");
-    const input = td.createEl("input", { type: "text", cls: "odd-table-input" });
-    input.value = original;
-    const suggest = new LinkSuggest(this.app, input, () => this.file?.path ?? "");
-    let done = false;
-    const finish = (commit: boolean) => {
-      if (done) return;
-      done = true;
-      suggest.close();
-      this.endEdit(key);
-      const value = input.value.trim();
-      if (commit && value !== original) this.setValue(row.id, col.id, value);
-      else this.settle(() => this.redrawCell(row.id, col.id));
-    };
-    this.editing = { key, finish };
-    input.addEventListener("keydown", (e) => {
-      if (e.isComposing || this.moveKey(e, row.id, col.id, finish)) return;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        finish(false);
-      }
-    });
-    input.addEventListener("blur", () => finish(true));
-    input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
-  }
-
-  private editLongText(td: HTMLElement, row: Row, col: Column) {
-    const key = cellKey(row.id, col.id);
-    const original = typeof row.cells[col.id] === "string" ? (row.cells[col.id] as string) : "";
-    td.addClass("is-editing");
-    const holder: { ta?: HTMLTextAreaElement; suggest?: LinkSuggest } = {};
-    const pop = new Popover({
-      anchor: td,
-      cls: "odd-table-longtext",
-      kind: "cell",
-      placement: "over",
-      minWidth: Math.max(td.offsetWidth, 340),
-      onClose: () => {
-        holder.suggest?.close();
-        this.endEdit(key);
-        const value = (holder.ta?.value ?? original).replace(/\s+$/, "");
-        if (value !== original) this.setValue(row.id, col.id, value);
-        else this.settle(() => td.removeClass("is-editing"));
-      }
-    });
-    const ta = pop.el.createEl("textarea", { cls: "odd-table-longtext-input", attr: { placeholder: "Write here…" } });
-    holder.ta = ta;
-    ta.value = original;
-    holder.suggest = new LinkSuggest(this.app, ta, () => this.file?.path ?? "");
-    const mod = Platform.isMacOS ? "⌘" : "Ctrl";
-    pop.el.createDiv({ cls: "odd-table-longtext-hint", text: `${mod}+Enter or click outside to finish` });
-    const grow = () => {
-      ta.style.height = "auto";
-      ta.style.height = `${Math.min(ta.scrollHeight + 2, 420)}px`;
-    };
-    ta.addEventListener("input", grow);
-    ta.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault();
-        pop.close();
-      } else if (e.key === "Tab") {
-        e.preventDefault();
-        const target = this.neighbour(row.id, col.id, e.shiftKey ? "left" : "right");
-        pop.close();
+  /** What the menus, the Sort / Filter panels and the cell editors work with (see their `*Host` types). */
+  private makeHost(): MenuHost & TagPickerHost {
+    // Getters, so the menus and editors always see the current table (it's replaced on undo and reload).
+    const view = this;
+    return {
+      get app() {
+        return view.app;
+      },
+      get table() {
+        return view.table;
+      },
+      get file() {
+        return view.file;
+      },
+      change: (fn) => this.change(fn),
+      editColumn: (colId) => this.editColumn(colId),
+      newColumn: (index) => this.newColumn(index),
+      insertRow: (index, g) => this.insertRow(index, g),
+      openFilters: () => {
+        const tool = this.contentEl.querySelector<HTMLElement>('.odd-table-tool[data-kind="filter"]');
+        if (tool) openFilterPopover(this.host, tool);
+      },
+      sourcePath: () => this.file?.path ?? "",
+      editing: (e) => (this.editing = e),
+      endEdit: (key) => this.endEdit(key),
+      settle: (fallback) => this.settle(fallback),
+      setValue: (rowId, colId, value) => this.setValue(rowId, colId, value),
+      redrawCell: (rowId, colId) => this.redrawCell(rowId, colId),
+      moveTo: (rowId, colId, move, close) => {
+        // Worked out before closing: saving may move the row (sorted or grouped tables).
+        const target = neighbour(this.order, this.table.columns, rowId, colId, move);
+        close();
         this.goTo(target);
       }
-    });
-    this.editing = {
-      key,
-      finish: (commit) => {
-        if (!commit) ta.value = original;
-        pop.close();
-      }
     };
-    grow();
-    pop.place();
-    ta.focus();
-    ta.setSelectionRange(ta.value.length, ta.value.length);
-  }
-
-  private editTags(td: HTMLElement, row: Row, col: Column) {
-    const key = cellKey(row.id, col.id);
-    const before = Array.isArray(row.cells[col.id]) ? [...(row.cells[col.id] as string[])] : [];
-    let selected = [...before];
-    const created: TagOption[] = [];
-    const options = () => [...col.options, ...created];
-    let cancelled = false;
-    td.addClass("is-editing");
-
-    const pop = new Popover({
-      anchor: td,
-      cls: "odd-table-tag-picker",
-      kind: "cell",
-      placement: "over",
-      minWidth: Math.max(td.offsetWidth, 260),
-      onClose: () => {
-        this.endEdit(key);
-        const same = selected.length === before.length && selected.every((id, i) => before[i] === id);
-        const added = created.filter((o) => selected.includes(o.id));
-        if (cancelled || (same && !added.length)) {
-          this.settle(() => td.removeClass("is-editing"));
-          return;
-        }
-        if (!added.length) return this.setValue(row.id, col.id, selected);
-        this.change(() => {
-          const c = findColumn(this.table, col.id);
-          const r = findRow(this.table, row.id);
-          if (!c || !r) return;
-          c.options.push(...added);
-          setCell(r, c, selected);
-        });
-      }
-    });
-
-    const top = pop.el.createDiv({ cls: "odd-table-tag-top" });
-    const pills = top.createDiv({ cls: "odd-table-tag-chosen" });
-    const input = top.createEl("input", {
-      type: "text",
-      cls: "odd-table-tag-search",
-      attr: { placeholder: col.single ? "Pick or add a tag…" : "Pick or add tags…" }
-    });
-    const list = pop.el.createDiv({ cls: "odd-table-tag-list" });
-
-    type Item = { kind: "option"; opt: TagOption } | { kind: "create"; name: string };
-    let items: Item[] = [];
-    let active = 0;
-
-    const drawPills = () => {
-      pills.empty();
-      for (const id of selected) {
-        const opt = options().find((o) => o.id === id);
-        if (!opt) continue;
-        const pill = createPill(pills, opt);
-        const x = pill.createSpan({ cls: "odd-table-pill-remove", attr: { "aria-label": "Remove" } });
-        setIcon(x, "x");
-        x.addEventListener("mousedown", (e) => {
-          e.preventDefault();
-          selected = selected.filter((s) => s !== id);
-          drawPills();
-          drawList();
-        });
-      }
-    };
-    const highlight = () => {
-      list
-        .querySelectorAll(".odd-table-tag-item.is-choice")
-        .forEach((el, i) => el.toggleClass("is-selected", i === active));
-    };
-    const drawList = () => {
-      list.empty();
-      const q = input.value.trim();
-      const ql = q.toLowerCase();
-      items = options()
-        .filter((o) => !ql || o.name.toLowerCase().includes(ql))
-        .map((opt) => ({ kind: "option" as const, opt }));
-      if (q && !options().some((o) => o.name.toLowerCase() === ql)) items.push({ kind: "create", name: q });
-      active = Math.min(active, Math.max(0, items.length - 1));
-      if (!items.length) {
-        list.createDiv({
-          cls: "odd-table-tag-hint",
-          text: options().length ? "No tag matches." : "No tags yet: type one."
-        });
-      }
-      items.forEach((it, i) => {
-        const el = list.createDiv({ cls: "odd-table-tag-item is-choice" });
-        if (it.kind === "create") {
-          el.createSpan({ cls: "odd-table-tag-add", text: "Add" });
-          createPill(el, { name: it.name, color: nextTagColor(options()) });
-        } else {
-          createPill(el, it.opt);
-          if (selected.includes(it.opt.id)) setIcon(el.createSpan({ cls: "odd-table-tag-check" }), "check");
-        }
-        el.addEventListener("mousedown", (e) => {
-          e.preventDefault();
-          choose(it);
-        });
-        el.addEventListener("mousemove", () => {
-          if (active !== i) {
-            active = i;
-            highlight();
-          }
-        });
-      });
-      highlight();
-      const edit = list.createDiv({ cls: "odd-table-tag-item odd-table-tag-edit" });
-      setIcon(edit.createSpan({ cls: "odd-table-tag-edit-icon" }), "pencil");
-      edit.createSpan({ text: "Edit tags…" });
-      edit.addEventListener("mousedown", (e) => {
-        e.preventDefault();
-        pop.close();
-        this.editColumn(col.id);
-      });
-    };
-    const choose = (it: Item) => {
-      let id: string;
-      if (it.kind === "create") {
-        const opt: TagOption = { id: newOptionId(options()), name: it.name, color: nextTagColor(options()) };
-        created.push(opt);
-        id = opt.id;
-      } else id = it.opt.id;
-      input.value = "";
-      if (col.single) {
-        selected = selected[0] === id ? [] : [id];
-        pop.close();
-        return;
-      }
-      selected = selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id];
-      drawPills();
-      drawList();
-      input.focus();
-    };
-
-    input.addEventListener("input", () => {
-      active = 0;
-      drawList();
-    });
-    input.addEventListener("keydown", (e) => {
-      if (e.isComposing) return;
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        e.preventDefault();
-        if (items.length) active = (active + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
-        highlight();
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        const it = items[active];
-        if (it) choose(it);
-        else pop.close();
-      } else if (e.key === "Backspace" && !input.value && selected.length) {
-        selected = selected.slice(0, -1);
-        drawPills();
-        drawList();
-      } else if (e.key === "Tab") {
-        e.preventDefault();
-        const target = this.neighbour(row.id, col.id, e.shiftKey ? "left" : "right");
-        pop.close();
-        this.goTo(target);
-      }
-    });
-    this.editing = {
-      key,
-      finish: (commit) => {
-        if (!commit) cancelled = true;
-        pop.close();
-      }
-    };
-    drawPills();
-    drawList();
-    pop.place();
-    input.focus();
-  }
-
-  private editDate(td: HTMLElement, row: Row, col: Column) {
-    const key = cellKey(row.id, col.id);
-    const original = typeof row.cells[col.id] === "string" ? (row.cells[col.id] as string) : "";
-    td.empty();
-    td.addClass("is-editing");
-    const wrap = td.createDiv({ cls: "odd-table-date-edit" });
-    const input = wrap.createEl("input", { type: "date", cls: "odd-table-input" });
-    input.value = original;
-    const clear = wrap.createDiv({ cls: "odd-table-date-clear clickable-icon", attr: { "aria-label": "Clear" } });
-    setIcon(clear, "x");
-    let done = false;
-    let lastKey = 0;
-    const finish = (commit: boolean) => {
-      if (done) return;
-      done = true;
-      this.endEdit(key);
-      if (commit && input.value !== original) this.setValue(row.id, col.id, input.value || undefined);
-      else this.settle(() => this.redrawCell(row.id, col.id));
-    };
-    this.editing = { key, finish };
-    clear.addEventListener("mousedown", (e) => {
-      e.preventDefault();
-      input.value = "";
-      finish(true);
-    });
-    input.addEventListener("keydown", (e) => {
-      lastKey = Date.now();
-      if (this.moveKey(e, row.id, col.id, finish)) return;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        finish(false);
-      }
-    });
-    // A day picked in the calendar (not typed) is final.
-    input.addEventListener("change", () => {
-      if (input.value && Date.now() - lastKey > 300) finish(true);
-    });
-    input.addEventListener("blur", () => finish(true));
-    input.focus();
-    try {
-      input.showPicker();
-    } catch {
-      // not allowed without a user gesture in some cases; typing still works
-    }
   }
 }
 

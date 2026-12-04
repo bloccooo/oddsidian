@@ -27,6 +27,9 @@ import { GitSyncView, VIEW_TYPE } from "./view";
 
 /** Device-local storage key of the conflict session (never in the committed data.json). */
 const SESSION_KEY = "odd-git-sync:conflicts";
+/** Another plugin's push waits for a running sync up to 30 s (60 × 0.5 s), then gives up. */
+const BUSY_WAIT_TRIES = 60;
+const BUSY_WAIT_STEP_MS = 500;
 
 interface ExclusiveOptions {
   /** On conflicts: enter conflict mode (default) or only say the change is saved locally. */
@@ -48,6 +51,8 @@ export default class GitSyncPlugin extends Plugin {
   private fetchTimer: number | null = null;
   /** Counts `refresh()` calls, so an older one finishing late doesn't overwrite a newer state. */
   private refreshRun = 0;
+  /** Why the last refresh couldn't read the repository, if it couldn't. */
+  private refreshError: GitSyncError | null = null;
   /** Conflict mode: files to resolve and the choices so far. Syncing is paused while active. */
   session!: ConflictSession;
   /** Other plugins' pushes asked for during conflict mode, sent after Finish or Cancel. */
@@ -395,7 +400,7 @@ export default class GitSyncPlugin extends Plugin {
    */
   async oddPushFiles(paths: string[], message: string): Promise<boolean> {
     if (this.session.active) return this.queuePush(paths, message);
-    for (let i = 0; this.busy && i < 60; i++) await sleep(500);
+    for (let i = 0; this.busy && i < BUSY_WAIT_TRIES; i++) await sleep(BUSY_WAIT_STEP_MS);
     if (this.session.active) return this.queuePush(paths, message);
     if (this.busy) {
       this.notBusy();
@@ -557,14 +562,19 @@ export default class GitSyncPlugin extends Plugin {
     if (this.busy) return this.render();
     // Refreshes can overlap (file events, window focus, end of a sync): only the latest counts.
     const run = ++this.refreshRun;
-    let state: RepoState | null;
+    let state: RepoState | null = null;
+    let error: GitSyncError | null = null;
     try {
       state = await this.repo.state();
-    } catch {
-      state = null;
+    } catch (e) {
+      error = e instanceof GitSyncError ? e : new GitSyncError(String(e));
     }
     if (run !== this.refreshRun) return;
     this.state = state;
+    // Show why the file list is empty (git missing, broken repo…), without hiding a failed sync's error.
+    if (error && !this.lastError) this.lastError = error;
+    else if (!error && this.lastError === this.refreshError) this.lastError = null;
+    this.refreshError = error;
     this.render();
   }
 

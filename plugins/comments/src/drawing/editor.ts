@@ -441,8 +441,16 @@ export class DrawSession {
     }
     this.posting = true;
     this.refreshButtons();
-    const ok = await this.host.post(this.path, this.drawing(), this.message.value.trim());
-    this.posting = false;
+    let ok = false;
+    try {
+      ok = await this.host.post(this.path, this.drawing(), this.message.value.trim());
+    } catch (e) {
+      // Keep the drawing on screen so it can be posted again.
+      console.error("[odd-comments]", e);
+      new Notice(`Couldn't post your drawing: ${e instanceof Error ? e.message : String(e)}`, 10_000);
+    } finally {
+      this.posting = false;
+    }
     if (ok) this.end();
     else this.refreshButtons();
   }

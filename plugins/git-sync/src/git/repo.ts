@@ -82,8 +82,8 @@ export class GitRepo {
    * once in the same repo fight over its lock files (`index.lock`, `refs/…lock`) and fail:
    * e.g. the background fetch while Sync fetches, or the status refresh while Sync commits.
    */
-  run(args: string[], timeoutMs?: number): Promise<GitResult> {
-    const next = this.queue.then(() => this.spawn(args, timeoutMs));
+  run(args: string[], timeoutMs?: number, input?: string): Promise<GitResult> {
+    const next = this.queue.then(() => this.spawn(args, timeoutMs, input));
     this.queue = next.catch(() => undefined);
     return next;
   }
@@ -96,14 +96,14 @@ export class GitRepo {
     return this.spawn(["--no-optional-locks", ...args]);
   }
 
-  private spawn(args: string[], timeoutMs?: number): Promise<GitResult> {
+  private spawn(args: string[], timeoutMs?: number, input?: string): Promise<GitResult> {
     // Identity on every call: rebases rewrite commits and need a committer too.
-    return runGit(this.gitBinary().trim() || "git", this.cwd, [...this.authorArgs(), ...args], { timeoutMs });
+    return runGit(this.gitBinary().trim() || "git", this.cwd, [...this.authorArgs(), ...args], { timeoutMs, input });
   }
 
   /** Run and throw a friendly error on failure. */
-  private async must(action: string, args: string[], timeoutMs?: number): Promise<string> {
-    const r = await this.run(args, timeoutMs);
+  private async must(action: string, args: string[], timeoutMs?: number, input?: string): Promise<string> {
+    const r = await this.run(args, timeoutMs, input);
     if (r.code !== 0) throw explainGitFailure(action, r.stderr || r.stdout);
     return r.stdout;
   }
@@ -271,11 +271,16 @@ export class GitRepo {
   async aheadBehind(): Promise<{ ahead: number; behind: number }> {
     if (!(await this.hasRef("HEAD"))) return { ahead: 0, behind: 0 };
     if (!(await this.hasRef(UPSTREAM))) {
-      const n = await this.run(["rev-list", "--count", "HEAD"]);
-      return { ahead: Number(n.stdout.trim()) || 0, behind: 0 };
+      const n = await this.must("count your saved changes", ["rev-list", "--count", "HEAD"]);
+      return { ahead: Number(n.trim()) || 0, behind: 0 };
     }
-    const r = await this.run(["rev-list", "--left-right", "--count", `HEAD...${UPSTREAM}`]);
-    const [ahead, behind] = r.stdout.trim().split(/\s+/).map(Number);
+    const out = await this.must("compare with teammates' changes", [
+      "rev-list",
+      "--left-right",
+      "--count",
+      `HEAD...${UPSTREAM}`
+    ]);
+    const [ahead, behind] = out.trim().split(/\s+/).map(Number);
     return { ahead: ahead || 0, behind: behind || 0 };
   }
 
@@ -409,8 +414,14 @@ export class GitRepo {
     const lfs = new Set<string>();
     if (!paths.length) return lfs;
     // `-z` output: path NUL attribute NUL value NUL, repeated.
-    const r = await this.run(["check-attr", "-z", "filter", "--", ...paths]);
-    const parts = r.stdout.split("\0");
+    // Failing loudly: guessing "not LFS" would treat pictures as text when combining versions.
+    const out = await this.must(
+      "check which files use Git LFS",
+      ["check-attr", "--stdin", "-z", "filter"],
+      undefined,
+      nulList(paths)
+    );
+    const parts = out.split("\0");
     for (let i = 0; i + 2 < parts.length; i += 3) if (parts[i + 2] === "lfs") lfs.add(parts[i]!);
     return lfs;
   }
@@ -616,10 +627,10 @@ export class GitRepo {
     await this.checkAuthor();
     const msg = message.trim() || "edits";
     if (paths) {
-      await this.must("prepare the file", ["add", "-A", "--", ...paths]);
-      const staged = await this.run(["diff", "--cached", "--quiet", "--", ...paths]);
-      if (staged.code === 0) return false;
-      await this.must("save your changes", ["commit", "-m", msg, "--only", "--", ...paths]);
+      const spec = pathspec(paths);
+      await this.must("prepare the file", ["add", "-A", ...spec.args], undefined, spec.input);
+      if (!(await this.hasStaged(paths))) return false;
+      await this.must("save your changes", ["commit", "-m", msg, "--only", ...spec.args], undefined, spec.input);
     } else {
       await this.must("prepare your changes", ["add", "-A"]);
       const staged = await this.run(["diff", "--cached", "--quiet"]);
@@ -627,6 +638,13 @@ export class GitRepo {
       await this.must("save your changes", ["commit", "-m", msg]);
     }
     return true;
+  }
+
+  /** Whether any of these paths (files or folders) has staged changes. */
+  private async hasStaged(paths: string[]): Promise<boolean> {
+    const out = await this.must("prepare the file", ["diff", "--cached", "--name-only", "--no-renames", "-z"]);
+    const staged = out.split("\0").filter(Boolean);
+    return paths.some((p) => staged.some((s) => s === p || s.startsWith(`${p.replace(/\/$/, "")}/`)));
   }
 
   // ---------------------------------------------------------------- user actions
@@ -697,6 +715,24 @@ export class GitRepo {
     const pushed = await this.pushWithRetry();
     return { pulled, pushed, summary: `Pushed ${what}.` };
   }
+}
+
+/** Paths as git reads them from standard input with `-z`/`--pathspec-file-nul`. */
+function nulList(paths: string[]): string {
+  return paths.map((p) => `${p}\0`).join("");
+}
+
+/**
+ * Command lines have a length limit (about 32,000 characters on Windows): beyond this, paths
+ * go through standard input instead. Short lists stay on the command line, which works with
+ * every git (`--pathspec-from-file` needs git 2.26+).
+ */
+const MAX_PATHS_ON_COMMAND_LINE = 8000;
+
+function pathspec(paths: string[]): { args: string[]; input?: string } {
+  const length = paths.reduce((n, p) => n + p.length + 1, 0);
+  if (length <= MAX_PATHS_ON_COMMAND_LINE) return { args: ["--", ...paths] };
+  return { args: ["--pathspec-from-file=-", "--pathspec-file-nul"], input: nulList(paths) };
 }
 
 function syncSummary(pulled: number, pushed: number): string {

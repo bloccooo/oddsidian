@@ -12,6 +12,8 @@ export interface ExecOptions {
   timeoutMs?: number;
   /** Extra environment variables. */
   env?: Record<string, string>;
+  /** Sent to git's standard input (e.g. a long list of paths). */
+  input?: string;
 }
 
 /**
@@ -30,7 +32,7 @@ function augmentedPath(): string {
 /** Run git and never throw on a non-zero exit: callers inspect `code`. */
 export function runGit(gitBinary: string, cwd: string, args: string[], opts: ExecOptions = {}): Promise<GitResult> {
   return new Promise((resolve) => {
-    execFile(
+    const child = execFile(
       gitBinary,
       args,
       {
@@ -60,5 +62,8 @@ export function runGit(gitBinary: string, cwd: string, args: string[], opts: Exe
         resolve({ code, stdout: String(stdout), stderr: String(stderr) });
       }
     );
+    // git may exit before reading everything (an error): that's reported through its exit code.
+    child.stdin?.on("error", () => undefined);
+    if (opts.input !== undefined) child.stdin?.end(opts.input);
   });
 }

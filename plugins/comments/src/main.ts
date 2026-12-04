@@ -1,6 +1,5 @@
 import { isCommentPath } from "@oddsidian/shared";
 import {
-  type App,
   type Editor,
   type EventRef,
   FileView,
@@ -8,52 +7,37 @@ import {
   Menu,
   Notice,
   Plugin,
-  PluginSettingTab,
-  Setting,
   TFile,
   type View,
-  type WorkspaceLeaf,
-  debounce,
-  setIcon
+  debounce
 } from "obsidian";
 import {
   type CanvasNode,
-  backgroundPoint,
   canvasLeaves,
   canvasOf,
   decorateCanvas,
-  focusNode,
-  focusPoint,
   renderPins,
   nodeText,
   selectedNode,
   setNodeText
 } from "./canvas";
-import { COMMENTS_CHANGED, COMMENT_THREAD_OPENED, type CommentsApi } from "@oddsidian/shared/comments";
+import { COMMENTS_CHANGED, type CommentsApi } from "@oddsidian/shared/comments";
 import { identityApi, personDisplay } from "@oddsidian/shared/identity";
-import {
-  callPlugins,
-  isFileListMenu,
-  loadLocal,
-  settingsHowItWorks,
-  settingsIntro,
-  settingsSection,
-  singleLeaf
-} from "@oddsidian/shared/obsidian";
-import { askName, compose } from "./compose";
-import { DrawingOverlays, IMAGE_VIEW_TYPE } from "./drawing/overlay";
-import { type Drawing, isDrawable } from "./drawing/shapes";
+import { callPlugins, isFileListMenu } from "@oddsidian/shared/obsidian";
+import { Authors, authorFields } from "./author";
+import { hookCanvasBackgroundMenu } from "./canvas-menu";
+import { NewThreads, withMentions } from "./create";
+import { DrawingOverlays } from "./drawing/overlay";
+import type { Drawing } from "./drawing/shapes";
 import { commentMarkers, type MarkerHost, refreshEditorView } from "./editor";
+import { HeaderActions } from "./header-actions";
+import { type PanelOptions, jumpTo, openPanel, showFile } from "./navigate";
 import { refreshRenderedBadges, renderMarkers } from "./reading";
+import { CommentsSettingTab } from "./settings";
 import { type Adapter, ThreadStore } from "./store";
 import {
-  appendMarker,
   canvasNodeWithMarker,
   editCanvasNodeText,
-  findMarkers,
-  encodeMentions,
-  makeQuote,
-  markerInsertion,
   mentionIds,
   mentionsAsNames,
   openMentions,
@@ -66,17 +50,21 @@ import {
   type OpenMention,
   type Thread
 } from "./thread";
-import { mentionablePeople } from "./mentions";
 import { COMMENTS_VIEW_TYPE, CommentsView } from "./view";
 
-const AUTHOR_KEY = "odd-comments:author";
+/** How often thread files are re-read (teammates' comments arriving with a sync). */
 const RESCAN_MS = 10_000;
-
-/** Who wrote a message: the name as written, plus the Odd Identity profile id when there is one. */
-interface Author {
-  author: string;
-  authorId?: string;
-}
+/** Redraws (badges, markers, pins) are grouped: many changes at once redraw once. */
+const REFRESH_DEBOUNCE_MS = 100;
+/** Looking for moved files' threads reads every note: done once things calm down after a pull. */
+const REPAIR_DEBOUNCE_MS = 2000;
+/**
+ * After opening a thread's file, other plugins switch the sidebar (Odd Files shows its File info
+ * tab for pictures, PDFs…): wait for that, then show the Comments panel on top.
+ */
+const SIDEBAR_SETTLE_MS = 150;
+/** Longest comment excerpt on a canvas pin's tooltip. */
+const PIN_LABEL_CHARS = 80;
 
 interface EditorWithCm {
   cm?: unknown;
@@ -84,15 +72,25 @@ interface EditorWithCm {
 
 export default class CommentsPlugin extends Plugin implements MarkerHost {
   store!: ThreadStore;
+  private authors!: Authors;
+  private create!: NewThreads;
   private drawings!: DrawingOverlays;
-  private headerActions = new Map<FileView, HTMLElement>();
+  private headerActions!: HeaderActions;
   private ribbon!: HTMLElement;
   private ribbonBadge!: HTMLElement;
-  private readonly refreshSoon = debounce(() => this.refreshUi(), 100, true);
-  private readonly repairSoon = debounce(() => void this.repairOrphans(), 2000, true);
+  private readonly refreshSoon = debounce(() => this.refreshUi(), REFRESH_DEBOUNCE_MS, true);
+  private readonly repairSoon = debounce(() => void this.repairOrphans(), REPAIR_DEBOUNCE_MS, true);
 
   override async onload() {
     this.store = new ThreadStore(this.app.vault.adapter as unknown as Adapter);
+    this.authors = new Authors(this.app);
+    this.create = new NewThreads({
+      app: this.app,
+      store: this.store,
+      authors: this.authors,
+      drawings: () => this.drawings,
+      openPanel: (opts) => this.openPanel(opts)
+    });
     this.drawings = new DrawingOverlays({
       app: this.app,
       drawingsFor: (path) =>
@@ -101,10 +99,15 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
           .filter((t) => !t.resolved && t.drawing)
           .sort((a, b) => a.created.localeCompare(b.created))
           .map((t) => ({ id: t.id, drawing: t.drawing! })),
-      postDrawing: (path, drawing, text) => this.postDrawing(path, drawing, text)
+      postDrawing: (path, drawing, text) => this.create.postDrawing(path, drawing, text)
     });
+    this.headerActions = new HeaderActions(
+      this.app,
+      (path) => this.store.forFile(path).filter((t) => !t.resolved).length,
+      (view) => void this.onHeaderAction(view)
+    );
     this.registerView(COMMENTS_VIEW_TYPE, (leaf) => new CommentsView(leaf, this));
-    this.addSettingTab(new CommentsSettingTab(this.app, this));
+    this.addSettingTab(new CommentsSettingTab(this.app, this, this.authors));
 
     this.registerEditorExtension(commentMarkers(this));
     this.registerMarkdownPostProcessor((el) => renderMarkers(el, this));
@@ -150,8 +153,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
 
   override onunload() {
     this.drawings.destroy();
-    for (const el of this.headerActions.values()) el.remove();
-    this.headerActions.clear();
+    this.headerActions.destroy();
     for (const el of Array.from(document.querySelectorAll(".odd-comment-node-badge, .odd-comment-pins"))) {
       el.remove();
     }
@@ -172,9 +174,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     const t = this.store.get(id);
     if (!t) return;
     await this.jumpTo(t, true);
-    // Other plugins react to the file opening by switching the sidebar (Odd Files shows its File
-    // info tab for pictures, PDFs…): let them, then show the panel on top.
-    await new Promise((r) => window.setTimeout(r, 150));
+    await new Promise((r) => window.setTimeout(r, SIDEBAR_SETTLE_MS));
     await this.openPanel({ thread: id });
   }
 
@@ -230,11 +230,6 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     };
   }
 
-  /** "@Ada" typed in a box → `<@ada-k3f9>` stored. */
-  private encode(text: string): string {
-    return encodeMentions(text, mentionablePeople(this.app));
-  }
-
   // ------------------------------------------------------------ identity
 
   /** Odd Identity calls this when a profile changes: redraw names and badges. */
@@ -244,36 +239,11 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
 
   /** Name typed in this plugin. Only used when Odd Identity isn't installed. */
   get localName(): string {
-    return loadLocal(this.app, AUTHOR_KEY, "").trim();
+    return this.authors.localName;
   }
 
   set localName(name: string) {
-    this.app.saveLocalStorage(AUTHOR_KEY, name.trim());
-  }
-
-  /** The person commenting on this device, or null if we don't know yet. */
-  private currentAuthor(): Author | null {
-    const api = identityApi(this.app);
-    if (api) {
-      const me = api.me();
-      return me ? { author: me.name, authorId: me.id } : null;
-    }
-    const name = this.localName;
-    return name ? { author: name } : null;
-  }
-
-  /** The current author, asking who they are (Odd Identity's setup, else just a name) if needed. */
-  private async ensureAuthor(): Promise<Author | null> {
-    const known = this.currentAuthor();
-    if (known) return known;
-    const api = identityApi(this.app);
-    if (api) {
-      const me = await api.setUp();
-      return me ? { author: me.name, authorId: me.id } : null;
-    }
-    const name = await askName(this.app);
-    if (name) this.localName = name;
-    return name ? { author: name } : null;
+    this.authors.localName = name;
   }
 
   // ------------------------------------------------------------ commands & menus
@@ -363,210 +333,30 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
         );
       })
     );
-    this.hookCanvasBackgroundMenu();
+    hookCanvasBackgroundMenu(this, (spot) => void this.create.commentOnSpot(spot.file, spot.x, spot.y));
   }
 
-  /** A right-click on empty canvas space, waiting for its menu (Obsidian's, or ours). */
-  private pendingSpot: { view: View; file: TFile; x: number; y: number } | null = null;
+  // ------------------------------------------------------------ creating threads (public: the panel and Odd Tables use these)
 
-  /**
-   * Right-click on empty canvas space → "Add comment here". There's no Obsidian event for that
-   * menu, so: a capture listener notes the spot, and the next menu shown gets the item (if
-   * Obsidian shows none, we show one with just our item).
-   */
-  private hookCanvasBackgroundMenu() {
-    const onContextMenu = (e: MouseEvent) => {
-      this.pendingSpot = null;
-      const target = e.target;
-      if (!(target instanceof Node)) return;
-      const view = this.app.workspace.getLeavesOfType("canvas").find((l) => l.view.containerEl.contains(target))?.view;
-      const file = view instanceof FileView ? view.file : null;
-      if (!view || !file) return;
-      const p = backgroundPoint(view, e);
-      if (!p) return;
-      const spot = { view, file, ...p };
-      this.pendingSpot = spot;
-      window.setTimeout(() => {
-        if (this.pendingSpot !== spot) return;
-        this.pendingSpot = null;
-        const menu = new Menu();
-        this.addSpotItem(menu, spot);
-        menu.showAtMouseEvent(e);
-      }, 30);
-    };
-    this.registerDomEvent(document, "contextmenu", onContextMenu, { capture: true });
-    this.registerEvent(
-      this.app.workspace.on("window-open", (w) =>
-        this.registerDomEvent(w.doc, "contextmenu", onContextMenu, { capture: true })
-      )
-    );
-
-    type Show = (this: Menu, ...args: unknown[]) => unknown;
-    const proto = Menu.prototype as unknown as Record<string, Show | undefined>;
-    const take = (menu: Menu) => {
-      const spot = this.pendingSpot;
-      if (!spot) return;
-      this.pendingSpot = null;
-      this.addSpotItem(menu, spot);
-    };
-    for (const name of ["showAtMouseEvent", "showAtPosition"]) {
-      const original = proto[name];
-      if (typeof original !== "function") continue;
-      const patched: Show = function (...args) {
-        take(this);
-        return original.apply(this, args);
-      };
-      proto[name] = patched;
-      this.register(() => {
-        if (proto[name] === patched) proto[name] = original;
-      });
-    }
+  commentOnSelection(editor: Editor, file: TFile) {
+    return this.create.commentOnSelection(editor, file);
   }
 
-  private addSpotItem(menu: Menu, spot: { view: View; file: TFile; x: number; y: number }) {
-    menu.addItem((item) =>
-      item
-        .setTitle("Add comment here")
-        .setIcon("message-square-plus")
-        .onClick(() => void this.commentOnSpot(spot.file, spot.x, spot.y))
-    );
+  commentOnFile(file: TFile) {
+    return this.create.commentOnFile(file);
   }
 
-  // ------------------------------------------------------------ creating threads
-
-  private async startThread(
-    title: string,
-    quote: string | undefined,
-    canDraw = false
-  ): Promise<({ text: string; draw?: boolean } & Author) | null> {
-    let known = this.currentAuthor();
-    // With Odd Identity, set up the profile first; without it, the compose window asks a name.
-    if (!known && identityApi(this.app)) {
-      known = await this.ensureAuthor();
-      if (!known) return null;
-    }
-    const r = await compose(this.app, { title, quote, askName: !known, canDraw });
-    if (!r) return null;
-    if (r.name) {
-      this.localName = r.name;
-      known = { author: r.name };
-    }
-    return { text: r.text, ...(r.draw ? { draw: true } : {}), ...(known ?? { author: "" }) };
+  drawOnFile(file: TFile, text = "") {
+    return this.create.drawOnFile(file, text);
   }
 
-  private newThread(path: string, first: { text: string } & Author, extra: Partial<Thread>): Thread {
-    const now = new Date().toISOString();
-    return {
-      id: this.store.newId(),
-      path,
-      anchor: "file",
-      created: now,
-      messages: [withMentions({ ...authorFields(first), at: now, text: this.encode(first.text) })],
-      ...extra
-    };
-  }
-
-  /** A marker after the selection (or at the end of the cursor's line), in a note or a canvas text card. */
-  async commentOnSelection(editor: Editor, file: TFile) {
-    const from = editor.posToOffset(editor.getCursor("from"));
-    const to = editor.posToOffset(editor.getCursor("to"));
-    const quote = makeQuote(from === to ? editor.getLine(editor.getCursor("to").line) : editor.getSelection());
-    // In a canvas, remember which card is being edited, to jump back to it.
-    const node = file.extension === "canvas" ? selectedNode(this.app.workspace.getActiveViewOfType(FileView)) : null;
-
-    const first = await this.startThread("Add comment", quote);
-    if (!first) return;
-    const thread = this.newThread(file.path, first, {
-      anchor: "marker",
-      ...(quote ? { quote } : {}),
-      ...(node ? { node: node.id } : {})
-    });
-    await this.store.save(thread);
-    // The text may have changed while the box was open: place the marker on the current text.
-    const current = editor.getValue();
-    const ins = markerInsertion(current, Math.min(from, current.length), Math.min(to, current.length), thread.id);
-    editor.replaceRange(ins.insert, editor.offsetToPos(ins.at));
-    await this.openPanel({ thread: thread.id });
-  }
-
-  async commentOnFile(file: TFile) {
-    const first = await this.startThread(
-      file.extension === "md" ? "Comment on this note" : "Comment on this file",
-      file.name,
-      isDrawable(file.extension)
-    );
-    if (!first) return;
-    if (first.draw) {
-      await this.drawOnFile(file, first.text);
-      return;
-    }
-    const thread = this.newThread(file.path, first, { anchor: "file" });
-    await this.store.save(thread);
-    await this.openPanel({ thread: thread.id });
-  }
-
-  /** Opens the picture (if it isn't already) and starts drawing on it; `text` prefills the message. */
-  async drawOnFile(file: TFile, text = "") {
-    if (!isDrawable(file.extension)) return;
-    // Ask who's drawing now, not after the drawing's done.
-    if (!(await this.ensureAuthor())) return;
-    let leaf = this.leafShowing(file);
-    if (!leaf) {
-      leaf = this.app.workspace.getLeaf(false);
-      await leaf.openFile(file);
-    }
-    this.app.workspace.setActiveLeaf(leaf, { focus: true });
-    await this.app.workspace.revealLeaf(leaf);
-    const view = leaf.view;
-    if (!(view instanceof FileView) || view.getViewType() !== IMAGE_VIEW_TYPE) {
-      new Notice("Drawing works on pictures shown in Obsidian's picture tab.");
-      return;
-    }
-    await this.drawings.begin(view, text);
-  }
-
-  /** A new thread on a picture, starting with a drawing (and maybe some text). */
-  private async postDrawing(path: string, drawing: Drawing, text: string): Promise<boolean> {
-    const author = await this.ensureAuthor();
-    if (!author) return false;
-    const thread = this.newThread(path, { text, ...author }, { anchor: "file", drawing });
-    await this.store.save(thread);
-    await this.openPanel({ thread: thread.id });
-    return true;
-  }
-
-  /** Text cards get a marker at the end of their text; other cards are remembered by id. */
-  async commentOnCard(view: View, file: TFile, node: CanvasNode) {
-    const text = nodeText(node);
-    const data = (node.getData?.() ?? {}) as { file?: string; url?: string; label?: string };
-    const quote =
-      text !== null ? makeQuote(text) : makeQuote(data.label ?? data.file?.split("/").pop() ?? data.url ?? "");
-    const first = await this.startThread("Comment on this card", quote);
-    if (!first) return;
-    const thread = this.newThread(file.path, first, { anchor: "node", node: node.id, ...(quote ? { quote } : {}) });
-    if (text !== null && setNodeText(view, node, appendMarker(nodeText(node) ?? text, thread.id))) {
-      thread.anchor = "marker";
-    }
-    await this.store.save(thread);
-    await this.openPanel({ thread: thread.id });
-  }
-
-  /** A comment pinned to a spot of a canvas (not on a card): a 💬 pin there, nothing in the file. */
-  async commentOnSpot(file: TFile, x: number, y: number) {
-    const first = await this.startThread("Comment on this spot", undefined);
-    if (!first) return;
-    const thread = this.newThread(file.path, first, { anchor: "point", x, y });
-    await this.store.save(thread);
-    await this.openPanel({ thread: thread.id });
+  commentOnCard(view: View, file: TFile, node: CanvasNode) {
+    return this.create.commentOnCard(view, file, node);
   }
 
   /** Public, for Odd Tables: a comment on one cell of a `.table` file. */
-  async commentOnTableCell(file: TFile, row: string, col: string, quote: string) {
-    const first = await this.startThread("Comment on this cell", quote || undefined);
-    if (!first) return;
-    const thread = this.newThread(file.path, first, { anchor: "cell", row, col, ...(quote ? { quote } : {}) });
-    await this.store.save(thread);
-    await this.openPanel({ thread: thread.id });
+  commentOnTableCell(file: TFile, row: string, col: string, quote: string) {
+    return this.create.commentOnTableCell(file, row, col, quote);
   }
 
   /** Public, for Odd Tables: the open comments on cells of a table file. */
@@ -582,9 +372,13 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
   async reply(id: string, text: string): Promise<boolean> {
     const t = this.store.get(id);
     if (!t) return false;
-    const author = await this.ensureAuthor();
+    const author = await this.authors.ensure();
     if (!author) return false;
-    const message = withMentions({ ...authorFields(author), at: new Date().toISOString(), text: this.encode(text) });
+    const message = withMentions({
+      ...authorFields(author),
+      at: new Date().toISOString(),
+      text: this.create.encode(text)
+    });
     const next: Thread = { ...t, messages: [...t.messages, message] };
     await this.store.save(next);
     return true;
@@ -593,7 +387,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
   async resolve(id: string) {
     const t = this.store.get(id);
     if (!t || t.resolved) return;
-    const by = this.currentAuthor();
+    const by = this.authors.current();
     try {
       await this.removeMarkerFromFile(t);
     } catch (e) {
@@ -649,85 +443,20 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     }
   }
 
-  // ------------------------------------------------------------ navigation
+  // ------------------------------------------------------------ navigation (public: the panel uses these)
 
-  async openPanel(opts: { thread?: string; all?: boolean }) {
-    const leaf = await singleLeaf(this.app, COMMENTS_VIEW_TYPE);
-    if (!leaf) return;
-    await this.app.workspace.revealLeaf(leaf);
-    const view = leaf.view;
-    if (!(view instanceof CommentsView)) return;
-    if (opts.thread) {
-      await view.focusThread(opts.thread);
-      callPlugins(this.app, COMMENT_THREAD_OPENED, opts.thread);
-    } else if (opts.all) view.showAll();
-    else await view.showPage(this.app.workspace.getActiveFile()?.path ?? null);
-  }
-
-  private leafShowing(file: TFile): WorkspaceLeaf | null {
-    let found: WorkspaceLeaf | null = null;
-    this.app.workspace.iterateRootLeaves((leaf) => {
-      if (!found && leaf.view instanceof FileView && leaf.view.file === file) found = leaf;
-    });
-    return found;
+  openPanel(opts: PanelOptions) {
+    return openPanel(this.app, opts);
   }
 
   /** Shows a file: the tab already showing it, or a new tab. */
   async openFileInTab(file: TFile) {
-    let leaf = this.leafShowing(file);
-    if (!leaf) {
-      leaf = this.app.workspace.getLeaf("tab");
-      await leaf.openFile(file);
-    }
-    this.app.workspace.setActiveLeaf(leaf, { focus: true });
-    await this.app.workspace.revealLeaf(leaf);
+    await showFile(this.app, file, true);
   }
 
   /** Opens the thread's file and shows the commented spot. `newTab`: not in the current tab. */
-  async jumpTo(t: Thread, newTab = false) {
-    const file = this.app.vault.getFileByPath(t.path);
-    if (!file) {
-      new Notice("This file isn't in the vault any more (or isn't synced yet).");
-      return;
-    }
-    let leaf = this.leafShowing(file);
-    if (!leaf) {
-      leaf = this.app.workspace.getLeaf(newTab ? "tab" : false);
-      await leaf.openFile(file);
-    }
-    this.app.workspace.setActiveLeaf(leaf, { focus: true });
-    await this.app.workspace.revealLeaf(leaf);
-    const view = leaf.view;
-
-    if (view instanceof MarkdownView) {
-      const text = view.editor.getValue();
-      const m = findMarkers(text).find((x) => x.id === t.id);
-      if (!m) return;
-      const from = view.editor.offsetToPos(m.from);
-      const to = view.editor.offsetToPos(m.to);
-      if (view.getMode() === "source") {
-        view.editor.setCursor(to);
-        view.editor.scrollIntoView({ from, to }, true);
-      } else {
-        view.setEphemeralState({ line: from.line });
-      }
-      return;
-    }
-    if (t.anchor === "cell") {
-      // Odd Tables' view shows the cell (public method on the view, if it's a table).
-      const reveal = (view as unknown as { revealCell?: unknown }).revealCell;
-      if (typeof reveal === "function") window.setTimeout(() => reveal.call(view, t.row, t.col), 50);
-      return;
-    }
-    if (canvasOf(view) && t.anchor === "point" && t.x !== undefined && t.y !== undefined) {
-      const { x, y } = t;
-      window.setTimeout(() => focusPoint(view, x, y, t.id), 50);
-      return;
-    }
-    if (canvasOf(view)) {
-      const nodeId = t.node ?? canvasNodeWithMarker(await this.app.vault.cachedRead(file), t.id);
-      if (nodeId) window.setTimeout(() => focusNode(view, nodeId), 50);
-    }
+  jumpTo(t: Thread, newTab = false) {
+    return jumpTo(this.app, t, newTab);
   }
 
   // ------------------------------------------------------------ housekeeping
@@ -767,7 +496,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
       if (leaf.view instanceof MarkdownView) refreshEditorView((leaf.view.editor as unknown as EditorWithCm).cm);
     });
     refreshRenderedBadges(this);
-    this.renderHeaderActions();
+    this.headerActions.render();
     this.drawings.refresh();
     this.decorateCanvases();
     callPlugins(this.app, COMMENTS_CHANGED);
@@ -783,7 +512,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     const m = t.messages[0];
     if (!m) return "Comment";
     const text = this.plainText(m).replace(/\s+/g, " ").trim();
-    const short = text.length > 80 ? `${text.slice(0, 79)}…` : text;
+    const short = text.length > PIN_LABEL_CHARS ? `${text.slice(0, PIN_LABEL_CHARS - 1)}…` : text;
     return `${this.authorName(m)}: ${short}`;
   }
 
@@ -831,35 +560,9 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
   }
 
   /**
-   * A comment button in the header of every open file: "💬 N" opens the panel on that page when
-   * it has open comments. Otherwise it adds a comment: on the selected text (or canvas card), else
-   * on the whole page.
+   * The header button: with open comments on the file, the panel on them. Otherwise a new
+   * comment: on the selected text (or canvas card), else on the whole file.
    */
-  private renderHeaderActions() {
-    const alive = new Set<FileView>();
-    this.app.workspace.iterateAllLeaves((leaf) => {
-      const view = leaf.view;
-      if (!(view instanceof FileView) || view.getViewType() === COMMENTS_VIEW_TYPE) return;
-      alive.add(view);
-      const count = view.file ? this.store.forFile(view.file.path).filter((t) => !t.resolved).length : 0;
-      let el = this.headerActions.get(view);
-      if (!el) {
-        el = view.addAction("message-square-plus", "Add comment", () => void this.onHeaderAction(view));
-        el.addClass("odd-comments-header-action");
-        this.headerActions.set(view, el);
-      }
-      el.toggle(Boolean(view.file));
-      el.empty();
-      setIcon(el, count ? "message-square" : "message-square-plus");
-      if (count) el.createSpan({ cls: "odd-comments-header-count", text: String(count) });
-      el.setAttr(
-        "aria-label",
-        count ? `${count === 1 ? "1 open comment" : `${count} open comments`}: show them` : "Add comment"
-      );
-    });
-    for (const view of [...this.headerActions.keys()]) if (!alive.has(view)) this.headerActions.delete(view);
-  }
-
   private async onHeaderAction(view: FileView) {
     const file = view.file;
     if (!file) return;
@@ -877,77 +580,5 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
       return;
     }
     await this.commentOnFile(file);
-  }
-}
-
-/** Sets `mentions` from the text (the file keeps both, for other plugins). */
-function withMentions(m: CommentMessage): CommentMessage {
-  const ids = mentionIds(m.text);
-  return ids.length ? { ...m, mentions: ids } : m;
-}
-
-/** Just the author fields, in file order (no stray `authorId: undefined`). */
-function authorFields(a: Author): Author {
-  return a.authorId ? { author: a.author, authorId: a.authorId } : { author: a.author };
-}
-
-class CommentsSettingTab extends PluginSettingTab {
-  constructor(
-    app: App,
-    private readonly plugin: CommentsPlugin
-  ) {
-    super(app, plugin);
-  }
-
-  override display() {
-    const { containerEl: el } = this;
-    el.empty();
-    settingsIntro(
-      el,
-      "Odd Comments",
-      "Lets you add comments and annotations to notes, files, canvases and more, and talk them through with teammates."
-    );
-
-    settingsSection(el, "mine");
-    const identity = identityApi(this.app);
-    if (identity) {
-      const me = identity.me();
-      new Setting(el)
-        .setName("Your profile")
-        .setDesc(
-          me
-            ? `Your comments are signed ${me.name}, from your Odd Identity profile.`
-            : "Set up your Odd Identity profile so teammates see who wrote each comment."
-        )
-        .addButton((b) =>
-          b.setButtonText(me ? "Edit profile" : "Set up").onClick(() => {
-            if (me) identity.openSettings();
-            else void identity.setUp().then(() => this.display());
-          })
-        );
-    } else {
-      new Setting(el)
-        .setName("Your name")
-        .setDesc("Shown on your comments.")
-        .addText((t) =>
-          t
-            .setPlaceholder("Alex")
-            .setValue(this.plugin.localName)
-            .onChange((v) => {
-              this.plugin.localName = v;
-            })
-        );
-    }
-
-    settingsHowItWorks(el, [
-      [
-        "Add a comment",
-        "Right-click text or a canvas → Add comment, or the comment button at the top right. Comments can go on text in a " +
-          "note, on a whole file, on a spot or card of a canvas, or on a cell of a table."
-      ],
-      ["Mentions", "Type @ in a comment to mention a teammate."],
-      ["Draw on pictures", "When you comment on a picture, you can draw your notes right on top of it."],
-      ["Comments overview", "The Comments panel (💬 in the left bar) lists every open comment, to explore and reply."]
-    ]);
   }
 }

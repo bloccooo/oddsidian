@@ -39,3 +39,11 @@ export function confirmDialog(app: App, opts: { title: string; text: string; con
   modal.open();
   window.setTimeout(() => ok.focus(), 0);
 }
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" });
+
+/** "2026-11-29" → "Nov 29, 2026" (in the system's language). */
+export function formatDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m ? dateFormat.format(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : iso;
+}

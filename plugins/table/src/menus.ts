@@ -1,0 +1,160 @@
+// The column menu (header click), the row menu (row number click or right-click) and the
+// Group menu of the toolbar.
+import { type App, Menu, Notice, Platform, type TFile } from "obsidian";
+import {
+  type Column,
+  type Table,
+  deleteColumn,
+  deleteRow,
+  duplicateRow,
+  findColumn,
+  findRow,
+  plainText
+} from "@oddsidian/shared/table";
+import { pluginMethod } from "@oddsidian/shared/obsidian";
+import { type RowGroup, defaultOp } from "./query";
+import { TYPE_ICONS, formatDate } from "./ui";
+
+/** Longest text quoted above a comment on a cell. */
+const QUOTE_CHARS = 120;
+
+/** Odd Comments' public method (optional plugin). */
+type CommentOnCell = (file: TFile, row: string, col: string, quote: string) => Promise<void>;
+
+const undoKey = () => (Platform.isMacOS ? "⌘Z" : "Ctrl+Z");
+
+export interface MenuHost {
+  readonly app: App;
+  readonly table: Table;
+  readonly file: TFile | null;
+  /** One undoable edit, saved and redrawn. */
+  change(fn: () => void): void;
+  editColumn(colId: string): void;
+  newColumn(index: number): void;
+  insertRow(index: number, g: RowGroup): void;
+  /** Opens the toolbar's Filter panel. */
+  openFilters(): void;
+}
+
+const below = (menu: Menu, el: HTMLElement, gap = 0) => {
+  const r = el.getBoundingClientRect();
+  menu.showAtPosition({ x: r.left, y: r.bottom + gap });
+};
+
+export function columnMenu(host: MenuHost, col: Column, th: HTMLElement) {
+  const menu = new Menu();
+  const index = () => host.table.columns.findIndex((c) => c.id === col.id);
+  const item = (title: string, icon: string, onClick: () => void) =>
+    menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(onClick));
+  const view = () => host.table.view;
+
+  item("Edit column…", "pencil", () => host.editColumn(col.id));
+  menu.addSeparator();
+  item("Sort ascending", "arrow-up", () => host.change(() => (view().sort = [{ col: col.id, desc: false }])));
+  item("Sort descending", "arrow-down", () => host.change(() => (view().sort = [{ col: col.id, desc: true }])));
+  item("Filter by this column", "filter", () => {
+    host.change(() => view().filter.push({ col: col.id, op: defaultOp(col.type), value: "" }));
+    host.openFilters();
+  });
+  const grouped = view().group === col.id;
+  item(grouped ? "Stop grouping" : "Group by this column", "layers", () =>
+    host.change(() => (view().group = grouped ? null : col.id))
+  );
+  menu.addSeparator();
+  item("Insert left", "arrow-left", () => host.newColumn(index()));
+  item("Insert right", "arrow-right", () => host.newColumn(index() + 1));
+  menu.addSeparator();
+  menu.addItem((i) =>
+    i
+      .setTitle("Delete column")
+      .setIcon("trash-2")
+      .setWarning(true)
+      .onClick(() => {
+        host.change(() => deleteColumn(host.table, col.id));
+        new Notice(`Column “${col.name || "Untitled"}” deleted. ${undoKey()} to undo.`);
+      })
+  );
+  below(menu, th);
+}
+
+/** The row menu: at the mouse (right-click, with `colId` the cell clicked) or under `anchor`. */
+export function rowMenu(
+  host: MenuHost,
+  rowId: string,
+  g: RowGroup,
+  anchor: HTMLElement | null,
+  e?: MouseEvent,
+  colId?: string
+) {
+  const menu = new Menu();
+  const index = () => host.table.rows.findIndex((r) => r.id === rowId);
+  const comment = pluginMethod<CommentOnCell>(host.app, "commentOnTableCell");
+  const file = host.file;
+  if (comment && colId && file) {
+    menu.addItem((i) =>
+      i
+        .setTitle("Comment on this cell")
+        .setIcon("message-square")
+        .onClick(() => void comment(file, rowId, colId, cellQuote(host.table, rowId, colId)))
+    );
+    menu.addSeparator();
+  }
+  const item = (title: string, icon: string, onClick: () => void) =>
+    menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(onClick));
+  item("Insert above", "arrow-up", () => host.insertRow(index(), g));
+  item("Insert below", "arrow-down", () => host.insertRow(index() + 1, g));
+  item("Duplicate", "copy", () => host.change(() => duplicateRow(host.table, rowId)));
+  menu.addSeparator();
+  menu.addItem((i) =>
+    i
+      .setTitle("Delete row")
+      .setIcon("trash-2")
+      .setWarning(true)
+      .onClick(() => host.change(() => deleteRow(host.table, rowId)))
+  );
+  if (e) menu.showAtMouseEvent(e);
+  else if (anchor) below(menu, anchor);
+}
+
+export function groupMenu(host: MenuHost, anchor: HTMLElement) {
+  const menu = new Menu();
+  const v = host.table.view;
+  menu.addItem((i) =>
+    i
+      .setTitle("No grouping")
+      .setChecked(!v.group)
+      .onClick(() => host.change(() => (host.table.view.group = null)))
+  );
+  menu.addSeparator();
+  for (const col of host.table.columns) {
+    menu.addItem((i) =>
+      i
+        .setTitle(col.name || "Untitled")
+        .setIcon(TYPE_ICONS[col.type])
+        .setChecked(v.group === col.id)
+        .onClick(() => host.change(() => (host.table.view.group = col.id)))
+    );
+  }
+  below(menu, anchor, 4);
+}
+
+/** Text shown above a comment about a cell: "Row · Column: value" (the row's first text column names it). */
+export function cellQuote(table: Table, rowId: string, colId: string): string {
+  const row = findRow(table, rowId);
+  const col = findColumn(table, colId);
+  if (!row || !col) return "";
+  const v = row.cells[col.id];
+  let value = "";
+  if (col.type === "checkbox") value = v === true ? "✓" : "☐";
+  else if (col.type === "date" && typeof v === "string") value = formatDate(v);
+  else if (col.type === "tags" && Array.isArray(v)) {
+    value = v
+      .map((id) => col.options.find((o) => o.id === id)?.name ?? "")
+      .filter(Boolean)
+      .join(", ");
+  } else if (typeof v === "string") value = plainText(v);
+  const first = table.columns.find((c) => c.type === "text" && c.id !== col.id);
+  const rowName = first && typeof row.cells[first.id] === "string" ? plainText(row.cells[first.id] as string) : "";
+  const text = [rowName, `${col.name}: ${value || "(empty)"}`].filter(Boolean).join(" · ");
+  return text.length > QUOTE_CHARS ? `${text.slice(0, QUOTE_CHARS - 1)}…` : text;
+}

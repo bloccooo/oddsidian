@@ -206,6 +206,24 @@ describe("state", () => {
   });
 });
 
+describe("long path lists", () => {
+  it("pushes more files than fit on a command line", async () => {
+    // ~300 paths of ~60 characters: over the limit, so they go to git through standard input.
+    const paths = Array.from({ length: 300 }, (_, i) => `a-folder-with-a-rather-long-name/file-number-${i}.md`);
+    for (const p of paths) write(alice, p, p);
+    write(alice, "not-pushed.md", "stays local");
+    const r = await alice.pushFiles(paths, "many files");
+    expect(r.pushed).toBe(1);
+    const pushed = git(remote, "ls-tree", "-r", "--name-only", "main").trim().split("\n");
+    expect(pushed.filter((p) => p.startsWith("a-folder-with"))).toHaveLength(300);
+    expect(pushed).not.toContain("not-pushed.md");
+    // And a file list check with LFS lookups over standard input too.
+    const sizes = await alice.sizes(paths, 0);
+    expect(sizes).toHaveLength(300);
+    expect(sizes.every((f) => !f.lfs)).toBe(true);
+  });
+});
+
 describe("one git command at a time", () => {
   it("a background fetch and status refreshes don't break a sync running at the same time", async () => {
     write(alice, "a.md", "alice");
