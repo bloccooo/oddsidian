@@ -2,13 +2,6 @@
 
 Read `README.md` (what exists, conventions, commands) and `HANDOFF.md` + `todo.md` (future work).
 
-## Paths
-- Monorepo `~/github/oddsidian` → github.com/bloccooo/oddsidian (public). Push to `main`: CI
-  releases every plugin whose `manifest.json` version has no release yet.
-- Team vault **cembro** `~/oddsidian/cembro` (Gitea `git.blocco.studio/bloccooo/cembro`, LFS).
-  Real team data: no destructive git; the user pushes it.
-- Infra `~/github/blocco-infra` (ArgoCD, k3s): oddsidian manifests written, uncommitted; relay
-  not deployed. Reference conventions: `~/github/le-castrum`, `~/github/le-castrum-infra`.
 
 ## Running things
 - Local relay: `pnpm dev-relay` → http://localhost:8787. `TEAM_TOKEN` from envi (tag `oddsidian`,
