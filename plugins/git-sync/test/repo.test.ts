@@ -278,9 +278,70 @@ describe("repair", () => {
     }
     expect(await bob.isInterrupted()).toBe(true);
     await expect(bob.pull()).rejects.toThrow(/unfinished/);
-    expect(await bob.repair()).toBe(true);
+    expect((await bob.repair()).repaired).toBe(true);
     expect(await bob.isInterrupted()).toBe(false);
     expect(read(bob, "note.md")).toBe("line 1\nline 2 (bob)\nline 3\n");
+  });
+
+  it("keeps edits made after a sync was cut off, with a copy in .trash", async () => {
+    write(alice, "note.md", "line 1\nline 2 (alice)\nline 3\n");
+    await alice.syncAll("edits");
+    write(bob, "note.md", "line 1\nline 2 (bob)\nline 3\n");
+    write(bob, "todo.md", "buy milk\n");
+    git(bob.cwd, "add", "-A");
+    git(bob.cwd, "-c", "user.name=Bob", "-c", "user.email=b@e", "commit", "-qm", "bob");
+    git(bob.cwd, "fetch", "-q");
+    try {
+      git(bob.cwd, "rebase", "origin/main");
+    } catch {
+      // expected conflict: the sync stops halfway
+    }
+    expect((await bob.state()).needsRepair).toBe(true);
+    write(bob, "todo.md", "buy milk\nand eggs\n"); // the user keeps working meanwhile
+    const r = await bob.repair();
+    expect(r.repaired).toBe(true);
+    expect(read(bob, "todo.md")).toBe("buy milk\nand eggs\n");
+    expect(read(bob, "note.md")).toBe("line 1\nline 2 (bob)\nline 3\n");
+    expect(r.backup).toMatch(/^\.trash\/git-sync backup /);
+    expect(read(bob, `${r.backup}/todo.md`)).toBe("buy milk\nand eggs\n");
+    expect(git(bob.cwd, "status", "--porcelain", "--untracked-files=all")).not.toContain(".trash");
+    expect((await bob.state()).needsRepair).toBe(false);
+  });
+
+  it("unsaved edits that clashed with teammates' changes: sync refuses, repair keeps both versions", async () => {
+    write(alice, "note.md", "line 1\nline 2 (alice)\nline 3\n");
+    await alice.syncAll("edits");
+    write(bob, "note.md", "line 1\nline 2 (bob)\nline 3\n");
+    git(bob.cwd, "fetch", "-q");
+    try {
+      git(bob.cwd, "-c", "user.name=Bob", "-c", "user.email=b@e", "rebase", "--autostash", "origin/main");
+    } catch {
+      // older gits exit non-zero here
+    }
+    expect(read(bob, "note.md")).toContain("<<<<<<<");
+    expect((await bob.state()).needsRepair).toBe(true);
+    await expect(bob.syncAll("edits")).rejects.toThrow(/mixed together in: note\.md/);
+    const r = await bob.repair();
+    expect(r.copies).toEqual(["note (my unsynced version).md"]);
+    expect(read(bob, "note.md")).toBe("line 1\nline 2 (alice)\nline 3\n");
+    expect(read(bob, "note (my unsynced version).md")).toBe("line 1\nline 2 (bob)\nline 3\n");
+    expect(git(bob.cwd, "stash", "list")).toBe("");
+    expect((await bob.state()).needsRepair).toBe(false);
+  });
+});
+
+describe("files over the size limit", () => {
+  it("are refused before anything is saved, and the rest syncs once the file is gone", async () => {
+    write(bob, "note.md", "line 1\nline 2 (bob)\nline 3\n");
+    write(bob, "film.mov", "");
+    fs.truncateSync(path.join(bob.cwd, "film.mov"), 501 * 1024 * 1024); // sparse: nothing written
+    const before = git(bob.cwd, "rev-parse", "HEAD");
+    await expect(bob.syncAll("edits")).rejects.toThrow(/too big to share.*film\.mov \(501 MB\).*Nothing was synced/);
+    expect(git(bob.cwd, "rev-parse", "HEAD")).toBe(before);
+    await expect(bob.pushFile("film.mov", "film")).rejects.toThrow(/too big/);
+    fs.rmSync(path.join(bob.cwd, "film.mov"));
+    await bob.syncAll("edits");
+    expect(git(remote, "show", "main:note.md")).toBe("line 1\nline 2 (bob)\nline 3\n");
   });
 });
 

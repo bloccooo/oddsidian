@@ -1,5 +1,5 @@
-import { existsSync, realpathSync, rmSync } from "node:fs";
-import { mkdir, rename, stat, writeFile } from "node:fs/promises";
+import { existsSync, realpathSync, rmSync, statSync } from "node:fs";
+import { appendFile, copyFile, mkdir, rename, stat, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import {
   type ConflictedFile,
@@ -9,11 +9,12 @@ import {
   copyPathFor,
   groupStages,
   parseMergeTree,
-  supportsMergeTree
+  supportsMergeTree,
+  versionCopyPath
 } from "./conflicts";
 import { GitSyncError, explainGitFailure } from "./errors";
 import { type GitResult, runGit } from "./exec";
-import type { SizedFile } from "../large-files";
+import { type SizedFile, TOO_BIG_BYTES, formatSize } from "../large-files";
 import { type FileChange, parsePorcelainZ } from "./status";
 import { type TextVersions, mergeTexts } from "./text-merge";
 
@@ -22,6 +23,13 @@ export const REMOTE = "origin";
 export const BRANCH = "main";
 const UPSTREAM = `${REMOTE}/${BRANCH}`;
 const NETWORK_TIMEOUT = 5 * 60_000;
+/**
+ * Commands that may run Git LFS (download or hash big files while checking files out or
+ * saving them): as patient as network ones. Killed halfway, they fail the sync every time.
+ */
+const LFS_TIMEOUT = NETWORK_TIMEOUT;
+/** Vault folder (Obsidian's trash, ignored by git) where edits are copied before git cancels something. */
+const BACKUP_DIR = ".trash";
 /** Message of the commit that combines our changes with teammates' (after a conflict, or over a merge). */
 export const COMBINE_MESSAGE = "Combine with teammates' changes";
 
@@ -50,6 +58,16 @@ export interface RepoState {
   incoming: string[];
   /** Files waiting for a choice in conflict mode (set by the plugin, not by git). */
   conflicts?: string[];
+  /** A sync was cut off (half-done rebase/merge, or mixed files): "Repair unfinished sync" is needed. */
+  needsRepair?: boolean;
+}
+
+export interface RepairResult {
+  repaired: boolean;
+  /** Vault folder with a copy of the edits made before repairing (in .trash), if any. */
+  backup: string | null;
+  /** "(my unsynced version)" copies kept next to files where unsaved edits clashed. */
+  copies: string[];
 }
 
 export interface OpResult {
@@ -104,8 +122,13 @@ export class GitRepo {
   /** Run and throw a friendly error on failure. */
   private async must(action: string, args: string[], timeoutMs?: number, input?: string): Promise<string> {
     const r = await this.run(args, timeoutMs, input);
-    if (r.code !== 0) throw explainGitFailure(action, r.stderr || r.stdout);
+    if (r.code !== 0) throw failure(action, r);
     return r.stdout;
+  }
+
+  /** A NUL-separated file list from git (`-z`). */
+  private async fileList(action: string, args: string[]): Promise<string[]> {
+    return (await this.must(action, args)).split("\0").filter(Boolean);
   }
 
   private async exists(gitPath: string): Promise<boolean> {
@@ -164,6 +187,16 @@ export class GitRepo {
           "Run the command “Git sync: repair unfinished sync” to cancel it cleanly (your files are kept)."
       );
     }
+    const mixed = await this.unmergedFiles();
+    if (mixed.length) {
+      // Saving now would share the "<<<<<<<" conflict markers with the whole team.
+      throw new GitSyncError(
+        `Your unsaved edits and teammates' changes are mixed together in: ${mixed.join(", ")}. ` +
+          "Run the command “Git sync: repair unfinished sync”: it keeps both versions.",
+        "",
+        mixed
+      );
+    }
     const branch = await this.run(["symbolic-ref", "--quiet", "--short", "HEAD"]);
     if (branch.code !== 0 || branch.stdout.trim() !== BRANCH) {
       const current = branch.stdout.trim() || "a detached commit";
@@ -193,34 +226,145 @@ export class GitRepo {
     }
   }
 
-  /** True if a rebase/merge/cherry-pick was left half-done. */
-  async isInterrupted(): Promise<boolean> {
-    for (const p of ["rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"]) {
-      if (await this.exists(p)) return true;
+  /** The rebase/merge/cherry-pick left half-done, and how to cancel it; null if none. */
+  private async unfinished(): Promise<{ action: string; abort: string[] } | null> {
+    if ((await this.exists("rebase-merge")) || (await this.exists("rebase-apply"))) {
+      return { action: "cancel the unfinished sync", abort: ["rebase", "--abort"] };
     }
-    return false;
+    if (await this.exists("MERGE_HEAD")) return { action: "cancel the unfinished merge", abort: ["merge", "--abort"] };
+    if (await this.exists("CHERRY_PICK_HEAD")) {
+      return { action: "cancel the unfinished cherry-pick", abort: ["cherry-pick", "--abort"] };
+    }
+    if (await this.exists("REVERT_HEAD"))
+      return { action: "cancel the unfinished revert", abort: ["revert", "--abort"] };
+    return null;
   }
 
-  /** Abort any half-finished operation. Working-tree edits are preserved by git's abort. */
-  async repair(): Promise<boolean> {
-    let did = false;
-    if ((await this.exists("rebase-merge")) || (await this.exists("rebase-apply"))) {
-      await this.must("cancel the unfinished sync", ["rebase", "--abort"]);
-      did = true;
+  /** True if a rebase/merge/cherry-pick was left half-done. */
+  async isInterrupted(): Promise<boolean> {
+    return (await this.unfinished()) !== null;
+  }
+
+  /** Files git left with two versions mixed together ("<<<<<<<" markers, unmerged in the index). */
+  private unmergedFiles(): Promise<string[]> {
+    return this.fileList("list files with a conflict", ["diff", "--name-only", "--diff-filter=U", "-z"]);
+  }
+
+  /**
+   * Cancel any half-finished operation, keeping edits made since (see `safeAbort`), then sort
+   * out files where unsaved edits clashed with teammates' changes (see `keepMixedVersions`).
+   */
+  async repair(): Promise<RepairResult> {
+    let repaired = false;
+    let backup: string | null = null;
+    // Usually one; a few rounds in case git was left in more than one state.
+    for (let round = 0; round < 4; round++) {
+      const op = await this.unfinished();
+      if (!op) break;
+      const r = await this.safeAbort(op.abort);
+      backup ??= r.backup;
+      if (r.result.code !== 0) throw failure(op.action, r.result);
+      repaired = true;
     }
-    if (await this.exists("MERGE_HEAD")) {
-      await this.must("cancel the unfinished merge", ["merge", "--abort"]);
-      did = true;
+    const copies = (await this.isInterrupted()) ? [] : await this.keepMixedVersions();
+    return { repaired: repaired || copies.length > 0, backup, copies };
+  }
+
+  /**
+   * Cancel a half-done rebase/merge (`abort`). Git's cancel puts files back as they were before
+   * it started, which would throw away edits made since: the user kept working after a sync was
+   * cut off, or Obsidian saved a note during the sync. Those files are copied to the vault's
+   * .trash first and put back afterwards, unless git's cancel itself gave them other edits back
+   * (its autostash): then the copy in .trash is the only other version kept.
+   */
+  private async safeAbort(abort: string[]): Promise<{ result: GitResult; backup: string | null }> {
+    // Edited in the working tree; files git left mixed are its own work, not the user's.
+    const mixed = new Set(await this.unmergedFiles());
+    const edited = (await this.fileList("list your edits", ["diff", "--name-only", "--no-renames", "-z"])).filter(
+      (p) => !mixed.has(p)
+    );
+    const backup = await this.backup(edited);
+    const result = await this.run(abort, LFS_TIMEOUT);
+    if (backup && result.code === 0) {
+      const differ = (await this.hasRef("HEAD"))
+        ? new Set(await this.fileList("compare your edits", ["diff", "--name-only", "--no-renames", "-z", "HEAD"]))
+        : new Set<string>();
+      for (const p of edited) {
+        const copy = this.vaultPath(`${backup}/${p}`);
+        if (differ.has(p) || !existsSync(copy)) continue;
+        await mkdir(dirname(this.vaultPath(p)), { recursive: true });
+        await copyFile(copy, this.vaultPath(p));
+      }
     }
-    if (await this.exists("CHERRY_PICK_HEAD")) {
-      await this.must("cancel the unfinished cherry-pick", ["cherry-pick", "--abort"]);
-      did = true;
+    return { result, backup };
+  }
+
+  /**
+   * Copy these files (the ones that exist) to `.trash/git-sync backup <date>/`, keeping their
+   * folders. Returns that folder (vault-relative), or null when there was nothing to copy.
+   */
+  private async backup(paths: string[]): Promise<string | null> {
+    const files = paths.filter((p) => statSync(this.vaultPath(p), { throwIfNoEntry: false })?.isFile());
+    if (!files.length) return null;
+    await this.ensureIgnored(BACKUP_DIR);
+    const dir = `${BACKUP_DIR}/git-sync backup ${stamp()}`;
+    for (const p of files) {
+      const to = this.vaultPath(`${dir}/${p}`);
+      await mkdir(dirname(to), { recursive: true });
+      await copyFile(this.vaultPath(p), to);
     }
-    if (await this.exists("REVERT_HEAD")) {
-      await this.must("cancel the unfinished revert", ["revert", "--abort"]);
-      did = true;
+    return dir;
+  }
+
+  /** Make git ignore this vault folder, through the local `.git/info/exclude` (never shared). */
+  private async ensureIgnored(dir: string): Promise<void> {
+    const probe = await this.run(["check-ignore", "-q", "--no-index", "--", `${dir}/backup`]);
+    if (probe.code === 0) return;
+    const exclude = resolve(
+      this.cwd,
+      (await this.must("set up the backup folder", ["rev-parse", "--git-path", "info/exclude"])).trim()
+    );
+    await mkdir(dirname(exclude), { recursive: true });
+    await appendFile(exclude, `\n/${dir}/\n`);
+  }
+
+  /**
+   * After git re-applied unsaved edits over teammates' changes and they clashed (autostash), the
+   * files are left with both mixed together and the edits wait in git's stash. Like "Keep both"
+   * in conflict mode: the file becomes the teammates' version and the user's is kept next to it
+   * as "(my unsynced version)". Returns those copies.
+   */
+  private async keepMixedVersions(): Promise<string[]> {
+    const mixed = await this.unmergedFiles();
+    if (!mixed.length) return [];
+    const top = await this.run(["stash", "list", "-1", "--format=%gs"]);
+    if (top.stdout.trim() !== "autostash") {
+      throw new GitSyncError(
+        `These files have two versions mixed together and can't be repaired automatically: ${mixed.join(", ")}. ` +
+          "Ask a teammate for help.",
+        top.stderr
+      );
     }
-    return did;
+    const inHead = async (p: string) => (await this.run(["cat-file", "-e", `HEAD:${p}`])).code === 0;
+    const copies: string[] = [];
+    for (const p of mixed) {
+      if ((await this.run(["cat-file", "-e", `stash@{0}:${p}`])).code === 0) {
+        // Through git, so Git LFS files come back as real files, not pointers.
+        await this.must("get your version back", ["checkout", "stash@{0}", "--", p], LFS_TIMEOUT);
+        const copy = versionCopyPath(p, "my unsynced version", (c) => existsSync(this.vaultPath(c)));
+        await rename(this.vaultPath(p), this.vaultPath(copy));
+        copies.push(copy);
+      }
+      if (await inHead(p)) {
+        await this.must("get teammates' version back", ["checkout", "HEAD", "--", p], LFS_TIMEOUT);
+      } else {
+        await this.must("get teammates' version back", ["rm", "-q", "--cached", "--ignore-unmatch", "--", p]);
+        rmSync(this.vaultPath(p), { force: true });
+      }
+    }
+    // Every edit in the stash is back on disk now (the clashing ones as copies).
+    await this.must("tidy up", ["stash", "drop", "-q"]);
+    return copies;
   }
 
   /**
@@ -238,7 +382,11 @@ export class GitRepo {
     for (const p of [change.path, ...(change.from ? [change.from] : [])]) {
       const inHead = hasHead && (await this.run(["cat-file", "-e", `HEAD:${p}`])).code === 0;
       if (inHead) {
-        await this.must("discard your changes", ["restore", "--source=HEAD", "--staged", "--worktree", "--", p]);
+        await this.must(
+          "discard your changes",
+          ["restore", "--source=HEAD", "--staged", "--worktree", "--", p],
+          LFS_TIMEOUT
+        );
       } else {
         await this.must("discard the new file", ["rm", "-q", "--cached", "--ignore-unmatch", "--", p]);
         rmSync(this.vaultPath(p), { force: true });
@@ -285,13 +433,20 @@ export class GitRepo {
   }
 
   async state(): Promise<RepoState> {
-    const [changes, ab, unpushed, incoming] = await Promise.all([
+    const [changes, ab, unpushed, incoming, interrupted] = await Promise.all([
       this.changes(),
       this.aheadBehind(),
       this.unpushedFiles(),
-      this.incomingFiles()
+      this.incomingFiles(),
+      this.isInterrupted()
     ]);
-    return { changes, ...ab, unpushed: [...unpushed].sort(), incoming: [...incoming].sort() };
+    return {
+      changes,
+      ...ab,
+      unpushed: [...unpushed].sort(),
+      incoming: [...incoming].sort(),
+      needsRepair: interrupted || changes.some((c) => c.kind === "conflicted")
+    };
   }
 
   /** Files in commits that exist locally but not on origin/main. */
@@ -378,7 +533,7 @@ export class GitRepo {
     if (!(await this.canDetectConflicts())) return null;
     const r = await this.run(["merge-tree", "--write-tree", "-z", "HEAD", UPSTREAM]);
     if (r.code === 0) return [];
-    if (r.code !== 1) throw explainGitFailure("compare your changes with teammates' changes", r.stderr || r.stdout);
+    if (r.code !== 1) throw failure("compare your changes with teammates' changes", r);
     const grouped = groupStages(parseMergeTree(r.stdout));
     if (grouped.length === 0) return [];
     const lfs = await this.lfsPaths(grouped.map((f) => f.path));
@@ -468,40 +623,41 @@ export class GitRepo {
 
   /** `git merge` origin/main, write each choice, commit. Cancelled cleanly on any failure. */
   private async combine(files: ConflictedFile[], choices: Map<string, Resolution>): Promise<void> {
-    const r = await this.run(["merge", "--no-ff", "--no-commit", UPSTREAM]);
+    const r = await this.run(["merge", "--no-ff", "--no-commit", UPSTREAM], LFS_TIMEOUT);
+    /** "(Ada's version)" copies written by Keep both: removed again if combining fails. */
+    const copies: string[] = [];
     try {
       if (r.code !== 0 && !(await this.exists("MERGE_HEAD"))) {
-        throw explainGitFailure("combine with teammates' changes", r.stderr || r.stdout);
+        throw failure("combine with teammates' changes", r);
       }
       for (const f of files) {
         const choice = choices.get(f.path);
         if (!choice) throw new GitSyncError(`No choice was made for ${f.path}.`);
-        await this.applyResolution(f, choice);
+        await this.applyResolution(f, choice, copies);
       }
-      const left = (await this.run(["diff", "--name-only", "--diff-filter=U", "-z"])).stdout
-        .split("\0")
-        .filter(Boolean);
+      const left = await this.unmergedFiles();
       if (left.length) {
         throw new GitSyncError(
           `Couldn't combine: ${left.join(", ")} still ${left.length === 1 ? "has" : "have"} a conflict.`
         );
       }
-      await this.must("save the combined version", ["commit", "--no-edit", "-m", COMBINE_MESSAGE]);
+      await this.must("save the combined version", ["commit", "--no-edit", "-m", COMBINE_MESSAGE], LFS_TIMEOUT);
     } catch (e) {
       await this.cancelMerge();
+      for (const copy of copies) rmSync(this.vaultPath(copy), { force: true });
       throw e;
     }
   }
 
-  private async applyResolution(f: ConflictedFile, res: Resolution): Promise<void> {
+  private async applyResolution(f: ConflictedFile, res: Resolution, copies: string[]): Promise<void> {
     const keep = async (side: "ours" | "theirs") => {
       if (!f[side]) {
         await this.must("delete the file", ["rm", "-q", "-f", "--ignore-unmatch", "--", f.path]);
         return;
       }
       // Through git, so Git LFS files come back as real files, not pointers.
-      await this.must("pick a version", ["checkout", `--${side}`, "--", f.path]);
-      await this.must("pick a version", ["add", "--", f.path]);
+      await this.must("pick a version", ["checkout", `--${side}`, "--", f.path], LFS_TIMEOUT);
+      await this.must("pick a version", ["add", "--", f.path], LFS_TIMEOUT);
     };
     switch (res.pick) {
       case "ours":
@@ -510,28 +666,29 @@ export class GitRepo {
       case "both": {
         if (!f.ours || !f.theirs) throw new GitSyncError(`Both versions of ${f.path} can't be kept: one was deleted.`);
         const copy = copyPathFor(f.path, f.teammate, (p) => existsSync(this.vaultPath(p)));
-        await this.must("pick a version", ["checkout", "--theirs", "--", f.path]);
+        await this.must("pick a version", ["checkout", "--theirs", "--", f.path], LFS_TIMEOUT);
         await mkdir(dirname(this.vaultPath(copy)), { recursive: true });
+        copies.push(copy);
         await rename(this.vaultPath(f.path), this.vaultPath(copy));
-        await this.must("pick a version", ["checkout", "--ours", "--", f.path]);
-        await this.must("pick a version", ["add", "--", f.path, copy]);
+        await this.must("pick a version", ["checkout", "--ours", "--", f.path], LFS_TIMEOUT);
+        await this.must("pick a version", ["add", "--", f.path, copy], LFS_TIMEOUT);
         return;
       }
       case "custom": {
         const abs = this.vaultPath(f.path);
         await mkdir(dirname(abs), { recursive: true });
         await writeFile(abs, res.content, "utf8");
-        await this.must("save the combined file", ["add", "--", f.path]);
+        await this.must("save the combined file", ["add", "--", f.path], LFS_TIMEOUT);
         return;
       }
     }
   }
 
-  /** Abort a merge we started; refuse to leave it half-done. */
+  /** Abort a merge we started (keeping edits made meanwhile); refuse to leave it half-done. */
   private async cancelMerge(): Promise<void> {
     if (!(await this.exists("MERGE_HEAD"))) return;
-    const a = await this.run(["merge", "--abort"]);
-    if (a.code !== 0) await this.run(["reset", "--merge"]);
+    const { result } = await this.safeAbort(["merge", "--abort"]);
+    if (result.code !== 0) await this.run(["reset", "--merge"], LFS_TIMEOUT);
   }
 
   // ---------------------------------------------------------------- integrate
@@ -549,38 +706,33 @@ export class GitRepo {
     if (behind === 0) return 0;
     if (!(await this.hasRef("HEAD"))) {
       // Fresh clone of an empty-then-populated remote: just adopt it.
-      await this.must("download teammates' changes", ["reset", "--keep", UPSTREAM]);
+      await this.must("download teammates' changes", ["reset", "--keep", UPSTREAM], LFS_TIMEOUT);
       return behind;
     }
     const conflicts = await this.detectConflicts();
     if (conflicts && conflicts.length) throw new ConflictsFound(conflicts);
     const merges = await this.run(["rev-list", "--merges", "--count", `${UPSTREAM}..HEAD`]);
     if (Number(merges.stdout.trim()) > 0) {
-      const m = await this.run(["merge", "--no-edit", "-m", COMBINE_MESSAGE, UPSTREAM]);
+      const m = await this.run(["merge", "--no-edit", "-m", COMBINE_MESSAGE, UPSTREAM], LFS_TIMEOUT);
       if (m.code !== 0) {
         await this.cancelMerge();
-        throw explainGitFailure(
-          "combine with teammates' changes (cancelled cleanly, nothing lost)",
-          m.stderr || m.stdout
-        );
+        throw failure("combine with teammates' changes (cancelled cleanly, nothing lost)", m);
       }
       return behind;
     }
-    const r = await this.run(["rebase", "--autostash", UPSTREAM]);
+    const r = await this.run(["rebase", "--autostash", UPSTREAM], LFS_TIMEOUT);
     if (r.code === 0) {
       if (/Applying autostash resulted in conflicts/i.test(r.stdout + r.stderr)) {
         throw new GitSyncError(
-          "Teammates' changes were downloaded, but re-applying your unsaved edits clashed with them. " +
-            "Your edits are safe in git's stash; ask a teammate for help.",
+          "Teammates' changes were downloaded, but your unsaved edits clash with them. Nothing is lost. " +
+            "Run the command “Git sync: repair unfinished sync”: it keeps both versions.",
           r.stdout + r.stderr
         );
       }
       return behind;
     }
-    const conflicted = (await this.run(["diff", "--name-only", "--diff-filter=U", "-z"])).stdout
-      .split("\0")
-      .filter(Boolean);
-    const abort = await this.run(["rebase", "--abort"]);
+    const conflicted = await this.unmergedFiles();
+    const { result: abort } = await this.safeAbort(["rebase", "--abort"]);
     if (abort.code !== 0 && (await this.isInterrupted())) {
       throw new GitSyncError(
         "Merging with teammates' changes failed, and git couldn't cancel cleanly. " +
@@ -600,7 +752,7 @@ export class GitRepo {
         conflicted
       );
     }
-    throw explainGitFailure("merge with teammates' changes (cancelled cleanly, nothing lost)", r.stderr || r.stdout);
+    throw failure("merge with teammates' changes (cancelled cleanly, nothing lost)", r);
   }
 
   /** Push, retrying when a teammate pushed in the meantime. */
@@ -618,26 +770,46 @@ export class GitRepo {
         await this.integrate();
         continue;
       }
-      throw explainGitFailure("upload your changes", r.stderr);
+      throw failure("upload your changes", r);
     }
     throw new GitSyncError("Couldn't upload: teammates kept pushing at the same time. Please try again.");
   }
 
   private async commit(message: string, paths?: string[]): Promise<boolean> {
     await this.checkAuthor();
+    await this.refuseTooBig(paths);
     const msg = message.trim() || "edits";
     if (paths) {
       const spec = pathspec(paths);
-      await this.must("prepare the file", ["add", "-A", ...spec.args], undefined, spec.input);
+      await this.must("prepare the file", ["add", "-A", ...spec.args], LFS_TIMEOUT, spec.input);
       if (!(await this.hasStaged(paths))) return false;
-      await this.must("save your changes", ["commit", "-m", msg, "--only", ...spec.args], undefined, spec.input);
+      await this.must("save your changes", ["commit", "-m", msg, "--only", ...spec.args], LFS_TIMEOUT, spec.input);
     } else {
-      await this.must("prepare your changes", ["add", "-A"]);
+      await this.must("prepare your changes", ["add", "-A"], LFS_TIMEOUT);
       const staged = await this.run(["diff", "--cached", "--quiet"]);
       if (staged.code === 0) return false;
-      await this.must("save your changes", ["commit", "-m", msg]);
+      await this.must("save your changes", ["commit", "-m", msg], LFS_TIMEOUT);
     }
     return true;
+  }
+
+  /**
+   * Stops before saving files over the size limit (only these paths, or all changes). Once
+   * saved, a file stays in the history: deleting it later wouldn't unblock the upload. Moving
+   * the file out of the vault is left to the user.
+   */
+  private async refuseTooBig(paths?: string[]): Promise<void> {
+    const inPaths = (p: string) => !paths || paths.some((q) => p === q || p.startsWith(`${q.replace(/\/$/, "")}/`));
+    const changed = (await this.changes()).filter((c) => c.kind !== "deleted" && inPaths(c.path)).map((c) => c.path);
+    const big = (await this.sizes(changed, Infinity)).filter((f) => f.size > TOO_BIG_BYTES);
+    if (!big.length) return;
+    const limit = formatSize(TOO_BIG_BYTES);
+    const one = big.length === 1;
+    const list = big.map((f) => `${f.path} (${formatSize(f.size)})`).join(", ");
+    throw new GitSyncError(
+      `${one ? "This file is" : "These files are"} too big to share (the limit is ${limit}): ${list}. ` +
+        `Nothing was synced. Move ${one ? "it" : "them"} out of the vault or delete ${one ? "it" : "them"}, then sync again.`
+    );
   }
 
   /** Whether any of these paths (files or folders) has staged changes. */
@@ -715,6 +887,23 @@ export class GitRepo {
     const pushed = await this.pushWithRetry();
     return { pulled, pushed, summary: `Pushed ${what}.` };
   }
+}
+
+/** A failed git command in plain language; a command killed for taking too long gets its own message. */
+function failure(action: string, r: GitResult): GitSyncError {
+  if (r.code === 124) {
+    return new GitSyncError(
+      `Couldn't ${action}: it took too long (big files on a slow connection?). Try again.`,
+      r.stderr || r.stdout
+    );
+  }
+  return explainGitFailure(action, r.stderr || r.stdout);
+}
+
+/** "2026-12-04 14-03-09": local time, safe in file names on every system. */
+function stamp(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
 }
 
 /** Paths as git reads them from standard input with `-z`/`--pathspec-file-nul`. */

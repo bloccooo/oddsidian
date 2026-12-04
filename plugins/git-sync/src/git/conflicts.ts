@@ -91,14 +91,19 @@ export function conflictKind(path: string, lfs: boolean): ConflictKind {
 
 /** `Notes/plan.md` → `Notes/plan (Ada's version).md`, numbered if that exists already. */
 export function copyPathFor(path: string, teammate: string, exists: (p: string) => boolean): string {
+  const who = teammate.trim() ? `${teammate.trim()}'s` : "teammate's";
+  return versionCopyPath(path, `${who} version`, exists);
+}
+
+/** `Notes/plan.md` + "my unsynced version" → `Notes/plan (my unsynced version).md`, numbered if taken. */
+export function versionCopyPath(path: string, label: string, exists: (p: string) => boolean): string {
   const slash = path.lastIndexOf("/");
   const dir = path.slice(0, slash + 1);
   const name = path.slice(slash + 1);
   const ext = extensionOf(path);
   const stem = ext ? name.slice(0, -(ext.length + 1)) : name;
-  const who = teammate.trim() ? `${teammate.trim()}'s` : "teammate's";
   for (let i = 1; ; i++) {
-    const candidate = `${dir}${stem} (${who} version${i > 1 ? ` ${i}` : ""})${ext ? `.${ext}` : ""}`;
+    const candidate = `${dir}${stem} (${label}${i > 1 ? ` ${i}` : ""})${ext ? `.${ext}` : ""}`;
     if (!exists(candidate)) return candidate;
   }
 }

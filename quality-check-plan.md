@@ -42,52 +42,6 @@ Run headless if you like (example for step 01): `claude -p "$(sed -n '/^### 01/,
 
 ## PROMPTS
 
-### 03 · Code smells
-
-Read the RULES section of `quality-check-plan.md` and follow it.
-Task: code that would benefit from a second pass → `review/03-smells.md`.
-
-Read only these 6 files (the largest):
-
-- `plugins/table/src/view.ts` (~1400 lines)
-- `plugins/comments/src/main.ts` (~950)
-- `plugins/git-sync/src/git/repo.ts` (~690)
-- `plugins/git-sync/src/main.ts` (~650)
-- `plugins/comments/src/drawing/editor.ts` (~500)
-- `shared/src/markdown.ts` (~500)
-
-Look for: functions over ~60 lines, classes doing several unrelated jobs (say how you'd split
-them: new file names + what moves), deep nesting, fragile async (missing `await`, unhandled
-promise rejections, races between user actions, listeners/intervals not cleaned up on unload),
-swallowed errors (`catch {}` with nothing shown to the user), magic numbers/strings, state kept
-in two places that can drift. For each file give a one-line verdict even if it's fine.
-
-### 04 · git-sync data safety
-
-Read the RULES section of `quality-check-plan.md` and follow it.
-Task: can a non-technical user lose work through git-sync → `review/04-gitsync-safety.md`.
-
-Read only:
-
-- `plugins/git-sync/src/git/{repo,exec,conflicts,text-merge}.ts`
-- `plugins/git-sync/src/{main,view,commit-modal,large-files,file-state}.ts`
-- `plugins/git-sync/src/resolve/{session,view}.ts`
-- `shared/src/git-sync.ts`
-- Tests: only the `it(`/`describe(` lines (`grep -n "it(\|describe(" plugins/git-sync/test -r`)
-
-Answer, for each with the exact git commands the code runs:
-
-1. Discard (one file and all): is there a confirmation? Is anything kept (stash, backup copy,
-   trash) so it can be undone?
-2. Sync: what happens if it's interrupted halfway (app closed, network drop, git error) during
-   commit / pull-rebase / push? Can the repo end up mid-rebase, and does the plugin detect and
-   explain that on the next start?
-3. Conflicts: "cancelled cleanly, nothing is lost": verify that claim. What happens to a file
-   edited in Obsidian while a sync or conflict resolution is running?
-4. Can two syncs run at once (button double-click, auto-sync + manual)?
-5. Large files / LFS: what happens when LFS isn't installed or a file is too big?
-6. Which of the above are covered by the tests (by test name)?
-
 ### 05a · UX edge cases: git-sync, manager, identity
 
 Read the RULES section of `quality-check-plan.md` and follow it.

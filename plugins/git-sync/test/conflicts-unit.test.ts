@@ -6,7 +6,8 @@ import {
   groupStages,
   parseMergeTree,
   supportsMergeTree,
-  teammatesLabel
+  teammatesLabel,
+  versionCopyPath
 } from "../src/git/conflicts";
 import { choiceSummary, explain, options } from "../src/resolve/labels";
 import { ConflictSession, PushQueue, type SessionData } from "../src/resolve/session";
@@ -42,6 +43,7 @@ describe("helpers", () => {
     expect(copyPathFor("Notes/plan.md", "Ada", () => false)).toBe("Notes/plan (Ada's version).md");
     expect(copyPathFor("Notes/plan.md", "Ada", (p) => taken.has(p))).toBe("Notes/plan (Ada's version 2).md");
     expect(copyPathFor("logo", "", () => false)).toBe("logo (teammate's version)");
+    expect(versionCopyPath("a/b.md", "my unsynced version", () => false)).toBe("a/b (my unsynced version).md");
   });
 
   it("knows which git versions can find conflicts ahead", () => {

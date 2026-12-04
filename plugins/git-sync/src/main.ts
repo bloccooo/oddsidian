@@ -14,7 +14,7 @@ import { gitDecorations } from "./explorer";
 import { FILE_STATE_LABEL, type FileSyncState, fileSyncState, localUnsynced } from "./file-state";
 import { type ConflictedFile, ConflictsFound } from "./git/conflicts";
 import { GitSyncError } from "./git/errors";
-import { GitRepo, type OpResult, type RepoState } from "./git/repo";
+import { GitRepo, type OpResult, type RepairResult, type RepoState } from "./git/repo";
 import type { TextVersions } from "./git/text-merge";
 import { type LargeFile, LFS_SUGGEST_BYTES, largeFileProblems } from "./large-files";
 import type { FileChange } from "./git/status";
@@ -42,6 +42,8 @@ export default class GitSyncPlugin extends Plugin {
   private state: RepoState | null = null;
   private lastError: GitSyncError | null = null;
   private busy: string | null = null;
+  /** True while Sync/Push/Discard/Finish asks its questions, before `exclusive` takes over (double clicks). */
+  private preparing = false;
   private ribbon!: HTMLElement;
   private ribbonIcon = "";
   private badge!: HTMLElement;
@@ -234,20 +236,21 @@ export default class GitSyncPlugin extends Plugin {
   /** The main button: save everything, get teammates' changes, push. */
   async syncAll() {
     if (this.paused()) return;
-    if (this.busy) return this.notBusy();
-    await this.refresh();
-    let message = "";
-    if (this.state?.changes.length) {
-      if (!(await this.okToShare(this.state.changes, "Sync anyway"))) return;
-      const msg = await askCommitMessage(
-        this.app,
-        "Sync: describe your changes",
-        suggestCommitMessage(this.state.changes)
-      );
-      if (msg === null) return;
-      message = msg;
-    }
-    await this.exclusive("Syncing", () => this.repo.syncAll(message));
+    await this.prepared(async () => {
+      await this.refresh();
+      let message = "";
+      if (this.state?.changes.length) {
+        if (!(await this.okToShare(this.state.changes, "Sync anyway"))) return;
+        const msg = await askCommitMessage(
+          this.app,
+          "Sync: describe your changes",
+          suggestCommitMessage(this.state.changes)
+        );
+        if (msg === null) return;
+        message = msg;
+      }
+      await this.exclusive("Syncing", () => this.repo.syncAll(message));
+    });
   }
 
   async pull() {
@@ -257,14 +260,15 @@ export default class GitSyncPlugin extends Plugin {
 
   async pushFile(path: string) {
     if (this.paused()) return;
-    if (this.busy) return this.notBusy();
-    await this.refresh();
-    const own = this.state?.changes.filter((c) => c.path === path) ?? [];
-    if (!(await this.okToShare(own, "Push anyway"))) return;
-    const suggestion = own.length ? suggestCommitMessage(own) : `Edit ${path.split("/").pop()?.replace(/\.md$/, "")}`;
-    const msg = await askCommitMessage(this.app, `Push “${path.split("/").pop()}”`, suggestion);
-    if (msg === null) return;
-    await this.exclusive("Pushing", () => this.repo.pushFile(path, msg));
+    await this.prepared(async () => {
+      await this.refresh();
+      const own = this.state?.changes.filter((c) => c.path === path) ?? [];
+      if (!(await this.okToShare(own, "Push anyway"))) return;
+      const suggestion = own.length ? suggestCommitMessage(own) : `Edit ${path.split("/").pop()?.replace(/\.md$/, "")}`;
+      const msg = await askCommitMessage(this.app, `Push “${path.split("/").pop()}”`, suggestion);
+      if (msg === null) return;
+      await this.exclusive("Pushing", () => this.repo.pushFile(path, msg));
+    });
   }
 
   // ------------------------------------------------------------------ conflict mode
@@ -297,21 +301,25 @@ export default class GitSyncPlugin extends Plugin {
    */
   async finishConflicts() {
     if (!this.session.done) return;
-    if (this.busy) return this.notBusy();
-    await this.refresh();
-    const changes = this.state?.changes ?? [];
-    if (changes.length && !(await this.okToShare(changes, "Finish anyway"))) return;
-    const message = changes.length ? suggestCommitMessage(changes) : "edits";
     let needsLook = false;
-    await this.exclusive("Finishing", async () => {
-      const r = await this.repo.finishConflicts(
-        message,
-        (files) => this.session.reconcile(files),
-        () => this.session.end()
-      );
-      if (!r) needsLook = true;
-      return r;
+    let ran = false;
+    await this.prepared(async () => {
+      await this.refresh();
+      const changes = this.state?.changes ?? [];
+      if (changes.length && !(await this.okToShare(changes, "Finish anyway"))) return;
+      const message = changes.length ? suggestCommitMessage(changes) : "edits";
+      ran = true;
+      await this.exclusive("Finishing", async () => {
+        const r = await this.repo.finishConflicts(
+          message,
+          (files) => this.session.reconcile(files),
+          () => this.session.end()
+        );
+        if (!r) needsLook = true;
+        return r;
+      });
     });
+    if (!ran) return;
     if (needsLook) {
       new Notice("Some files changed in the meantime. Please look at them again, then click Finish sync.", 10_000);
       void this.openResolver();
@@ -440,35 +448,32 @@ export default class GitSyncPlugin extends Plugin {
 
   async discard(change: FileChange) {
     if (this.paused()) return;
-    if (this.busy) return this.notBusy();
-    const name = change.path.split("/").pop();
-    const restoring = change.kind === "deleted";
-    const isNew = change.kind === "untracked" || change.kind === "added";
-    const ok = await confirmModal(
-      this.app,
-      restoring ? `Restore “${name}”?` : `Discard your changes to “${name}”?`,
-      restoring
-        ? "The file comes back as it was at the last sync."
-        : isNew
-          ? "This new file will be deleted. This can't be undone."
-          : "The file goes back to how it was at the last sync. Your edits can't be recovered.",
-      restoring ? "Restore" : "Discard"
-    );
-    if (!ok) return;
-    await this.exclusive("Discarding", async (): Promise<OpResult> => {
-      await this.repo.discard(change);
-      return { pulled: 0, pushed: 0, summary: restoring ? `Restored ${name}.` : `Discarded changes to ${name}.` };
+    await this.prepared(async () => {
+      const name = change.path.split("/").pop();
+      const restoring = change.kind === "deleted";
+      const isNew = change.kind === "untracked" || change.kind === "added";
+      const ok = await confirmModal(
+        this.app,
+        restoring ? `Restore “${name}”?` : `Discard your changes to “${name}”?`,
+        restoring
+          ? "The file comes back as it was at the last sync."
+          : isNew
+            ? "This new file will be deleted. This can't be undone."
+            : "The file goes back to how it was at the last sync. Your edits can't be recovered.",
+        restoring ? "Restore" : "Discard"
+      );
+      if (!ok) return;
+      await this.exclusive("Discarding", async (): Promise<OpResult> => {
+        await this.repo.discard(change);
+        return { pulled: 0, pushed: 0, summary: restoring ? `Restored ${name}.` : `Discarded changes to ${name}.` };
+      });
     });
   }
 
   async repair() {
     await this.exclusive("Repairing", async (): Promise<OpResult> => {
-      const did = await this.repo.repair();
-      return {
-        pulled: 0,
-        pushed: 0,
-        summary: did ? "Cancelled the unfinished operation. Your files are intact." : "Nothing to repair."
-      };
+      const r = await this.repo.repair();
+      return { pulled: 0, pushed: 0, summary: repairSummary(r) };
     });
   }
 
@@ -485,7 +490,8 @@ export default class GitSyncPlugin extends Plugin {
     let big: LargeFile[];
     try {
       const paths = changes.filter((c) => c.kind !== "deleted").map((c) => c.path);
-      big = largeFileProblems(await this.repo.sizes(paths, LFS_SUGGEST_BYTES));
+      // Files over the size limit aren't asked about: the sync itself refuses them (repo.ts).
+      big = largeFileProblems(await this.repo.sizes(paths, LFS_SUGGEST_BYTES)).filter((f) => f.problem === "not-lfs");
     } catch (e) {
       console.warn("[odd-git-sync] checking file sizes failed", e);
       return true;
@@ -494,7 +500,22 @@ export default class GitSyncPlugin extends Plugin {
   }
 
   private notBusy() {
-    new Notice(`Git sync is busy (${this.busy?.toLowerCase()}). Try again in a moment.`);
+    new Notice(
+      this.busy
+        ? `Git sync is busy (${this.busy.toLowerCase()}). Try again in a moment.`
+        : "Git sync is waiting for your answer in the open window."
+    );
+  }
+
+  /** Runs `fn` (questions, then `exclusive`) unless another operation is busy or asking already. */
+  private async prepared(fn: () => Promise<void>) {
+    if (this.busy || this.preparing) return this.notBusy();
+    this.preparing = true;
+    try {
+      await fn();
+    } finally {
+      this.preparing = false;
+    }
   }
 
   /**
@@ -621,11 +642,12 @@ export default class GitSyncPlugin extends Plugin {
     this.ribbon.toggleClass("is-busy", this.busy !== null && !conflict);
     this.ribbon.toggleClass("has-changes", toSync > 0);
     this.ribbon.toggleClass("has-incoming", incoming > 0 && !conflict);
-    this.ribbon.toggleClass("has-error", this.lastError !== null);
+    this.ribbon.toggleClass("has-error", this.lastError !== null || !!s?.needsRepair);
 
     let tip: string;
     if (conflict) tip = "Resolving conflicts: syncing is paused. Click to continue.";
     else if (this.busy) tip = `${this.busy}…`;
+    else if (s?.needsRepair) tip = "Sync: a sync was cut off (open the sync panel to repair it)";
     else if (this.lastError) tip = "Sync: last sync failed (open the sync panel for details)";
     else if (!s) tip = "Sync";
     else {
@@ -666,6 +688,23 @@ export default class GitSyncPlugin extends Plugin {
     await this.app.workspace.revealLeaf(leaf);
     this.render();
   }
+}
+
+/** What Repair did, in plain words. */
+function repairSummary(r: RepairResult): string {
+  if (!r.repaired) return "Nothing to repair.";
+  const parts = ["Repaired."];
+  if (r.copies.length) {
+    const names = r.copies.map((c) => `“${c.split("/").pop()}”`).join(", ");
+    parts.push(
+      `Your unsynced edits clashed with teammates' changes, so they were kept as ${names}, next to the teammates' version. ` +
+        "Copy what you need from there, then delete the copy."
+    );
+  } else {
+    parts.push("The unfinished sync was cancelled and your edits are kept.");
+  }
+  if (r.backup) parts.push("A copy of your edits is also in the vault's .trash folder.");
+  return parts.join(" ");
 }
 
 function sleep(ms: number) {

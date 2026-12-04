@@ -73,7 +73,7 @@ export function confirmModal(
 
 /**
  * Warns about big files before they're pushed. Resolves true only when "… anyway" is clicked.
- * Over 50 MB without LFS: should be stored with LFS. Over 500 MB: probably not for the vault.
+ * Over 50 MB without LFS: should be stored with LFS. (Over 500 MB is refused by the sync itself.)
  */
 export function confirmLargeFiles(app: App, files: LargeFile[], cta: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -116,12 +116,6 @@ export function confirmLargeFiles(app: App, files: LargeFile[], cta: string): Pr
 }
 
 function problemText(f: LargeFile): string {
-  if (f.problem === "too-big") {
-    return (
-      "Over 500 MB: this probably doesn't belong in the vault. Every teammate would download it. " +
-      "Consider a shared drive, and put a link to it in a note instead."
-    );
-  }
   const pattern = lfsPatternFor(f.path);
   return (
     "Over 50 MB and not stored as a big file (Git LFS): every version of it is copied into " +

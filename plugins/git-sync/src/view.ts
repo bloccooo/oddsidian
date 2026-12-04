@@ -117,6 +117,7 @@ export class GitSyncView extends ItemView {
     }
 
     if (!this.repoState) return;
+    if (this.repoState.needsRepair) this.renderRepair(root);
     const { changes, unpushed, incoming } = this.repoState;
 
     // ---- uncommitted changes: notes/files first, hidden vault settings separately
@@ -146,6 +147,17 @@ export class GitSyncView extends ItemView {
       const list = this.oddSection(root, "From teammates", "Sync or Get changes will bring these in.");
       for (const p of incoming) this.simpleRow(list, p, "↓", "is-incoming");
     }
+  }
+
+  /** A sync was cut off halfway (Obsidian closed, git stopped…): syncing waits for Repair. */
+  private renderRepair(root: HTMLElement) {
+    const box = root.createDiv({ cls: "odd-git-sync-error" });
+    box.createDiv({
+      text: "A sync was cut off before it finished. Syncing is stopped until it's repaired. Repair keeps your edits."
+    });
+    const repair = box.createEl("button", { text: "Repair", cls: "mod-cta" });
+    repair.disabled = this.busyLabel !== null;
+    repair.onclick = () => void this.plugin.repair();
   }
 
   /** Conflict mode replaces the whole panel: the conflict, its files, and the two ways out. */

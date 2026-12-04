@@ -28,16 +28,28 @@ Always works on `main` / `origin`: no branches, nothing to choose.
 ## Safety
 
 - Refuses to run without git or git-lfs (otherwise someone commits LFS pointer files), off
-  `main`, when the vault isn't the repo root, or in a half-finished rebase (→ **Repair
-  unfinished sync** command).
+  `main`, when the vault isn't the repo root, in a half-finished rebase/merge, or with files
+  left mixed with `<<<<<<<` markers (they'd be shared). The sync panel then shows a **Repair**
+  banner (same as the **Repair unfinished sync** command).
+- **Repair / every git cancel** (`safeAbort`): git's `rebase --abort`/`merge --abort` resets edited
+  files, so edits made since (the user kept working, or Obsidian saved during the sync) are
+  copied to `.trash/git-sync backup <date>/` first and put back after. `.trash/` is added to
+  `.git/info/exclude` if the vault doesn't ignore it. Files mixed after git re-applied unsaved
+  edits (autostash clash): the file becomes the teammates' version and the user's is kept next
+  to it as "(my unsynced version)", like Keep both.
+- Commands that can run Git LFS (rebase, merge, checkout, add, commit…) get the 5-minute network
+  timeout, not 60 s. A command killed for time gets a "took too long" message.
+- **Discard** is a real deletion: the confirmation says it can't be undone. Nothing is kept.
 - Author name/email: from the Odd Identity profile when it has an email, else from settings
   (stored on this device). Passed as `-c user.*` to **every** git call (rebases need it too).
 - "Get changes" refuses if teammates changed files you're editing (use Sync instead).
 - **Very big files**: before Sync or Push only this file, files over **50 MB** not stored with
   Git LFS (`git check-attr filter`) get a warning suggesting the `*.ext` line to add to
-  `.gitattributes`; files over **500 MB** (LFS or not) get a "probably doesn't belong in the
-  vault" warning. Push anyway / Cancel. Setting _Warn before sharing very big files_ (shared,
-  on by default). `oddPushFiles` (other plugins) isn't checked. Rules in `src/large-files.ts`.
+  `.gitattributes`. Push anyway / Cancel. Setting _Warn before sharing very big files_ (shared,
+  on by default). Files over **500 MB** (LFS or not) are **refused** before anything is
+  committed, every time (also for `oddPushFiles`, no setting): once committed, deleting the file
+  wouldn't unblock the push. Moving the file out of the vault is up to the user. Rules in
+  `src/large-files.ts`.
 - Real conflicts are found **before** touching anything (`git merge-tree`, git ≥ 2.38) and open
   **conflict mode**: an orange bar across the window, syncing paused (Sync / Get changes / Push /
   Discard blocked, background fetch paused, other plugins' pushes queued), and a **Resolve
