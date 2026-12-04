@@ -208,5 +208,8 @@ export function arrange(t: Table): Arranged {
       .filter((g) => g.key !== "" || g.rows.length)
       .sort((a, b) => (a.key === "" ? 1 : b.key === "" ? -1 : 0));
   }
+  // No rows to show and no fixed groups (text or date column, tags without options): one empty
+  // group anyway, so the table still has a "New row" button.
+  if (!groups.length) groups = [ensure("", `No ${col.name || "value"}`, undefined)];
   return { ...base, groups };
 }

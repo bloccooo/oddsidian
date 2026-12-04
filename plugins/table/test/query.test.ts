@@ -89,6 +89,13 @@ describe("group", () => {
     ]);
   });
 
+  it("keeps one empty group (with its New row) when no rows are shown", () => {
+    const table = t();
+    table.view.group = "n";
+    table.view.filter = [{ col: "n", op: "contains", value: "nothing like this" }];
+    expect(arrange(table).groups.map((g) => [g.label, ids(g.rows), g.cells])).toEqual([["No Name", [], {}]]);
+  });
+
   it("counts shown rows after filtering", () => {
     const table = t();
     table.view.filter = [{ col: "d", op: "checked", value: "" }];

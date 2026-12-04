@@ -86,7 +86,10 @@ export class PageIcons {
         else delete fm.icon;
       });
     } catch (e) {
-      new Notice(`Couldn't save the icon: ${e instanceof Error ? e.message : String(e)}`);
+      console.error(`[odd-explorer] couldn't save the icon of ${file.path}`, e);
+      new Notice(
+        "Couldn't save the icon. If the properties at the top of this note look broken, fix them, then try again."
+      );
     }
   }
 

@@ -806,3 +806,9 @@ input.odd-table-pill-input:focus {
   font-size: var(--font-ui-large);
   color: var(--text-normal);
 }
+
+/* Under the table when it shows nothing: no columns yet, or every row filtered out. */
+.odd-table-empty {
+  padding: var(--size-4-3) var(--size-4-2);
+  color: var(--text-muted);
+}

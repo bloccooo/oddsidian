@@ -5,10 +5,11 @@
 // The plugin calls refresh() on every change (session, sync state, file saves). Everything is
 // redrawn except the line-by-line editor, which stays as long as the same file (same versions)
 // is shown, so typing, cursor and scroll position survive.
-import { ItemView, type WorkspaceLeaf, setIcon } from "obsidian";
+import { ItemView, Notice, type WorkspaceLeaf, setIcon } from "obsidian";
 import type { Resolution } from "../git/conflicts";
 import type { TextVersions } from "../git/text-merge";
 import type GitSyncPlugin from "../main";
+import { resultProblem } from "./check";
 import { choiceSummary, explain, options, progressText, recheckText, theirsLabel } from "./labels";
 import type { SessionFile } from "./session";
 import { TextMergeEditor } from "./text-merge-view";
@@ -226,6 +227,11 @@ export class ResolveView extends ItemView {
     use.setAttr("aria-label", "Keep the result on the right for this file");
     use.onclick = () => {
       if (!editor) return;
+      const problem = resultProblem(f.path, editor.content);
+      if (problem) {
+        new Notice(problem, 10_000);
+        return;
+      }
       this.cancelDraftTimer();
       this.choose(f, { pick: "custom", content: editor.content });
     };

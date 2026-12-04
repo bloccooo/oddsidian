@@ -12,6 +12,11 @@
 
 export const FORMAT_VERSION = 1;
 
+/**
+ * Adding a type? Raise FORMAT_VERSION too: an older Odd Tables reads an unknown type as text and
+ * drops its values on the next edit, while a newer version number makes it refuse the file
+ * instead (format.test.ts checks the two stay in step).
+ */
 export const COLUMN_TYPES = ["text", "longtext", "checkbox", "tags", "date"] as const;
 export type ColumnType = (typeof COLUMN_TYPES)[number];
 
@@ -220,7 +225,10 @@ export function parseTable(text: string): Table {
     const s = line.trim();
     if (!s) return;
     if (/^(<<<<<<<|=======|>>>>>>>)/.test(s)) {
-      throw new TableFormatError(`This table has unresolved sync conflict marks (line ${i + 1}).`);
+      throw new TableFormatError(
+        `This table has two versions mixed together (line ${i + 1}). Run the command “Git sync: repair ` +
+          "unfinished sync”, or open it as text and remove the lines starting with <<<<<<<, ======= and >>>>>>>."
+      );
     }
     let o: unknown;
     try {
@@ -231,7 +239,9 @@ export function parseTable(text: string): Table {
     if (!isObject(o)) throw new TableFormatError(`Line ${i + 1} of this table is damaged.`);
     if ("oddTable" in o) {
       if (typeof o.oddTable === "number" && o.oddTable > FORMAT_VERSION) {
-        throw new TableFormatError("This table was made by a newer version of Odd Tables. Update the plugin.");
+        throw new TableFormatError(
+          "This table was made by a newer version of Odd Tables. Update Odd Tables in Odd Manager."
+        );
       }
     } else if (typeof o.column === "string") {
       if (!t.columns.some((c) => c.id === o.column)) t.columns.push(readColumn(o));

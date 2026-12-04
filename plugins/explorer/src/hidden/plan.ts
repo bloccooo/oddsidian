@@ -123,3 +123,24 @@ export function planHide(revealed: Set<string>, vault: VaultSide): { path: strin
 function depth(path: string): number {
   return path.split("/").length;
 }
+
+/**
+ * The hidden folder holding the most of `entries` ("Art/.cache", ".venv"), to suggest adding it
+ * to "Never show" when there are too many hidden files. Null if no folder holds more than one.
+ */
+export function biggestHiddenFolder(entries: DiskEntry[]): string | null {
+  const counts = new Map<string, number>();
+  for (const e of entries) {
+    const parts = e.path.split("/");
+    const dot = parts.findIndex((p) => p.startsWith("."));
+    if (dot < 0 || dot === parts.length - 1) continue; // not inside a hidden folder
+    const folder = parts.slice(0, dot + 1).join("/");
+    counts.set(folder, (counts.get(folder) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let most = 1;
+  for (const [folder, n] of counts) {
+    if (n > most) [best, most] = [folder, n];
+  }
+  return best;
+}

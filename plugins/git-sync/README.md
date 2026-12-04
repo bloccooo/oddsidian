@@ -57,7 +57,8 @@ Always works on `main` / `origin`: no branches, nothing to choose.
   "(Ada's version)" copy), or Keep / Delete when one side deleted it. Text files changed on
   both sides can also be **combined line by line**: Ada's version left, the result right
   (editable, starts as yours, already has every change that doesn't clash); above each clash
-  _Use Ada's_ / _Keep both_; **Use this version** picks it (editing afterwards asks again).
+  _Use Ada's_ / _Keep both_; **Use this version** picks it (editing afterwards asks again;
+  a `.table` result must still read as a table, `src/resolve/check.ts`).
   Built with `@codemirror/merge` (bundled; CodeMirror itself comes from Obsidian); the two
   versions come from `git merge-file --ours/--theirs` (`src/git/text-merge.ts`). **Finish sync** combines
   with a merge commit and pushes; files that changed meanwhile are asked again. **Cancel

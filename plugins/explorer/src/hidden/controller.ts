@@ -1,7 +1,7 @@
 import { loadLocal } from "@oddsidian/shared/obsidian";
 import { FileSystemAdapter, Notice, TFile, TFolder, debounce, setIcon } from "obsidian";
 import type ExplorerPlugin from "../main";
-import { type DiskEntry, type VaultSide, excluder, planHide, planReveal } from "./plan";
+import { type DiskEntry, type VaultSide, biggestHiddenFolder, excluder, planHide, planReveal } from "./plan";
 import { MAX_ENTRIES, scanHidden } from "./scan";
 
 /**
@@ -23,6 +23,8 @@ export class HiddenFiles {
   private running = false;
   private again = false;
   private buttons = new Set<HTMLElement>();
+  /** "Too many hidden files" / "couldn't look" was said since hidden files were turned on: not again on every rescan. */
+  private warned = false;
   readonly rescanSoon = debounce(() => void this.sync(), 800, true);
 
   constructor(private readonly plugin: ExplorerPlugin) {}
@@ -75,8 +77,8 @@ export class HiddenFiles {
     this.plugin.app.saveLocalStorage(SHOWN_KEY, next);
     this.renderButtons();
     if (next) {
-      await this.sync();
-      new Notice("Hidden files are now shown in the file list.");
+      this.warned = false;
+      if (await this.sync()) new Notice("Hidden files are now shown in the file list.");
     } else {
       this.hideAll();
       new Notice("Hidden files are hidden again.");
@@ -95,12 +97,12 @@ export class HiddenFiles {
     };
   }
 
-  /** Brings the file list in line with the disk. Safe to call often. */
-  async sync() {
-    if (!this.shown || !this.supported()) return;
+  /** Brings the file list in line with the disk. Safe to call often. False if the scan failed. */
+  async sync(): Promise<boolean> {
+    if (!this.shown || !this.supported()) return true;
     if (this.running) {
       this.again = true;
-      return;
+      return true;
     }
     this.running = true;
     try {
@@ -116,11 +118,25 @@ export class HiddenFiles {
         .map((f) => (f.isRoot() ? "" : f.path))
         .filter((p) => !this.revealed.has(p));
       const { entries, truncated } = await scanHidden(fs, path, adapter.getBasePath(), folders, isExcluded);
-      if (!this.shown) return; // toggled off while scanning
+      if (!this.shown) return true; // toggled off while scanning
       this.apply(entries);
-      if (truncated) new Notice(`Only the first ${MAX_ENTRIES} hidden files are shown.`);
+      if (truncated && !this.warned) {
+        this.warned = true;
+        const big = biggestHiddenFolder(entries);
+        new Notice(
+          `Only the first ${MAX_ENTRIES} hidden files are shown.` +
+            (big ? ` Most are in “${big}”: add it under Settings → Odd Explorer → Never show to leave it out.` : ""),
+          10_000
+        );
+      }
+      return true;
     } catch (e) {
       console.error("[odd-explorer] scanning hidden files failed", e);
+      if (!this.warned) {
+        this.warned = true;
+        new Notice("Couldn't look for hidden files. Try again, or restart Obsidian.");
+      }
+      return false;
     } finally {
       this.running = false;
       if (this.again) {

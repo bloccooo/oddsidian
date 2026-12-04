@@ -56,6 +56,8 @@ const AFTER_RESIZE_MS = 300;
 /** How long a cell flashes when a comment shows it (matches the CSS animation). */
 const FLASH_MS = 1600;
 const HANDLE_WIDTH = 40;
+/** Web, mail and Obsidian links are clickable; other schemes (javascript:, file:…) aren't. */
+const SAFE_LINK = /^(https?|mailto|obsidian):/i;
 const ADD_WIDTH = 44;
 
 /** Odd Comments' public methods (optional plugin). */
@@ -86,6 +88,8 @@ export class TableView extends TextFileView implements HoverParent {
   private readonly host = this.makeHost();
   /** `table` was reloaded from disk but not redrawn yet (only the edited cell would have been). */
   private stale = false;
+  /** Undo steps were dropped because the file changed on disk: say so on the next ⌘Z. */
+  private historyLost = false;
 
   constructor(leaf: WorkspaceLeaf) {
     super(leaf);
@@ -138,6 +142,7 @@ export class TableView extends TextFileView implements HoverParent {
     if (clear) {
       this.undoStack = [];
       this.redoStack = [];
+      this.historyLost = false;
       this.collapsed.clear();
       this.scroller = null;
       this.pendingData = null;
@@ -148,8 +153,20 @@ export class TableView extends TextFileView implements HoverParent {
       this.pendingData = data;
       return;
     }
+    if (!clear) this.forgetHistory();
     this.parseData(data);
     this.render();
+  }
+
+  /**
+   * The file changed on disk (a teammate's edit, a sync). Undo steps are copies of the whole
+   * table, so undoing one now would quietly bring back the old table and erase their change.
+   */
+  private forgetHistory() {
+    if (!this.undoStack.length && !this.redoStack.length) return;
+    this.undoStack = [];
+    this.redoStack = [];
+    this.historyLost = true;
   }
 
   private parseData(data: string) {
@@ -158,7 +175,9 @@ export class TableView extends TextFileView implements HoverParent {
       this.table = data.trim() ? parseTable(data) : newTable();
       this.error = null;
     } catch (e) {
-      this.error = e instanceof TableFormatError ? e.message : `Couldn't read this table: ${String(e)}`;
+      console.warn(`[odd-table] couldn't read ${this.file?.path ?? "a table"}`, e);
+      this.error =
+        e instanceof TableFormatError ? e.message : "This table can't be read. Open it as text to see what's wrong.";
     }
   }
 
@@ -191,8 +210,13 @@ export class TableView extends TextFileView implements HoverParent {
     this.change(fn);
   }
 
-  /** For the plugin's rename handler: fix links in the open table (an undoable edit). */
-  applyEdit(fn: (t: Table) => void) {
+  /**
+   * For the plugin's rename handler: fix links in the open table (an undoable edit). `fn` returns
+   * whether it changed anything; tables it doesn't touch aren't redrawn, so typing goes on.
+   */
+  applyEdit(fn: (t: Table) => boolean) {
+    if (this.error || !fn(structuredClone(this.table))) return;
+    this.finishEditing(true); // save what's being typed first: redrawing would drop it
     this.change(() => fn(this.table));
   }
 
@@ -207,7 +231,11 @@ export class TableView extends TextFileView implements HoverParent {
 
   undo() {
     const prev = this.undoStack.pop();
-    if (prev === undefined) return;
+    if (prev === undefined) {
+      if (this.historyLost) new Notice("The table changed on another computer, so earlier steps can't be undone.");
+      this.historyLost = false;
+      return;
+    }
     this.redoStack.push(serializeTable(this.table));
     this.restore(prev);
   }
@@ -275,7 +303,9 @@ export class TableView extends TextFileView implements HoverParent {
           this.internalLink(parent, n.target, n.label, source);
           break;
         case "link":
-          if (/^[a-z][a-z0-9+.-]*:/i.test(n.href)) {
+          if (/^[a-z][a-z0-9+.-]*:/i.test(n.href) && !SAFE_LINK.test(n.href)) {
+            parent.appendText(n.label); // javascript:, file:… stay plain text
+          } else if (/^[a-z][a-z0-9+.-]*:/i.test(n.href)) {
             parent.createEl("a", {
               cls: "external-link",
               text: n.label,
@@ -297,10 +327,22 @@ export class TableView extends TextFileView implements HoverParent {
   }
 
   private internalLink(parent: HTMLElement, target: string, label: string, source: string) {
-    const path = parseLinktext(target).path;
     const a = parent.createEl("a", { cls: "internal-link", text: label, href: target });
     a.dataset.href = target;
-    if (path && !this.app.metadataCache.getFirstLinkpathDest(path, source)) a.addClass("is-unresolved");
+    a.toggleClass("is-unresolved", !this.linkResolves(target, source));
+  }
+
+  private linkResolves(target: string, source: string): boolean {
+    const path = parseLinktext(target).path;
+    return !path || !!this.app.metadataCache.getFirstLinkpathDest(path, source);
+  }
+
+  /** Files were added, deleted or renamed: dim the links that now point nowhere, and undim the rest. */
+  refreshLinks() {
+    const source = this.file?.path ?? "";
+    for (const a of Array.from(this.contentEl.querySelectorAll<HTMLElement>("a.internal-link"))) {
+      a.toggleClass("is-unresolved", !this.linkResolves(a.dataset.href ?? "", source));
+    }
   }
 
   // ---------- drawing ----------
@@ -325,6 +367,7 @@ export class TableView extends TextFileView implements HoverParent {
     this.renderToolbar(el.createDiv({ cls: "odd-table-toolbar" }), arranged);
     this.scroller = el.createDiv({ cls: "odd-table-scroller" });
     this.renderTable(this.scroller, arranged);
+    this.renderEmptyHint(this.scroller, arranged);
     this.decorateComments();
     this.scroller.scrollTop = top;
     this.scroller.scrollLeft = left;
@@ -339,6 +382,11 @@ export class TableView extends TextFileView implements HoverParent {
       btn.onclick = () => {
         if (this.file) void this.leaf.setViewState({ type: CODE_VIEW_TYPE, state: { file: this.file.path } });
       };
+    } else {
+      box.createDiv({
+        cls: "odd-table-error-text",
+        text: "To open it as text and fix it here, install Odd Files in Odd Manager."
+      });
     }
   }
 
@@ -431,6 +479,19 @@ export class TableView extends TextFileView implements HoverParent {
         inner.onclick = () => this.insertRow(this.table.rows.length, g);
       }
     });
+  }
+
+  /** A line under the table when it shows nothing: no columns yet, or every row filtered out. */
+  private renderEmptyHint(parent: HTMLElement, a: Arranged) {
+    if (!this.table.columns.length) {
+      parent.createDiv({ cls: "odd-table-empty", text: "No columns yet: press + to add one." });
+    } else if (a.total > 0 && a.shown === 0 && this.table.view.filter.length) {
+      const hint = parent.createDiv({ cls: "odd-table-empty", text: "No rows match the filters. " });
+      hint.createEl("a", { text: "Clear filters", href: "#" }).onclick = (e) => {
+        e.preventDefault();
+        this.change(() => (this.table.view.filter = []));
+      };
+    }
   }
 
   private renderHeader(tr: HTMLElement, col: Column, colEl: HTMLElement, table: HTMLElement) {
@@ -728,6 +789,7 @@ export class TableView extends TextFileView implements HoverParent {
     const pending = this.pendingData;
     if (pending === null) return;
     this.pendingData = null;
+    this.forgetHistory();
     this.parseData(pending);
     this.stale = true;
     // A file that no longer reads can't take the edit (`change` refuses): show its error now.

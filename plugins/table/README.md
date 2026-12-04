@@ -34,7 +34,8 @@ level checklist…). Never meant for big data.
   view**. Several sorts (later ones break ties); filters must all match; grouping by tags uses
   each row's first tag (in option order) and shows every option. Rows can't be dragged while
   sorted, and only within their group while grouped.
-- **Undo**: ⌘/Ctrl+Z and ⌘/Ctrl+Shift+Z (any change, including sorting and resizing).
+- **Undo**: ⌘/Ctrl+Z and ⌘/Ctrl+Shift+Z (any change, including sorting and resizing). When a
+  teammate's change arrives, earlier steps are forgotten: undoing them would erase that change.
 
 ## Comments on cells
 

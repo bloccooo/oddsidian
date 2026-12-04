@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  COLUMN_TYPES,
+  FORMAT_VERSION,
   type Column,
   type Table,
   TableFormatError,
@@ -66,6 +68,15 @@ describe("format", () => {
     expect(() => parseTable('{"oddTable":1}\n<<<<<<< HEAD\n')).toThrow(TableFormatError);
     expect(() => parseTable('{"oddTable":1}\n{oops')).toThrow(/Line 2/);
     expect(() => parseTable('{"oddTable":99}')).toThrow(/newer version/);
+  });
+
+  it("raises the format version when column types change", () => {
+    // Failing? A column type was added or removed: raise FORMAT_VERSION and update this line,
+    // so older Odd Tables refuse the file instead of turning the new column into text.
+    expect({ version: FORMAT_VERSION, types: [...COLUMN_TYPES] }).toEqual({
+      version: 1,
+      types: ["text", "longtext", "checkbox", "tags", "date"]
+    });
   });
 
   it("forgets view settings about deleted columns", () => {

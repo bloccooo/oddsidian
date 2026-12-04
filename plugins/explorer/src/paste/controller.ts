@@ -73,6 +73,8 @@ export class PasteFiles {
   }
 
   private lastPaste = 0;
+  /** A paste is being copied: further pastes wait (a second ⌘V would copy everything again as “name 2”). */
+  private pasting = false;
   private lastClicked: HTMLElement | null = null;
 
   /** Pastes if `target` is in the file list (not a text box) and there's something to paste. */
@@ -123,8 +125,21 @@ export class PasteFiles {
   }
 
   async pasteInto(folder: TFolder) {
+    if (this.pasting) {
+      new Notice("Still pasting the previous items…");
+      return;
+    }
     const clip = this.clipboard();
     if (!clip) return;
+    this.pasting = true;
+    try {
+      await this.copyClipboard(clip, folder);
+    } finally {
+      this.pasting = false;
+    }
+  }
+
+  private async copyClipboard(clip: ElectronClipboard, folder: TFolder) {
     const { app } = this.plugin;
     const adapter = app.vault.adapter as FileSystemAdapter;
     const fs = require("node:fs") as typeof import("node:fs");
@@ -135,47 +150,62 @@ export class PasteFiles {
     const vaultPath = (name: string) => (folder.isRoot() ? name : `${folder.path}/${name}`);
 
     const sources = readClipboardPaths(clip, this.platform());
-    try {
-      if (sources.length === 0) {
-        const image = clip.readImage();
-        if (image.isEmpty()) return;
-        const name = uniqueName(pastedImageName(new Date()), taken);
+    if (sources.length === 0) {
+      const image = clip.readImage();
+      if (image.isEmpty()) return;
+      const name = uniqueName(pastedImageName(new Date()), taken);
+      try {
         await fs.promises.writeFile(path.join(destDir, name), image.toPNG(), { flag: "wx" });
-        announceFilesAdded(app, [vaultPath(name)]);
-        new Notice(`Pasted the picture into ${where} as “${name}”.`);
+      } catch (e) {
+        console.error("[odd-explorer] pasting a picture failed", e);
+        new Notice(`Couldn't paste the picture into ${where}. Check that the folder still exists, then try again.`);
         return;
       }
-      let count = 0;
-      const added: string[] = [];
-      const skipped: string[] = [];
-      for (const src of sources) {
-        if (isInside(destDir, src, path.sep)) {
-          skipped.push(`${path.basename(src)} (can't go inside itself)`);
-          continue;
-        }
-        let st: import("node:fs").Stats;
-        try {
-          st = await fs.promises.stat(src);
-        } catch {
-          skipped.push(`${path.basename(src)} (not found)`);
-          continue;
-        }
-        const name = uniqueName(path.basename(src), taken);
-        const dest = path.join(destDir, name);
+      announceFilesAdded(app, [vaultPath(name)]);
+      new Notice(`Pasted the picture into ${where} as “${name}”.`);
+      return;
+    }
+
+    // Big folders can take a while: say so right away (hidden at the end).
+    const progress = new Notice(
+      `Pasting ${sources.length === 1 ? "1 item" : `${sources.length} items`} into ${where}…`,
+      0
+    );
+    const added: string[] = [];
+    const skipped: string[] = [];
+    let failed = 0;
+    for (const src of sources) {
+      const base = path.basename(src);
+      if (isInside(destDir, src, path.sep)) {
+        skipped.push(`${base} (can't go inside itself)`);
+        continue;
+      }
+      let st: import("node:fs").Stats;
+      try {
+        st = await fs.promises.stat(src);
+      } catch {
+        skipped.push(`${base} (not found)`);
+        continue;
+      }
+      const name = uniqueName(base, taken);
+      const dest = path.join(destDir, name);
+      try {
         if (st.isDirectory()) await fs.promises.cp(src, dest, { recursive: true, errorOnExist: true, force: false });
         else await fs.promises.copyFile(src, dest, fs.constants.COPYFILE_EXCL);
-        count++;
         added.push(vaultPath(name));
+      } catch (e) {
+        console.error(`[odd-explorer] pasting ${src} failed`, e);
+        failed++;
+        // A folder may be partly copied: it's kept (nothing is deleted), and named so it can be checked.
+        skipped.push(taken(name) ? `${base} (only partly copied, as “${name}”)` : `${base} (couldn't be copied)`);
       }
-      announceFilesAdded(app, added);
-      const what = count === 1 ? "1 item" : `${count} items`;
-      new Notice(
-        skipped.length
-          ? `Pasted ${what} into ${where}. Skipped: ${skipped.join(", ")}.`
-          : `Pasted ${what} into ${where}.`
-      );
-    } catch (e) {
-      new Notice(`Couldn't paste: ${e instanceof Error ? e.message : String(e)}`);
     }
+    progress.hide();
+    if (added.length) announceFilesAdded(app, added);
+    const what = added.length === 1 ? "1 item" : `${added.length} items`;
+    let text = added.length ? `Pasted ${what} into ${where}.` : "Nothing was pasted.";
+    if (skipped.length) text += ` Skipped: ${skipped.join(", ")}.`;
+    if (failed) text += " A file may be open in another app, or the disk may be full.";
+    new Notice(text, failed ? 0 : undefined);
   }
 }

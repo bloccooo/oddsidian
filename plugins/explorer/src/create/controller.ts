@@ -1,7 +1,8 @@
 import { Menu, Notice, TFolder, setIcon } from "obsidian";
 import { type NewFileKind, newFileKindsFromPlugins } from "@oddsidian/shared/obsidian";
 import type ExplorerPlugin from "../main";
-import { viewTypeForExtension } from "../open/registry";
+import { CODE_VIEW_TYPE } from "@oddsidian/shared";
+import { hasViewType, viewTypeForExtension } from "../open/registry";
 import { TextFileModal } from "./modal";
 import { CurrentPlace } from "./place";
 import { uniqueFilePath } from "./names";
@@ -98,8 +99,10 @@ export class NewFileMenu {
       void this.create(folder, name, ext, "").then((ok) => {
         if (ok && viewTypeForExtension(this.plugin.app, ext) === null) {
           new Notice(
-            `Obsidian can't edit .${ext} files yet. Add “${ext}” in Settings → Odd Files → ` +
-              "File types to open as code, then restart Obsidian."
+            hasViewType(this.plugin.app, CODE_VIEW_TYPE)
+              ? `Obsidian can't edit .${ext} files yet. Add “${ext}” in Settings → Odd Files → ` +
+                  "File types to open as code, then restart Obsidian."
+              : `Obsidian can't edit .${ext} files. Install Odd Files in Odd Manager to edit them here.`
           );
         }
       });
@@ -119,7 +122,8 @@ export class NewFileMenu {
       await app.workspace.getLeaf(false).openFile(file);
       return true;
     } catch (e) {
-      new Notice(`Couldn't create the file: ${e instanceof Error ? e.message : String(e)}`);
+      console.error("[odd-explorer] couldn't create a file", e);
+      new Notice(`Couldn't create the file in ${folder.isRoot() ? "the vault" : `“${folder.name}”`}. Try again.`);
       return false;
     }
   }

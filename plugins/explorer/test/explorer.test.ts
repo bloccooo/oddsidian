@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   DEFAULT_HIDDEN_PATTERNS,
+  biggestHiddenFolder,
   type DiskEntry,
   excluder,
   isDotPath,
@@ -90,6 +91,17 @@ describe("hidden files: plan", () => {
   it("hides only what's still in the vault, children first", () => {
     const v = vault({ ".c": { type: "folder", mtime: 0 }, ".c/x": { type: "file", mtime: 1 } });
     expect(planHide(new Set([".c", ".c/x", ".gone"]), v).map((r) => r.path)).toEqual([".c/x", ".c"]);
+  });
+});
+
+describe("hidden files: biggest folder", () => {
+  const entry = (p: string): DiskEntry => ({ path: p, type: "file", mtime: 0, ctime: 0, size: 0 });
+  it("names the hidden folder with the most files inside", () => {
+    const entries = ["Art/.cache/a", "Art/.cache/b/c", "Art/.cache/d", ".venv/x", ".venv/y", ".gitignore"].map(entry);
+    expect(biggestHiddenFolder(entries)).toBe("Art/.cache");
+  });
+  it("gives null when no folder holds several files", () => {
+    expect(biggestHiddenFolder([".gitignore", ".a/b"].map(entry))).toBeNull();
   });
 });
 

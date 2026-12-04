@@ -8,6 +8,7 @@ import {
   Plugin,
   PluginSettingTab,
   Vault,
+  debounce,
   normalizePath
 } from "obsidian";
 import { linkPointsTo, rewriteTableLinks } from "./links";
@@ -31,7 +32,21 @@ export default class TablePlugin extends Plugin {
       callback: () => void this.createTable(this.app.workspace.getActiveFile()?.parent ?? null)
     });
     this.registerEvent(this.app.vault.on("rename", (file, oldPath) => void this.onRename(file, oldPath)));
+    // A linked note appeared or went away (also through a sync): update the dimmed links.
+    for (const ev of ["create", "delete", "rename"] as const) {
+      this.registerEvent(this.app.vault.on(ev as "create", () => this.refreshLinksSoon()));
+    }
   }
+
+  private readonly refreshLinksSoon = debounce(
+    () => {
+      for (const leaf of this.app.workspace.getLeavesOfType(TABLE_VIEW_TYPE)) {
+        if (leaf.view instanceof TableView) leaf.view.refreshLinks();
+      }
+    },
+    500,
+    true
+  );
 
   /** Odd Comments tells us when threads change: refresh the 💬 badges on cells. */
   commentsChanged() {
@@ -56,7 +71,8 @@ export default class TablePlugin extends Plugin {
       const file = await this.app.vault.create(path, serializeTable(newTable()));
       await this.app.workspace.getLeaf(false).openFile(file);
     } catch (e) {
-      new Notice(`Couldn't create the table: ${e instanceof Error ? e.message : String(e)}`);
+      console.error("[odd-table] couldn't create a table", e);
+      new Notice(`Couldn't create the table in ${parent.isRoot() ? "the vault" : `“${parent.name}”`}. Try again.`);
     }
   }
 
