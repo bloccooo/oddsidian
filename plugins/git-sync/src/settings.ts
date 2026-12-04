@@ -1,6 +1,6 @@
 import { identityApi } from "@oddsidian/shared/identity";
 import { settingsHowItWorks, settingsIntro, settingsSection, toggleSetting } from "@oddsidian/shared/obsidian";
-import { type App, PluginSettingTab, Setting } from "obsidian";
+import { type App, PluginSettingTab, Setting, debounce } from "obsidian";
 import type GitSyncPlugin from "./main";
 
 export interface GitSyncSettings {
@@ -60,7 +60,7 @@ export class GitSyncSettingTab extends PluginSettingTab {
       "Lets you share your changes with your teammates and get theirs, so everyone works on the same vault."
     );
     /** Text fields of the personal settings (local storage): only on this computer. */
-    const text = (key: LocalKey, name: string, desc: string, placeholder = "") =>
+    const text = (key: LocalKey, name: string, desc: string, placeholder = "", after?: () => void) =>
       new Setting(el)
         .setName(name)
         .setDesc(desc)
@@ -71,21 +71,27 @@ export class GitSyncSettingTab extends PluginSettingTab {
             .onChange(async (v) => {
               s[key] = v;
               await this.plugin.persistSettings();
+              after?.();
             })
         );
+    // A new git path is tried right away, so "can't find git" goes away without waiting.
+    const recheckGit = debounce(() => void this.plugin.refresh(), 800, true);
 
     settingsSection(el, "vault");
-    new Setting(el)
+    const intervalDesc = "Only updates the Sync button; never changes your files. 0 turns it off.";
+    const interval = new Setting(el)
       .setName("Check for teammates' changes every (minutes)")
-      .setDesc("Only updates the Sync button; never changes your files. 0 turns it off.")
+      .setDesc(intervalDesc)
       .addText((t) =>
         t.setValue(String(s.fetchIntervalMinutes)).onChange(async (v) => {
           const n = Number(v);
-          if (Number.isFinite(n) && n >= 0) {
-            s.fetchIntervalMinutes = n;
-            await this.plugin.persistSettings();
-            this.plugin.restartFetchTimer();
-          }
+          const ok = v.trim() !== "" && Number.isFinite(n) && n >= 0;
+          interval.setDesc(ok ? intervalDesc : "Enter a number of minutes (0 turns it off). Not saved yet.");
+          interval.descEl.toggleClass("mod-warning", !ok);
+          if (!ok) return;
+          s.fetchIntervalMinutes = n;
+          await this.plugin.persistSettings();
+          this.plugin.restartFetchTimer();
         })
       );
     toggleSetting(
@@ -126,7 +132,13 @@ export class GitSyncSettingTab extends PluginSettingTab {
       text("authorName", "Your name", "Shown in the history next to your changes.", "Ada");
       text("authorEmail", "Your email", "Saved with your changes.", "ada@example.com");
     }
-    text("gitPath", "Git program", "Where git is installed. Leave empty unless Sync says it can't find git.", "git");
+    text(
+      "gitPath",
+      "Git program",
+      "Where git is installed. Leave empty unless Sync says it can't find git.",
+      "git",
+      recheckGit
+    );
 
     settingsHowItWorks(el, [
       [

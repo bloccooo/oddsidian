@@ -52,6 +52,7 @@ export default class IdentityPlugin extends Plugin {
     this.register(
       this.store.onChange(() => {
         this.updateRibbon();
+        this.settingTab.redraw();
         callPlugins(this.app, IDENTITY_CHANGED);
       })
     );
@@ -68,11 +69,16 @@ export default class IdentityPlugin extends Plugin {
     this.registerInterval(window.setInterval(() => void this.store.scan(), RESCAN_MS));
 
     this.app.workspace.onLayoutReady(() => {
-      void this.store.scan().then(() => {
-        this.ready = true;
-        this.updateRibbon();
-        callPlugins(this.app, IDENTITY_CHANGED);
-      });
+      // Even if the folder can't be read, show the people button (it then offers setup).
+      void this.store
+        .scan()
+        .catch((e: unknown) => console.error("[odd-identity] reading team profiles failed", e))
+        .finally(() => {
+          this.ready = true;
+          this.updateRibbon();
+          this.settingTab.redraw();
+          callPlugins(this.app, IDENTITY_CHANGED);
+        });
     });
   }
 
@@ -187,9 +193,12 @@ class IdentitySettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
-  /** Redraw only if the tab is showing (not while typing: edits save without a redraw). */
+  /**
+   * Redraw only if the tab is showing, and not while typing in it (edits save without a redraw;
+   * saving one's own profile also lands here through the store's change event).
+   */
   redraw() {
-    if (this.containerEl.isShown()) this.display();
+    if (this.containerEl.isShown() && !this.containerEl.contains(document.activeElement)) this.display();
   }
 
   override display() {

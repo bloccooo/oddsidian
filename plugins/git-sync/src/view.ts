@@ -99,6 +99,9 @@ export class GitSyncView extends ItemView {
         if (incoming.length) parts.push(`${incoming.length} to get from teammates`);
         summary.setText(parts.join(" · "));
       }
+    } else if (this.syncError) {
+      // The repository couldn't be read (git missing, not a git folder…): not loading any more.
+      summary.setText("Sync can't run right now: see below.");
     } else {
       summary.setText("Loading…");
     }

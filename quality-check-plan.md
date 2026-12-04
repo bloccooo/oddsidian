@@ -42,27 +42,6 @@ Run headless if you like (example for step 01): `claude -p "$(sed -n '/^### 01/,
 
 ## PROMPTS
 
-### 05a · UX edge cases: git-sync, manager, identity
-
-Read the RULES section of `quality-check-plan.md` and follow it.
-Task: UX edge cases → `review/05a-ux-sync.md`.
-
-Read only: `plugins/{git-sync,manager,identity}/src/**/*.ts` (skip `git/` internals in git-sync:
-read `main.ts`, `view.ts`, `settings.ts`, `commit-modal.ts`, `resolve/view.ts`, `resolve/mode-ui.ts`)
-and each plugin's `README.md`.
-
-For every view, modal, settings tab and command, check these and report only the gaps:
-
-1. **Missing pieces**: another Odd plugin it relies on is not installed/disabled; git or git-lfs
-   not installed; not a git repo; no team token; no identity set.
-2. **Empty states**: empty lists/tables show a short helpful line, not a blank area.
-3. **Slow/stalled**: loading shows something; there's a timeout or a way out; buttons can't be
-   double-triggered while busy.
-4. **Errors**: shown to the user in plain words (not a raw stack/git message only), logged for
-   debugging, and the UI recovers (not stuck in "Loading…").
-5. **Offline / relay down**: what the user sees.
-   Note in each row what the user sees today and what it should be.
-
 ### 05b · UX edge cases: comments, activity
 
 Same as 05a, with: `plugins/{comments,activity}/src/**/*.ts` (focus on views, modals, settings,

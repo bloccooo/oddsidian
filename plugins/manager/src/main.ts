@@ -53,6 +53,8 @@ export default class ManagerPlugin extends Plugin {
   token = "";
   registry: Registry | null = null;
   private running = false;
+  /** Another install was asked for while one was running: run again right after it. */
+  private rerun = false;
   /** Set once we've told the user that downloads went to GitHub instead (reset when relay settings change). */
   private fellBack = false;
 
@@ -150,12 +152,22 @@ export default class ManagerPlugin extends Plugin {
   }
 
   private async getFromGitHub(url: string, allow404 = false) {
-    const res = await requestUrl({ url, headers: { Accept: "application/vnd.github+json" }, throw: false });
+    let res: Awaited<ReturnType<typeof requestUrl>>;
+    try {
+      // `throw: false` only covers HTTP errors: no network still throws (raw Electron text).
+      res = await requestUrl({ url, headers: { Accept: "application/vnd.github+json" }, throw: false });
+    } catch (e) {
+      console.warn("[odd-manager] GitHub unreachable:", url, e);
+      throw new Error("Couldn't reach GitHub. Check your internet connection.");
+    }
     if (allow404 && res.status === 404) return null;
     if (res.status === 403 || res.status === 429) {
       throw new Error("GitHub says too many requests from this network. Try again in an hour.");
     }
-    if (res.status >= 400) throw new Error(`GitHub error ${res.status} for ${url}`);
+    if (res.status >= 400) {
+      console.warn(`[odd-manager] GitHub error ${res.status}:`, url);
+      throw new Error(`GitHub couldn't send the files right now (error ${res.status}). Try again later.`);
+    }
     return res;
   }
 
@@ -237,7 +249,12 @@ export default class ManagerPlugin extends Plugin {
 
   /** Make installed plugins match the lock file exactly. */
   async installFromLockfile(interactive: boolean) {
-    if (this.running) return;
+    if (this.running) {
+      // e.g. a plugin pinned during the startup install: it gets installed right after.
+      this.rerun = true;
+      if (interactive) new Notice("Team plugins are already being installed. They'll be checked again right after.");
+      return;
+    }
     this.running = true;
     try {
       const lock = await this.readLockfile();
@@ -247,7 +264,7 @@ export default class ManagerPlugin extends Plugin {
       }
       const changed: string[] = [];
       const desktopOnly: string[] = [];
-      const failed: string[] = [];
+      const failed: { id: string; why: string }[] = [];
 
       // Team plugins removed from the lock file, or retired, get disabled (files are gitignored anyway).
       // First, so a plugin that replaces a retired one never runs next to it.
@@ -280,18 +297,22 @@ export default class ManagerPlugin extends Plugin {
           if (needsInstall || !enabled) await this.plugins.enablePlugin(id);
         } catch (e) {
           console.error(`[odd-manager] ${id}`, e);
-          failed.push(`${id}: ${e instanceof Error ? e.message : String(e)}`);
+          failed.push({ id, why: e instanceof Error ? e.message : String(e) });
         }
       }
 
       if (changed.length) new Notice(`Team plugins updated: ${changed.join(", ")}`);
       if (desktopOnly.length) new Notice(`Works only on desktop: ${desktopOnly.join(", ")}`);
-      if (failed.length) new Notice(`Some team plugins couldn't be installed:\n${failed.join("\n")}`, 15_000);
+      if (failed.length) new Notice(failureText(failed), 15_000);
       if (interactive && !changed.length && !failed.length) new Notice("Team plugins are up to date.");
     } catch (e) {
       new Notice(`Odd Manager: ${e instanceof Error ? e.message : String(e)}`, 10_000);
     } finally {
       this.running = false;
+      if (this.rerun) {
+        this.rerun = false;
+        void this.installFromLockfile(false);
+      }
     }
   }
 
@@ -346,7 +367,7 @@ export default class ManagerPlugin extends Plugin {
     if (include && retiredReason(id) !== undefined) throw new Error(`${id} isn't used any more.`);
     if (include) {
       const latest = this.registry?.plugins[id]?.latest;
-      if (!latest) throw new Error(`${id} isn't published on the relay.`);
+      if (!latest) throw new Error(`${id} isn't published yet.`);
       lock[id] = latest;
     } else {
       delete lock[id];
@@ -376,4 +397,16 @@ export default class ManagerPlugin extends Plugin {
     await this.installVersion(MANAGER_PLUGIN_ID, version);
     new Notice(`Odd Manager ${version} downloaded. Reload Obsidian, then push the change so teammates get it.`, 10_000);
   }
+}
+
+/** One plain sentence when every plugin failed for the same reason (usually: offline). */
+function failureText(failed: { id: string; why: string }[]): string {
+  const reasons = new Set(failed.map((f) => f.why));
+  if (reasons.size === 1) {
+    return (
+      `Team plugins couldn't be installed: ${failed[0]!.why}\n` +
+      "They'll be installed the next time Obsidian starts, or with Install now in Settings → Odd Manager."
+    );
+  }
+  return `Some team plugins couldn't be installed:\n${failed.map((f) => `${f.id}: ${f.why}`).join("\n")}`;
 }

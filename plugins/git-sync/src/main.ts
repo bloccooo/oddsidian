@@ -55,6 +55,8 @@ export default class GitSyncPlugin extends Plugin {
   private refreshRun = 0;
   /** Why the last refresh couldn't read the repository, if it couldn't. */
   private refreshError: GitSyncError | null = null;
+  /** The last background check for teammates' changes failed (offline…): the counts may be old. */
+  private fetchFailed = false;
   /** Conflict mode: files to resolve and the choices so far. Syncing is paused while active. */
   session!: ConflictSession;
   /** Other plugins' pushes asked for during conflict mode, sent after Finish or Cancel. */
@@ -178,7 +180,7 @@ export default class GitSyncPlugin extends Plugin {
     this.registerEvent(this.app.workspace.on("file-open", () => this.renderStatusBar()));
     this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.renderStatusBar()));
     // Banners on open conflicted files.
-    this.registerEvent(this.app.workspace.on("layout-change", () => this.modeUi.update(this.session, this.busy)));
+    this.registerEvent(this.app.workspace.on("layout-change", () => this.modeUi.update(this.session, this.busyLabel)));
 
     const refreshSoon = debounce(() => void this.refresh(), 1000, true);
     this.registerEvent(this.app.vault.on("modify", refreshSoon));
@@ -226,9 +228,12 @@ export default class GitSyncPlugin extends Plugin {
     }
   }
 
-  /** What git sync is doing right now ("Syncing"…), or null. */
+  /**
+   * What git sync is doing right now ("Syncing"…), or waiting for an answer in an open window,
+   * or null. The panels disable their buttons while it's set.
+   */
   get busyLabel(): string | null {
-    return this.busy;
+    return this.busy ?? (this.preparing ? "Waiting for your answer" : null);
   }
 
   // ------------------------------------------------------------------ actions
@@ -255,7 +260,9 @@ export default class GitSyncPlugin extends Plugin {
 
   async pull() {
     if (this.paused()) return;
-    await this.exclusive("Getting changes", () => this.repo.pull());
+    await this.prepared(async () => {
+      await this.exclusive("Getting changes", () => this.repo.pull());
+    });
   }
 
   async pushFile(path: string) {
@@ -337,7 +344,8 @@ export default class GitSyncPlugin extends Plugin {
    */
   async cancelConflicts() {
     if (!this.session.active) return;
-    if (this.busy) return this.notBusy();
+    // Also not while Finish sync asks its questions: it would go on with an ended session.
+    if (this.busy || this.preparing) return this.notBusy();
     const ok = await confirmModal(
       this.app,
       "Stop combining?",
@@ -471,9 +479,11 @@ export default class GitSyncPlugin extends Plugin {
   }
 
   async repair() {
-    await this.exclusive("Repairing", async (): Promise<OpResult> => {
-      const r = await this.repo.repair();
-      return { pulled: 0, pushed: 0, summary: repairSummary(r) };
+    await this.prepared(async () => {
+      await this.exclusive("Repairing", async (): Promise<OpResult> => {
+        const r = await this.repo.repair();
+        return { pulled: 0, pushed: 0, summary: repairSummary(r) };
+      });
     });
   }
 
@@ -511,10 +521,12 @@ export default class GitSyncPlugin extends Plugin {
   private async prepared(fn: () => Promise<void>) {
     if (this.busy || this.preparing) return this.notBusy();
     this.preparing = true;
+    this.render();
     try {
       await fn();
     } finally {
       this.preparing = false;
+      this.render();
     }
   }
 
@@ -573,8 +585,11 @@ export default class GitSyncPlugin extends Plugin {
     if (this.busy || this.session.active) return;
     try {
       await this.repo.fetch();
-    } catch {
-      // Offline etc. Not worth bothering anyone about.
+      this.fetchFailed = false;
+    } catch (e) {
+      // Offline etc.: not worth a notice, only a hint in the Sync button's tooltip.
+      this.fetchFailed = true;
+      console.debug("[odd-git-sync] background fetch failed", e);
     }
     await this.refresh();
   }
@@ -603,10 +618,10 @@ export default class GitSyncPlugin extends Plugin {
     if (this.state) this.state.conflicts = this.session.paths;
     this.renderRibbon();
     this.renderStatusBar();
-    this.modeUi.update(this.session, this.busy);
+    this.modeUi.update(this.session, this.busyLabel);
     this.announce();
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
-      if (leaf.view instanceof GitSyncView) leaf.view.setSyncData(this.state, this.lastError, this.busy);
+      if (leaf.view instanceof GitSyncView) leaf.view.setSyncData(this.state, this.lastError, this.busyLabel);
     }
     for (const leaf of this.app.workspace.getLeavesOfType(RESOLVE_VIEW_TYPE)) {
       if (leaf.view instanceof ResolveView) leaf.view.refresh();
@@ -648,13 +663,19 @@ export default class GitSyncPlugin extends Plugin {
     if (conflict) tip = "Resolving conflicts: syncing is paused. Click to continue.";
     else if (this.busy) tip = `${this.busy}…`;
     else if (s?.needsRepair) tip = "Sync: a sync was cut off (open the sync panel to repair it)";
-    else if (this.lastError) tip = "Sync: last sync failed (open the sync panel for details)";
-    else if (!s) tip = "Sync";
+    else if (this.lastError) {
+      // A failed refresh means git can't run here at all, not that a sync failed.
+      tip =
+        this.lastError === this.refreshError
+          ? "Sync can't run here (open the sync panel for details)"
+          : "Sync: last sync failed (open the sync panel for details)";
+    } else if (!s) tip = "Sync";
     else {
       const parts: string[] = [];
       if (toSync) parts.push(`${toSync} file${toSync === 1 ? "" : "s"} to push`);
       if (incoming) parts.push(`${incoming} change${incoming === 1 ? "" : "s"} to get`);
       tip = parts.length ? `Sync: ${parts.join(", ")}` : "Sync: everything is synced";
+      if (this.fetchFailed) tip += " (couldn't check for teammates' changes: maybe offline)";
     }
     this.ribbon.setAttr("aria-label", tip);
   }

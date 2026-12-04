@@ -40,6 +40,10 @@ export class ManagerSettingTab extends PluginSettingTab {
   private updateEl!: HTMLElement;
   private tableEl!: HTMLElement;
   private refreshButton?: ButtonComponent;
+  private installButton?: ButtonComponent;
+  private updateButton?: ButtonComponent;
+  /** Install now / Update all is running: the header buttons stay off until it's done. */
+  private working = false;
   /** Bumped on each refresh so a slow, older refresh can't overwrite a newer one. */
   private refreshRun = 0;
 
@@ -58,25 +62,19 @@ export class ManagerSettingTab extends PluginSettingTab {
         this.refreshButton = b;
         b.setButtonText("Refresh").onClick(() => void this.refresh());
       })
-      .addButton((b) =>
-        b
-          .setButtonText("Install now")
+      .addButton((b) => {
+        this.installButton = b;
+        b.setButtonText("Install now")
           .setTooltip("Install the pinned versions on this computer (doesn't change them for the team)")
-          .onClick(async () => {
-            await this.plugin.installFromLockfile(true);
-            await this.refresh();
-          })
-      )
-      .addButton((b) =>
-        b
-          .setButtonText("Update all")
+          .onClick(() => void this.busyAction(b, "Installing…", () => this.plugin.installFromLockfile(true)));
+      })
+      .addButton((b) => {
+        this.updateButton = b;
+        b.setButtonText("Update all")
           .setTooltip("Pin every team plugin to its latest version, then install")
           .setCta()
-          .onClick(async () => {
-            await this.plugin.updateAll();
-            await this.refresh();
-          })
-      );
+          .onClick(() => void this.busyAction(b, "Updating…", () => this.plugin.updateAll()));
+      });
 
     this.tableEl = containerEl.createDiv();
     new Setting(this.tableEl).setName("Team plugins").setDesc("Loading…");
@@ -176,6 +174,24 @@ export class ManagerSettingTab extends PluginSettingTab {
       );
   }
 
+  /** Runs Install now / Update all with every header button off and `label` on the clicked one. */
+  private async busyAction(button: ButtonComponent, label: string, fn: () => Promise<void>) {
+    if (this.working) return;
+    this.working = true;
+    const text = button.buttonEl.textContent ?? "";
+    const buttons = [this.refreshButton, this.installButton, this.updateButton];
+    for (const b of buttons) b?.setDisabled(true);
+    button.setButtonText(label);
+    try {
+      await fn();
+    } finally {
+      this.working = false;
+      button.setButtonText(text);
+      for (const b of buttons) b?.setDisabled(false);
+      await this.refresh();
+    }
+  }
+
   /**
    * Fetches the registry, then swaps in the new update banner and table in one go.
    * The old table stays on screen while checking, so the layout doesn't jump.
@@ -192,7 +208,7 @@ export class ManagerSettingTab extends PluginSettingTab {
     }
     const rows = await this.plugin.status();
     if (run !== this.refreshRun) return;
-    this.refreshButton?.setDisabled(false).setButtonText("Refresh");
+    this.refreshButton?.setDisabled(this.working).setButtonText("Refresh");
 
     this.updateEl.replaceChildren(this.renderSelfUpdate(false));
     const next = createDiv();
@@ -233,14 +249,25 @@ export class ManagerSettingTab extends PluginSettingTab {
         b
           .setButtonText("Update manager")
           .setCta()
-          .onClick(() => void this.plugin.updateSelf(self))
+          .onClick(async () => {
+            b.setDisabled(true).setButtonText("Updating…");
+            try {
+              await this.plugin.updateSelf(self);
+            } catch (e) {
+              console.error("[odd-manager] self-update failed", e);
+              new Notice(`Couldn't update Odd Manager. ${e instanceof Error ? e.message : String(e)}`, 10_000);
+            }
+            // Redraws this box (and the button) from scratch.
+            await this.refresh();
+          })
       );
     return box;
   }
 
   private renderTable(el: HTMLElement, rows: PluginStatus[], registryError: string) {
     if (registryError) {
-      const row = new Setting(el).setName("Couldn't reach the relay").setDesc(registryError);
+      const from = this.plugin.downloadSource === "relay" ? "the relay" : "GitHub";
+      const row = new Setting(el).setName(`Couldn't reach ${from}`).setDesc(registryError);
       row.descEl.addClass("mod-warning");
     }
 
@@ -262,6 +289,7 @@ export class ManagerSettingTab extends PluginSettingTab {
       toggle.checked = r.locked !== undefined;
       toggle.disabled = !r.latest && r.locked === undefined;
       toggle.onchange = async () => {
+        toggle.disabled = true; // the refresh below redraws the table
         try {
           await this.plugin.setLocked(r.id, toggle.checked);
         } catch (e) {
@@ -270,7 +298,9 @@ export class ManagerSettingTab extends PluginSettingTab {
         await this.refresh();
       };
     }
-    if (rows.length === 0) new Setting(el).setName("Team plugins").setDesc("No team plugins published yet.");
+    // Not when the list is empty only because the registry couldn't be fetched.
+    if (rows.length === 0 && !registryError)
+      new Setting(el).setName("Team plugins").setDesc("No team plugins published yet.");
   }
 
   /** A plugin we stopped publishing that's still here: say why, and offer to remove it. */

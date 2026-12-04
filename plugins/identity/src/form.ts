@@ -29,15 +29,19 @@ export function renderProfileForm(el: HTMLElement, draft: Draft, changed: () => 
     changed();
   };
 
-  new Setting(el)
+  const nameDesc = "Shown on your comments and in the history of changes.";
+  const nameRow = new Setting(el)
     .setName("Name")
-    .setDesc("Shown on your comments and in the history of changes.")
+    .setDesc(nameDesc)
     .addText((t) =>
       t
         .setPlaceholder("Alex")
         .setValue(draft.name)
         .onChange((v) => {
           draft.name = v.trim();
+          // Without a name nothing is saved: say so instead of silently ignoring the edits.
+          nameRow.setDesc(draft.name ? nameDesc : "A name is needed: nothing is saved without one.");
+          nameRow.descEl.toggleClass("mod-warning", !draft.name);
           // Until a colour is picked, it follows the name (same name → same colour everywhere).
           if (!colorTouched) {
             draft.color = colorFor(draft.name);
