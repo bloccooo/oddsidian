@@ -2,6 +2,7 @@
 // loaded only when asked (it's heavy). Registered with the other previews in ../embed/previews.ts.
 import { ButtonComponent, Component, type App, TFile } from "obsidian";
 import { figmaEmbedUrl, isFigmaUrl, parseFigmaFile } from "./file";
+import { renderFigmaFrame } from "./frame";
 
 export class FigmaEmbed extends Component {
   private loaded = false;
@@ -23,12 +24,24 @@ export class FigmaEmbed extends Component {
         if (f === this.file) void this.loadFile();
       })
     );
+    const refresh = () => this.loaded && void this.loadFile();
+    this.registerDomEvent(window, "online", refresh);
+    this.registerDomEvent(window, "offline", refresh);
   }
 
   /** Called by Obsidian once the embed is attached. */
   async loadFile() {
-    const link = parseFigmaFile(await this.app.vault.cachedRead(this.file));
     const el = this.containerEl;
+    let text: string;
+    try {
+      text = await this.app.vault.cachedRead(this.file);
+    } catch (e) {
+      console.error("[odd-files] couldn't read", this.file.path, e);
+      el.empty();
+      el.createDiv({ cls: "odd-figma-url mod-warning", text: `Couldn't open “${this.file.basename}”.` });
+      return;
+    }
+    const link = parseFigmaFile(text);
     el.empty();
     el.addClass("odd-figma-inline");
 
@@ -59,9 +72,12 @@ export class FigmaEmbed extends Component {
         });
       return;
     }
-    el.createEl("iframe", {
-      cls: "odd-figma-embed odd-figma-inline-embed",
-      attr: { src: embed, allowfullscreen: "", title: link.name || "Figma" }
-    });
+    renderFigmaFrame(
+      el,
+      embed,
+      link.name || "Figma",
+      "odd-figma-embed odd-figma-inline-embed",
+      () => void this.loadFile()
+    );
   }
 }

@@ -1,7 +1,8 @@
 // Turning a 3D file's bytes into a three.js scene. three.js runs the first time this is called.
-import load from "lazy:three";
+import { threeLib } from "./lib";
 import type { AnimationClip, LoadingManager, Object3D } from "three";
-import { VAULT_URL, findResource, isLfsPointer, mtlLibraries, vaultBase } from "./formats";
+import { LFS_PLACEHOLDER, PlainError, isLfsPointer } from "../problems";
+import { VAULT_URL, findResource, mtlLibraries, vaultBase } from "./formats";
 
 export interface LoadedModel {
   object: Object3D;
@@ -22,9 +23,9 @@ export interface ModelSource {
 
 export async function loadModel(src: ModelSource): Promise<LoadedModel> {
   if (isLfsPointer(src.data)) {
-    throw new Error("only a placeholder of this file is on this computer (Git LFS). Sync again, or ask a teammate.");
+    throw new PlainError(LFS_PLACEHOLDER);
   }
-  const lib = load();
+  const lib = threeLib();
   const { THREE } = lib;
   const manager = vaultManager(src);
   const base = vaultBase(src.folder);
@@ -40,7 +41,10 @@ export async function loadModel(src: ModelSource): Promise<LoadedModel> {
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         if (/DRACOLoader|KTX2Loader/.test(message)) {
-          throw new Error("it's saved with a compression the viewer can't open yet (Draco or KTX2).", { cause: e });
+          throw new PlainError(
+            "This 3D file is saved with a compression the viewer can't open yet (Draco or KTX2). Export it again without it.",
+            { cause: e }
+          );
         }
         throw e;
       }
@@ -78,17 +82,17 @@ export async function loadModel(src: ModelSource): Promise<LoadedModel> {
     }
     case "dae": {
       const collada = new lib.ColladaLoader(manager).parse(text(), base);
-      if (!collada) throw new Error("it isn't a valid Collada file.");
+      if (!collada) throw new PlainError("This isn't a valid Collada (.dae) file. Try exporting it again.");
       return { object: collada.scene, animations: collada.scene.animations };
     }
     default:
-      throw new Error(`.${src.extension} files aren't supported.`);
+      throw new PlainError(`.${src.extension} files aren't supported. Export the model as .glb instead.`);
   }
 }
 
 /** Loaders ask for "odd-vault:/folder/texture.png": point them at the real vault file. */
 function vaultManager(src: ModelSource): LoadingManager {
-  const lib = load();
+  const lib = threeLib();
   const manager = new lib.THREE.LoadingManager();
   const base = vaultBase(src.folder);
   manager.setURLModifier((url) => {

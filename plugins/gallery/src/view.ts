@@ -1,7 +1,7 @@
 import { pluginMethod } from "@oddsidian/shared/obsidian";
 import { ItemView, type Menu, TFile, TFolder, type ViewStateResult, type WorkspaceLeaf, debounce } from "obsidian";
 import type GalleryPlugin from "./main";
-import { renderImageGrid } from "./grid";
+import { GRID_BATCH, renderImageGrid } from "./grid";
 import { isImagePath, naturalCompare } from "./images";
 
 export const GALLERY_VIEW_TYPE = "odd-gallery";
@@ -52,12 +52,33 @@ export class GalleryView extends ItemView {
 
   override async onOpen() {
     this.contentEl.addClass("odd-gallery-view");
-    const rerender = debounce(() => this.render(), 300, true);
-    const touches = (path: string) => this.inFolder(path);
+    // Waits for a quiet second: a sync adding hundreds of pictures redraws once, not every few files.
+    const rerender = debounce(() => this.render(), 1000, true);
+    const touches = (path: string) => this.inFolder(path) || this.isShownFolder(path);
     this.registerEvent(this.app.vault.on("create", (f) => touches(f.path) && rerender()));
     this.registerEvent(this.app.vault.on("delete", (f) => touches(f.path) && rerender()));
-    this.registerEvent(this.app.vault.on("rename", (f, old) => (touches(f.path) || touches(old)) && rerender()));
+    this.registerEvent(
+      this.app.vault.on("rename", (f, old) => {
+        if (f instanceof TFolder && this.followRename(old, f.path)) this.render();
+        else if (touches(f.path) || touches(old)) rerender();
+      })
+    );
     this.render();
+  }
+
+  /** The shown folder (or one of its parents) was renamed or moved: keep showing it. */
+  private followRename(oldPath: string, newPath: string): boolean {
+    const folder = this.state.folder;
+    if (!folder || (folder !== oldPath && !folder.startsWith(`${oldPath}/`))) return false;
+    this.state.folder = newPath + folder.slice(oldPath.length);
+    this.app.workspace.requestSaveLayout();
+    // The tab title (private API, guarded): otherwise it keeps the old name until reopened.
+    (this.leaf as unknown as { updateHeader?: () => void }).updateHeader?.();
+    return true;
+  }
+
+  private isShownFolder(path: string): boolean {
+    return path === this.state.folder;
   }
 
   /** The tab's ⋯ menu: with Odd Images, make the shown pictures smaller. */
@@ -98,14 +119,22 @@ export class GalleryView extends ItemView {
 
   private render() {
     const el = this.contentEl;
+    // Redraws keep the scroll position and the pictures already shown ("Show more").
+    const scroll = el.scrollTop;
+    const shown = Math.max(GRID_BATCH, el.querySelectorAll(".odd-gallery-tile").length);
     el.empty();
+    const folder = this.app.vault.getAbstractFileByPath(this.state.folder || "/");
     const images = this.images();
 
     const header = el.createDiv({ cls: "odd-gallery-header" });
     header.createDiv({ cls: "odd-gallery-title", text: this.state.folder || "Whole vault" });
+    if (!(folder instanceof TFolder)) {
+      el.createDiv({ cls: "odd-gallery-empty", text: "This folder was moved or deleted." });
+      return;
+    }
     header.createDiv({
       cls: "odd-gallery-count",
-      text: images.length === 1 ? "1 image" : `${images.length} images`
+      text: images.length === 1 ? "1 image" : `${images.length.toLocaleString()} images`
     });
     const controls = header.createDiv({ cls: "odd-gallery-controls" });
 
@@ -130,9 +159,27 @@ export class GalleryView extends ItemView {
     };
 
     if (images.length === 0) {
-      el.createDiv({ cls: "odd-gallery-empty", text: "No images in this folder." });
+      const below = this.state.recursive ? 0 : countImages(folder);
+      el.createDiv({
+        cls: "odd-gallery-empty",
+        text:
+          below > 0
+            ? `No pictures directly in this folder. Turn on Include subfolders to see ${below === 1 ? "the 1 picture" : `${below.toLocaleString()} pictures`} in its subfolders.`
+            : "No images in this folder."
+      });
       return;
     }
-    renderImageGrid(this.app, el, images, this.plugin.thumbSize());
+    renderImageGrid(this.app, el, images, this.plugin.thumbSize(), shown);
+    el.scrollTop = scroll;
   }
+}
+
+/** Pictures in a folder and all its subfolders. */
+function countImages(folder: TFolder): number {
+  let n = 0;
+  for (const child of folder.children) {
+    if (child instanceof TFile && isImagePath(child.path)) n++;
+    else if (child instanceof TFolder) n += countImages(child);
+  }
+  return n;
 }

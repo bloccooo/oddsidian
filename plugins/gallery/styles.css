@@ -60,6 +60,30 @@
 .odd-gallery-tile:hover img {
   transform: scale(1.03);
 }
+.odd-gallery-tile.is-broken {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--size-2-2);
+  padding: var(--size-4-2);
+  text-align: center;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.odd-gallery-broken-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.odd-gallery-broken-text {
+  color: var(--text-faint);
+}
+.odd-gallery-more {
+  display: block;
+  margin: var(--size-4-4) auto;
+}
 .odd-gallery-block {
   margin: var(--size-4-2) 0;
 }
@@ -88,6 +112,11 @@
   max-height: 100%;
   object-fit: contain;
   cursor: zoom-in;
+}
+.odd-lightbox-broken {
+  max-width: 420px;
+  text-align: center;
+  color: #ddd;
 }
 .odd-lightbox-stage.is-zoomed {
   overflow: auto;

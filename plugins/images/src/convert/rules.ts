@@ -129,3 +129,35 @@ export function formatBytes(n: number): string {
   if (n >= 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`;
   return `${Math.max(1, Math.round(n / 1024))} KB`;
 }
+
+/** What "Make pictures smaller" did, file by file (bytes saved in `saved`). */
+export interface ByHandCount {
+  converted: number;
+  saved: number;
+  animated: number;
+  unreadable: number;
+  noEncoder: number;
+  failed: number;
+}
+
+/** The notice after "Make pictures smaller": what was done, and what was left as it was and why. */
+export function byHandSummary(c: ByHandCount): string {
+  if (c.noEncoder > 0 && c.converted === 0) return "This device can't make WebP pictures: nothing was changed.";
+  const pictures = (n: number) => (n === 1 ? "1 picture" : `${n} pictures`);
+  const problems = c.unreadable + c.failed;
+  const parts = [
+    c.converted > 0
+      ? `Made ${pictures(c.converted)} smaller (${formatBytes(c.saved)} saved).`
+      : problems > 0 || c.animated > 0
+        ? "No picture was made smaller."
+        : "Nothing to make smaller: the pictures are already small."
+  ];
+  if (c.animated) parts.push(`${c.animated} animated left as they are.`);
+  if (c.unreadable) {
+    parts.push(
+      `${pictures(c.unreadable)} couldn't be read (not downloaded yet, or damaged): sync again, then try once more.`
+    );
+  }
+  if (c.failed) parts.push(`${pictures(c.failed)} couldn't be changed (see the messages above).`);
+  return parts.join(" ");
+}

@@ -1,6 +1,7 @@
 import { FIGMA_VIEW_TYPE } from "@oddsidian/shared";
 import { ButtonComponent, Modal, Notice, Setting, TextFileView, type App } from "obsidian";
 import { type FigmaLink, figmaEmbedUrl, isFigmaUrl, parseFigmaFile, serializeFigmaFile } from "./file";
+import { FIGMA_HINT, renderFigmaFrame } from "./frame";
 
 export { FIGMA_VIEW_TYPE };
 
@@ -24,6 +25,14 @@ export class FigmaView extends TextFileView {
 
   override getDisplayText() {
     return this.file?.basename ?? "Figma";
+  }
+
+  override async onOpen() {
+    await super.onOpen();
+    // Back online (or offline) while the preview is shown: show the frame (or the message) again.
+    const refresh = () => this.loadedEmbed && this.render();
+    this.registerDomEvent(window, "online", refresh);
+    this.registerDomEvent(window, "offline", refresh);
   }
 
   override getViewData() {
@@ -57,9 +66,14 @@ export class FigmaView extends TextFileView {
         .setButtonText("Open in Figma")
         .setCta()
         .onClick(() => window.open(this.link.url));
-      new ButtonComponent(buttons).setButtonText("Copy link").onClick(async () => {
-        await navigator.clipboard.writeText(this.link.url);
-        new Notice("Link copied.");
+      new ButtonComponent(buttons).setButtonText("Copy link").onClick(() => {
+        navigator.clipboard.writeText(this.link.url).then(
+          () => new Notice("Link copied."),
+          (e) => {
+            console.error("[odd-files] copy failed", e);
+            new Notice("Couldn't copy the link.");
+          }
+        );
       });
     }
     new ButtonComponent(buttons).setButtonText("Edit").onClick(() => {
@@ -87,14 +101,8 @@ export class FigmaView extends TextFileView {
         });
       return;
     }
-    el.createEl("iframe", {
-      cls: "odd-figma-embed",
-      attr: { src: embed, allowfullscreen: "", title: this.link.name || "Figma" }
-    });
-    el.createDiv({
-      cls: "odd-figma-hint",
-      text: "Blank or asking to log in? Log in to Figma inside the preview once, or share the file with “anyone with the link”."
-    });
+    renderFigmaFrame(el, embed, this.link.name || "Figma", "odd-figma-embed", () => this.render());
+    el.createDiv({ cls: "odd-figma-hint", text: FIGMA_HINT });
   }
 }
 

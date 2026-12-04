@@ -17,7 +17,8 @@ import { formatBytes } from "../info/format";
 import { MODEL_EXTENSIONS } from "../model/formats";
 import { sheetSize, sheetToGrid } from "../sheet/grid";
 import { readSheetHead } from "../sheet/read";
-import { SHEET_EXTENSIONS } from "../sheet/view";
+import { SHEET_DAMAGED, SHEET_EXTENSIONS } from "../sheet/view";
+import { LFS_PLACEHOLDER, PlainError, describeProblem, isLfsPointer } from "../problems";
 import { type EmbedCreator, registerEmbeds } from "./registry";
 import { countTextTableRows, headLines, moreLabel } from "./text";
 
@@ -26,7 +27,8 @@ const COLUMNS = 8;
 const LINES = 12;
 /** Past these sizes a preview would be slow: show the card without content. */
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;
-const MAX_SHEET_BYTES = 10 * 1024 * 1024;
+/** Excel files are unzipped whole even for a few rows, on the main thread: keep it small. */
+const MAX_SHEET_BYTES = 3 * 1024 * 1024;
 
 const TABLE_EXTENSIONS = ["table", ...SHEET_EXTENSIONS];
 const HTML_EXTENSIONS = ["html", "htm"];
@@ -91,13 +93,17 @@ abstract class FilePreview extends Component {
     try {
       await this.render(el);
     } catch (e) {
+      console.warn("[odd-files] couldn't preview", this.file.path, e);
       el.empty();
       this.head(el, "file");
-      this.message(el, `Couldn't show a preview: ${e instanceof Error ? e.message : String(e)}`);
+      this.message(el, describeProblem(e, this.damaged).text);
     }
   }
 
   protected abstract render(el: HTMLElement): Promise<void>;
+
+  /** What to say when the file can't be read (it may be damaged). */
+  protected damaged = "No preview: this file can't be read. Open it to see more.";
 
   /** What clicking the name or Open does (Ctrl/Cmd-click: new tab). */
   protected open(e: MouseEvent) {
@@ -137,6 +143,8 @@ abstract class FilePreview extends Component {
 
 /** .table, CSV/TSV and spreadsheets: the first rows as plain, read-only text cells. */
 class TablePreview extends FilePreview {
+  protected override damaged = SHEET_DAMAGED;
+
   protected async render(el: HTMLElement) {
     this.head(el, this.file.extension === "table" ? "table" : "sheet");
     const big = this.file.stat.size > (this.isText() ? MAX_TEXT_BYTES : MAX_SHEET_BYTES);
@@ -171,7 +179,9 @@ class TablePreview extends FilePreview {
     const ext = this.file.extension.toLowerCase();
     if (ext === "table") return previewTableFile(await this.app.vault.cachedRead(this.file), ROWS, COLUMNS);
     const text = this.isText() ? await this.app.vault.cachedRead(this.file) : null;
-    const book = readSheetHead(text ?? (await this.app.vault.readBinary(this.file)), ext, ROWS);
+    const data = text ?? (await this.app.vault.readBinary(this.file));
+    if (isLfsPointer(data)) throw new PlainError(LFS_PLACEHOLDER);
+    const book = readSheetHead(data, ext, ROWS);
     const ws = book.Sheets[book.SheetNames[0] ?? ""];
     if (!ws) return { header: null, rows: [], totalRows: 0, totalColumns: 0 };
     const grid = sheetToGrid(ws, ROWS, COLUMNS);

@@ -30,7 +30,12 @@ in _Settings → Odd Images_ (shared with the team).
   every link to it. For drops on a canvas or into a note, it first waits (up to 8 s) until the
   new link is saved, so the rename can update it.
 - **Already in the vault**: a gallery's ⋯ menu (Odd Gallery; the pictures it shows), a picture
-  tab's ⋯ menu, or several files selected in the file list → **Make pictures smaller**.
+  tab's ⋯ menu, or several files selected in the file list → **Make pictures smaller**. The
+  notice counts up ("12 / 400"); asking again while it runs is refused. The summary also says
+  how many pictures couldn't be read (not downloaded yet, damaged) or if this device can't make
+  WebP.
+- Pasting or dropping pictures into a note shows "Adding N pictures…" when it takes more than a
+  moment.
 
 Left as they are: **animated** pictures (GIF, APNG, animated WebP: the browser's encoder would
 keep only the first frame), **SVG**, **AVIF**, files named `*.raw.<ext>` (`photo.raw.jpg`), and

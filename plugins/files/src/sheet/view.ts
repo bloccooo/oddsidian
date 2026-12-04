@@ -1,18 +1,28 @@
 import { FileView, Notice, type TFile, type WorkspaceLeaf, debounce } from "obsidian";
 import type { WorkBook } from "xlsx";
 import { CODE_VIEW_TYPE } from "../code/view";
-import { type Grid, MAX_ROWS, columnName, gridToTsv, sheetToGrid } from "./grid";
+import { LFS_PLACEHOLDER, PlainError, describeProblem, isLfsPointer } from "../problems";
+import { askBigFile, nextFrame, openElsewhere, renderProblem } from "../ui";
+import { type Grid, columnName, gridToTsv, sheetToGrid, truncationNote } from "./grid";
 import { BINARY_EXTENSIONS, TEXT_TABLE_EXTENSIONS, isTextTable, readBinaryTable, readTextTable } from "./read";
 
 /** Kept from the old odd-xlsx plugin: open tabs and Odd Explorer's rules still match. */
 export const SHEET_VIEW_TYPE = "odd-xlsx";
 export const SHEET_EXTENSIONS = [...BINARY_EXTENSIONS, ...TEXT_TABLE_EXTENSIONS];
+/** Past this size, ask before opening: SheetJS reads the whole file at once and freezes the window. */
+const ASK_BYTES = 20 * 1024 * 1024;
+export const SHEET_DAMAGED =
+  "This spreadsheet can't be read. It may be damaged, or saved in a format we can't open. Try opening it in its own app.";
 
 /** Read-only spreadsheet preview: sheet tabs, Excel-like grid, selectable text. */
 export class SheetView extends FileView {
   private book: WorkBook | null = null;
   private sheet = "";
   private grid: Grid | null = null;
+  /** Bumped on every load, so a slow load that's been replaced is dropped. */
+  private loadId = 0;
+  /** A big file the person chose to open anyway (not asked again when it changes). */
+  private openedBig: string | null = null;
 
   constructor(leaf: WorkspaceLeaf) {
     super(leaf);
@@ -59,6 +69,7 @@ export class SheetView extends FileView {
   }
 
   override async onUnloadFile(file: TFile) {
+    this.loadId++;
     this.book = null;
     this.grid = null;
     this.textAction?.remove();
@@ -70,19 +81,34 @@ export class SheetView extends FileView {
   private async loadBook() {
     const file = this.file;
     if (!file) return;
-    try {
-      this.book = isTextTable(file.extension)
-        ? readTextTable(await this.app.vault.read(file), file.extension)
-        : readBinaryTable(await this.app.vault.readBinary(file));
-    } catch (e) {
-      this.book = null;
-      this.contentEl.empty();
-      this.contentEl.createDiv({
-        cls: "odd-sheet-error",
-        text: `Couldn't read this spreadsheet: ${e instanceof Error ? e.message : String(e)}`
+    const id = ++this.loadId;
+    const el = this.contentEl;
+    this.book = null;
+    this.grid = null;
+    el.empty();
+    if (file.stat.size > ASK_BYTES && this.openedBig !== file.path) {
+      askBigFile(el, this.app, file, "spreadsheet", () => {
+        this.openedBig = file.path;
+        void this.loadBook();
       });
       return;
     }
+    el.createDiv({ cls: "odd-files-loading", text: "Opening the spreadsheet…" });
+    try {
+      const text = isTextTable(file.extension) ? await this.app.vault.read(file) : null;
+      const data = text ?? (await this.app.vault.readBinary(file));
+      if (isLfsPointer(data)) throw new PlainError(LFS_PLACEHOLDER);
+      await nextFrame(); // show "Opening…" before SheetJS blocks the window
+      if (id !== this.loadId) return;
+      this.book = text !== null ? readTextTable(text, file.extension) : readBinaryTable(data as ArrayBuffer);
+    } catch (e) {
+      if (id !== this.loadId) return;
+      console.error("[odd-files] couldn't read", file.path, e);
+      el.empty();
+      renderProblem(el, describeProblem(e, SHEET_DAMAGED), [openElsewhere(this.app, file)]);
+      return;
+    }
+    if (id !== this.loadId) return;
     const visible = this.visibleSheets();
     if (!visible.includes(this.sheet)) this.sheet = visible[0] ?? "";
     this.render();
@@ -102,6 +128,7 @@ export class SheetView extends FileView {
     const ws = book?.Sheets[this.sheet];
     const scroller = el.createDiv({ cls: "odd-sheet-scroller" });
     if (!ws) {
+      this.grid = null;
       scroller.createDiv({ cls: "odd-sheet-empty", text: "This spreadsheet is empty." });
     } else {
       this.grid = sheetToGrid(ws);
@@ -117,18 +144,22 @@ export class SheetView extends FileView {
         this.render();
       };
     }
-    if (this.grid?.truncated) {
-      footer.createSpan({
-        cls: "odd-sheet-note",
-        text: `Showing the first ${MAX_ROWS.toLocaleString()} of ${this.grid.totalRows.toLocaleString()} rows.`
-      });
-    }
+    const note = this.grid && truncationNote(this.grid);
+    if (note) footer.createSpan({ cls: "odd-sheet-note", text: note });
   }
 
   private async copySheet() {
-    if (!this.grid) return;
-    await navigator.clipboard.writeText(gridToTsv(this.grid));
-    new Notice(`Copied “${this.sheet}”.`);
+    if (!this.grid) {
+      new Notice("Nothing to copy: no sheet is shown.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(gridToTsv(this.grid));
+      new Notice(`Copied “${this.sheet}”.`);
+    } catch (e) {
+      console.error("[odd-files] copy failed", e);
+      new Notice("Couldn't copy the sheet.");
+    }
   }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { read, utils, write } from "xlsx";
-import { columnName, gridToTsv, sheetToGrid } from "../src/sheet/grid";
+import { columnName, gridToTsv, sheetToGrid, truncationNote } from "../src/sheet/grid";
 import { readTextTable } from "../src/sheet/read";
 
 function roundTrip(aoa: unknown[][], merges: string[] = []) {
@@ -38,6 +38,16 @@ describe("sheetToGrid", () => {
     expect(grid.rows).toHaveLength(10);
     expect(grid.truncated).toBe(true);
     expect(grid.totalRows).toBe(30);
+  });
+
+  it("draws fewer rows of wide sheets, and says what was cut", () => {
+    const ws = roundTrip(Array.from({ length: 30 }, () => Array.from({ length: 12 }, (_, c) => c)));
+    const grid = sheetToGrid(ws, 100, 10, 50);
+    expect(grid.rows).toHaveLength(5);
+    expect(grid.rows[0]).toHaveLength(10);
+    expect(grid.totalCols).toBe(12);
+    expect(truncationNote(grid)).toBe("Showing the first 5 of 30 rows and 10 of 12 columns.");
+    expect(truncationNote(sheetToGrid(ws))).toBeNull();
   });
 
   it("handles empty sheets", () => {

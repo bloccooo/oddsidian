@@ -8,7 +8,12 @@ Browse pictures without opening them one by one.
 - Click a picture to see it big. **← →** browse, click the picture to zoom to 100%, **Esc**
   closes.
 - The slider changes the thumbnail size (remembered on your computer); **Include subfolders**
-  shows pictures from subfolders too.
+  shows pictures from subfolders too (an empty folder says how many are in its subfolders).
+- Big folders show 300 pictures at first, then **Show N more pictures**. New or removed
+  pictures (a sync, a drop) redraw the grid after a quiet second, keeping your place.
+- A picture that can't load (not downloaded yet, damaged) shows its name and "Can't show this
+  picture", in the grid and in the big view.
+- Renaming or moving the folder keeps the gallery on it; a deleted folder says so.
 
 ## In a note
 

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { gifFrames, isAnimated, isCandidate, isRawName, pastedName, targetSize, webpPath } from "../src/convert/rules";
+import {
+  byHandSummary,
+  gifFrames,
+  isAnimated,
+  isCandidate,
+  isRawName,
+  pastedName,
+  targetSize,
+  webpPath
+} from "../src/convert/rules";
 
 const bytes = (...parts: (number[] | string)[]) =>
   new Uint8Array(parts.flatMap((p) => (typeof p === "string" ? [...p].map((c) => c.charCodeAt(0)) : p)));
@@ -75,4 +84,20 @@ describe("isAnimated", () => {
   });
 
   it("leaves JPEGs alone", () => expect(isAnimated(bytes([0xff, 0xd8, 0xff, 0xe0])).valueOf()).toBe(false));
+});
+
+describe("Make pictures smaller: summary", () => {
+  const none = { converted: 0, saved: 0, animated: 0, unreadable: 0, noEncoder: 0, failed: 0 };
+  it("says what was saved, and what was left and why", () => {
+    expect(byHandSummary({ ...none, converted: 2, saved: 2048, animated: 1 })).toMatch(
+      /^Made 2 pictures smaller \(.+ saved\)\. 1 animated left as they are\.$/
+    );
+    expect(byHandSummary(none)).toBe("Nothing to make smaller: the pictures are already small.");
+  });
+  it("doesn't call unreadable pictures already small", () => {
+    expect(byHandSummary({ ...none, unreadable: 3 })).toBe(
+      "No picture was made smaller. 3 pictures couldn't be read (not downloaded yet, or damaged): sync again, then try once more."
+    );
+    expect(byHandSummary({ ...none, noEncoder: 4 })).toBe("This device can't make WebP pictures: nothing was changed.");
+  });
 });

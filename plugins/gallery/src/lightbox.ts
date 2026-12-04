@@ -11,6 +11,10 @@ export function openLightbox(app: App, images: TFile[], start: number) {
   overlay.tabIndex = -1;
   const stage = overlay.createDiv({ cls: "odd-lightbox-stage" });
   const img = stage.createEl("img", { cls: "odd-lightbox-img" });
+  const broken = stage.createDiv({
+    cls: "odd-lightbox-broken is-hidden",
+    text: "This picture can't be shown. It may not be downloaded yet (sync again), or the file may be damaged."
+  });
   const bar = overlay.createDiv({ cls: "odd-lightbox-bar" });
   const caption = bar.createDiv({ cls: "odd-lightbox-caption" });
   const actions = bar.createDiv({ cls: "odd-lightbox-actions" });
@@ -37,6 +41,8 @@ export function openLightbox(app: App, images: TFile[], start: number) {
     const file = images[index]!;
     zoomed = false;
     stage.removeClass("is-zoomed");
+    img.removeClass("is-hidden");
+    broken.addClass("is-hidden");
     img.src = app.vault.getResourcePath(file);
     img.alt = file.name;
     caption.empty();
@@ -45,6 +51,10 @@ export function openLightbox(app: App, images: TFile[], start: number) {
     img.onload = () => {
       caption.querySelector(".odd-lightbox-size")?.remove();
       caption.createSpan({ cls: "odd-lightbox-size", text: `${img.naturalWidth} × ${img.naturalHeight}` });
+    };
+    img.onerror = () => {
+      img.addClass("is-hidden");
+      broken.removeClass("is-hidden");
     };
     prev.toggleClass("is-hidden", images.length < 2);
     next.toggleClass("is-hidden", images.length < 2);

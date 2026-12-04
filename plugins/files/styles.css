@@ -21,6 +21,10 @@
   /* Sketches usually assume a white page, whatever the Obsidian theme. */
   background: white;
 }
+.odd-html-error {
+  padding: var(--size-4-6);
+  color: var(--text-muted);
+}
 
 /* ---- Figma links ---- */
 .odd-figma-view {
@@ -87,6 +91,13 @@
 .odd-figma-inline-embed {
   min-height: 0;
   height: 400px;
+}
+.odd-figma-offline {
+  flex-direction: column;
+  gap: var(--size-4-3);
+  padding: var(--size-4-4);
+  text-align: center;
+  color: var(--text-muted);
 }
 .odd-figma-hint {
   color: var(--text-faint);
@@ -309,13 +320,42 @@
   font-size: var(--font-ui-smaller);
   white-space: nowrap;
 }
-.odd-sheet-empty,
-.odd-sheet-error {
+.odd-sheet-empty {
   padding: var(--size-4-6);
   color: var(--text-muted);
 }
-.odd-sheet-error {
-  color: var(--text-error);
+
+/* ---- Problems, loading and "big file" questions (spreadsheets, 3D models) ---- */
+.odd-files-loading {
+  padding: var(--size-4-6);
+  color: var(--text-muted);
+}
+.odd-files-problem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--size-4-2);
+  max-width: 480px;
+  margin: var(--size-4-8) auto;
+  padding: var(--size-4-4);
+  text-align: center;
+  color: var(--text-muted);
+}
+.odd-model-message .odd-files-problem {
+  margin: auto;
+}
+.odd-files-problem-detail {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.odd-files-problem-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-2);
 }
 
 /* ---- SVG pictures ---- */

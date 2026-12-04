@@ -34,7 +34,12 @@ Changes save automatically, like notes. No formatting, linting or autocomplete o
   in the code editor.
 - To edit an Excel file, double-click it in the file list (Odd Explorer) or right-click →
   _Open in default app_.
-- Very big sheets show the first 5000 rows and 200 columns.
+- Very big sheets show the first 5000 rows and 200 columns, fewer rows for wide sheets (at most
+  100,000 cells); the bottom line says what was left out.
+- Files over 20 MB ask first (**Open anyway** / **Open in its own app**): reading one blocks
+  Obsidian for a while. "Opening the spreadsheet…" shows meanwhile.
+- A Git LFS placeholder (file not downloaded) or a damaged file shows a plain message with
+  **Open in its own app**; the technical reason is in small grey text and the console.
 
 Uses [SheetJS](https://sheetjs.com) 0.20.3 (from its own CDN; the npm `xlsx` package is outdated).
 
@@ -72,6 +77,10 @@ line shows triangles, parts and animations. Saving the file in another app reloa
   (`C:\Users\…\wood.png`), and in a `textures` folder next to it. `.tga` textures work.
 - glTF files compressed with Draco or KTX2 can't be opened yet (meshopt can); the view says so.
 - A Git LFS placeholder (big file not downloaded) shows a plain message instead of an error.
+- Files over 100 MB ask first (**Open anyway** / **Open in its own app**): most loaders block
+  Obsidian while they read. A damaged file shows a plain message (reason in grey and the console).
+- If three.js (or SheetJS) itself fails to start, the message says so (restart Obsidian or
+  reinstall Odd Files) instead of blaming the file (`src/problems.ts`, `startLibrary`).
 - `.blend` can't be shown (no viewer reads Blender files): export a `.glb` from Blender.
 - Double-click in the file list still opens the file in its own app (Odd Explorer).
 
@@ -99,7 +108,8 @@ Use the **New…** button at the top of the file list (Odd Explorer) → **Figma
 file list with **Open in Figma** and **Copy link** buttons. Click **Load preview** to see Figma's
 live preview (it isn't loaded on its own, since it's heavy).
 Private files: log in to Figma once inside the preview (or share the file with "anyone with the
-link"). The file is a tiny JSON `{ "name": …, "url": … }`, so it syncs fine with git.
+link"). Offline, the preview says so with **Try again**, and comes back on its own when the
+connection does (`src/figma/frame.ts`). The file is a tiny JSON `{ "name": …, "url": … }`, so it syncs fine with git.
 
 **In a note**, `![[Main menu.figma]]` shows a small card with the name, **Open in Figma**, **Edit**
 and **Load preview** (Odd Edits inserts it from the `/` menu: _Figma preview_). Uses Obsidian's
@@ -115,7 +125,8 @@ link, `![[file]]` in a note), our file types show a small read-only preview inst
 - **Tables** (`.table`, CSV/TSV, xlsx/xls/ods): the first 8 rows and 8 columns as plain text
   cells. `.table` files are read with Odd Tables' format code, which lives in
   `@oddsidian/shared/table` (`previewTableFile`). Spreadsheets only read their first rows
-  (SheetJS `sheetRows`), so big files stay fast; past 10 MB only the name shows.
+  (SheetJS `sheetRows`), so big files stay fast; past 3 MB (Excel) or 2 MB (CSV) only the name
+  shows. Placeholders and damaged files get the same plain messages as the full views.
 - **Code and text**: the first 12 lines, coloured. **HTML** also gets a **Run** button that opens
   the page; clicking its name opens the code.
 - **3D models**: a fixed card (cube icon, name, format, size) with **Open 3D view**. Nothing 3D

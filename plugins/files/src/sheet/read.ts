@@ -1,5 +1,5 @@
 // Opening spreadsheet files with SheetJS. No Obsidian imports (tested).
-import xlsx from "lazy:xlsx";
+import { sheetLib } from "./lib";
 import type { WorkBook } from "xlsx";
 
 export const TEXT_TABLE_EXTENSIONS = ["csv", "tsv"];
@@ -13,11 +13,11 @@ export function isTextTable(extension: string): boolean {
 export function readTextTable(text: string, extension: string): WorkBook {
   const clean = text.replace(/^﻿/, "");
   const tsv = extension.toLowerCase() === "tsv";
-  return xlsx().read(clean, { type: "string", raw: true, dense: true, ...(tsv ? { FS: "\t" } : {}) });
+  return sheetLib().read(clean, { type: "string", raw: true, dense: true, ...(tsv ? { FS: "\t" } : {}) });
 }
 
 export function readBinaryTable(data: ArrayBuffer): WorkBook {
-  return xlsx().read(data, { type: "array", dense: true, cellDates: true });
+  return sheetLib().read(data, { type: "array", dense: true, cellDates: true });
 }
 
 /**
@@ -27,7 +27,7 @@ export function readBinaryTable(data: ArrayBuffer): WorkBook {
 export function readSheetHead(data: string | ArrayBuffer, extension: string, rows: number): WorkBook {
   if (typeof data === "string") {
     const tsv = extension.toLowerCase() === "tsv";
-    return xlsx().read(data.replace(/^﻿/, ""), {
+    return sheetLib().read(data.replace(/^﻿/, ""), {
       type: "string",
       raw: true,
       dense: true,
@@ -35,5 +35,5 @@ export function readSheetHead(data: string | ArrayBuffer, extension: string, row
       ...(tsv ? { FS: "\t" } : {})
     });
   }
-  return xlsx().read(data, { type: "array", dense: true, cellDates: true, sheetRows: rows, sheets: 0 });
+  return sheetLib().read(data, { type: "array", dense: true, cellDates: true, sheetRows: rows, sheets: 0 });
 }

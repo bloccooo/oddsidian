@@ -40,12 +40,6 @@ export function findResource(folder: string, reference: string, exists: (path: s
   return null;
 }
 
-/** A Git LFS placeholder instead of the real file (the big file wasn't downloaded). */
-export function isLfsPointer(data: ArrayBuffer): boolean {
-  if (data.byteLength > 1024) return false;
-  return new TextDecoder().decode(data).startsWith("version https://git-lfs");
-}
-
 /** The material files an OBJ asks for (`mtllib name.mtl`, possibly with spaces in the name). */
 export function mtlLibraries(objText: string): string[] {
   const out: string[] = [];

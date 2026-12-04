@@ -1,5 +1,5 @@
 // Turns a SheetJS worksheet into a simple grid for display. No Obsidian imports (tested).
-import xlsx from "lazy:xlsx";
+import { sheetLib } from "./lib";
 import type { CellObject, WorkSheet } from "xlsx";
 
 export interface GridCell {
@@ -20,10 +20,15 @@ export interface Grid {
   /** True when rows were cut to keep the preview fast. */
   truncated: boolean;
   totalRows: number;
+  /** True when columns were cut. */
+  colsTruncated: boolean;
+  totalCols: number;
 }
 
 export const MAX_ROWS = 5000;
 export const MAX_COLS = 200;
+/** Cells drawn at most: a million table cells would freeze the window. Wide sheets get fewer rows. */
+export const MAX_CELLS = 100_000;
 /** Text that looks like a number (CSV values are text): right-aligned like real numbers. */
 const NUMBER_TEXT = /^\s*[-+]?(\d[\d\s,.']*)?\d([.,]\d+)?\s*%?\s*$/;
 
@@ -35,16 +40,29 @@ export function cellText(cell: CellObject | undefined): string {
   return String(cell.v);
 }
 
-export function sheetToGrid(ws: WorkSheet, maxRows = MAX_ROWS, maxCols = MAX_COLS): Grid {
+export function sheetToGrid(ws: WorkSheet, maxRows = MAX_ROWS, maxCols = MAX_COLS, maxCells = MAX_CELLS): Grid {
   const ref = ws["!ref"];
-  if (!ref) return { rows: [], firstRow: 0, firstCol: 0, colWidths: [], truncated: false, totalRows: 0 };
-  const range = xlsx().utils.decode_range(ref);
+  if (!ref) {
+    return {
+      rows: [],
+      firstRow: 0,
+      firstCol: 0,
+      colWidths: [],
+      truncated: false,
+      totalRows: 0,
+      colsTruncated: false,
+      totalCols: 0
+    };
+  }
+  const range = sheetLib().utils.decode_range(ref);
   // Sheets often start at A1 even when the data doesn't; keep A1 so references match Excel.
   const firstRow = 0;
   const firstCol = 0;
   const totalRows = range.e.r - firstRow + 1;
-  const lastRow = Math.min(range.e.r, firstRow + maxRows - 1);
+  const totalCols = range.e.c - firstCol + 1;
   const lastCol = Math.min(range.e.c, firstCol + maxCols - 1);
+  const rowBudget = Math.max(1, Math.floor(maxCells / (lastCol - firstCol + 1)));
+  const lastRow = Math.min(range.e.r, firstRow + Math.min(maxRows, rowBudget) - 1);
 
   const covered = new Set<string>();
   const spans = new Map<string, { rs: number; cs: number }>();
@@ -56,7 +74,7 @@ export function sheetToGrid(ws: WorkSheet, maxRows = MAX_ROWS, maxCols = MAX_COL
 
   const dense = (ws as { "!data"?: (CellObject | undefined)[][] })["!data"];
   const get = (r: number, c: number): CellObject | undefined =>
-    dense ? dense[r]?.[c] : (ws[xlsx().utils.encode_cell({ r, c })] as CellObject | undefined);
+    dense ? dense[r]?.[c] : (ws[sheetLib().utils.encode_cell({ r, c })] as CellObject | undefined);
 
   const rows: (GridCell | null)[][] = [];
   for (let r = firstRow; r <= lastRow; r++) {
@@ -86,7 +104,26 @@ export function sheetToGrid(ws: WorkSheet, maxRows = MAX_ROWS, maxCols = MAX_COL
     colWidths.push(px !== undefined && !info?.hidden ? px : null);
   }
 
-  return { rows, firstRow, firstCol, colWidths, truncated: lastRow < range.e.r, totalRows };
+  return {
+    rows,
+    firstRow,
+    firstCol,
+    colWidths,
+    truncated: lastRow < range.e.r,
+    totalRows,
+    colsTruncated: lastCol < range.e.c,
+    totalCols
+  };
+}
+
+/** "Showing the first 500 of 9,000 rows and 200 of 300 columns.", or null when nothing was cut. */
+export function truncationNote(grid: Grid): string | null {
+  const rows = `${grid.rows.length.toLocaleString()} of ${grid.totalRows.toLocaleString()} rows`;
+  const cols = `${(grid.rows[0]?.length ?? 0).toLocaleString()} of ${grid.totalCols.toLocaleString()} columns`;
+  if (grid.truncated && grid.colsTruncated) return `Showing the first ${rows} and ${cols}.`;
+  if (grid.truncated) return `Showing the first ${rows}.`;
+  if (grid.colsTruncated) return `Showing the first ${cols}.`;
+  return null;
 }
 
 /** Tab-separated text of the whole sheet, for pasting into another spreadsheet or a note. */
@@ -104,13 +141,13 @@ export function gridToTsv(grid: Grid): string {
 
 /** "A", "B", … "Z", "AA" … */
 export function columnName(index: number): string {
-  return xlsx().utils.encode_col(index);
+  return sheetLib().utils.encode_col(index);
 }
 
 /** Rows and columns of a sheet, counted from A1. Uses the real size when only the first rows were read. */
 export function sheetSize(ws: WorkSheet): { rows: number; cols: number } {
   const ref = (ws["!fullref"] as string | undefined) ?? ws["!ref"];
   if (!ref) return { rows: 0, cols: 0 };
-  const range = xlsx().utils.decode_range(ref);
+  const range = sheetLib().utils.decode_range(ref);
   return { rows: range.e.r + 1, cols: range.e.c + 1 };
 }

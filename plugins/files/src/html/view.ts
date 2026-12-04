@@ -58,7 +58,18 @@ export class HtmlView extends FileView {
   private async render() {
     const file = this.file;
     if (!file) return;
-    const html = await this.app.vault.read(file);
+    let html: string;
+    try {
+      html = await this.app.vault.read(file);
+    } catch (e) {
+      console.error("[odd-files] couldn't read", file.path, e);
+      this.frame?.remove();
+      this.frame = null;
+      this.contentEl.querySelector(".odd-html-error")?.remove();
+      this.contentEl.createDiv({ cls: "odd-html-error", text: "Couldn't open this file. Try Reload (top right)." });
+      return;
+    }
+    this.contentEl.querySelector(".odd-html-error")?.remove();
     const folder = file.parent?.path ?? "";
     const base = folderBaseUrl(this.app.vault.adapter.getResourcePath(folder === "/" ? "" : folder));
     this.frame?.remove();

@@ -1,6 +1,6 @@
 // The 3D scene: renderer, lights, orbit camera, animation. three.js runs the first time a viewer
 // is made. Renders only when something changes (or while an animation plays), to spare batteries.
-import load from "lazy:three";
+import { threeLib } from "./lib";
 import type {
   AnimationClip,
   AnimationMixer,
@@ -23,7 +23,7 @@ export interface ModelStats {
 }
 
 export class ModelViewer {
-  private readonly lib = load();
+  private readonly lib = threeLib();
   private readonly renderer: WebGLRenderer;
   private readonly scene: Scene;
   private readonly camera: PerspectiveCamera;

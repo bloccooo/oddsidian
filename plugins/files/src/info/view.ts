@@ -118,7 +118,13 @@ export class FileInfoView extends ItemView {
     button("external-link", "Open in default app", () => openWithDefaultApp(this.app, file.path));
     button("folder-open", "Show in system folder", () => showInFolder(this.app, file.path));
     button("copy", "Copy path", () => {
-      void navigator.clipboard.writeText(file.path).then(() => new Notice("Path copied."));
+      navigator.clipboard.writeText(file.path).then(
+        () => new Notice("Path copied."),
+        (e) => {
+          console.error("[odd-files] copy failed", e);
+          new Notice("Couldn't copy the path.");
+        }
+      );
     });
   }
 }

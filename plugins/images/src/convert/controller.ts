@@ -10,7 +10,7 @@ import {
 } from "obsidian";
 import type ImagesPlugin from "../main";
 import { encodeWebp, type EncodeResult } from "./encode";
-import { extensionOf, formatBytes, isCandidate, pastedName, webpPath } from "./rules";
+import { type ByHandCount, byHandSummary, extensionOf, isCandidate, pastedName, webpPath } from "./rules";
 
 /**
  * A file we expect to appear because this person just added it (drop, paste, Odd Explorer's
@@ -28,6 +28,11 @@ interface Expected {
 
 const EXPECT_MS = 15_000;
 const LINK_WAIT_MS = 8_000;
+/** Pasting/dropping into a note: show "Adding pictures…" if it takes longer than this. */
+const SLOW_ADD_MS = 400;
+
+/** What happened to one file: encoded or skipped, failed (error shown), or gone (deleted meanwhile). */
+type Outcome = EncodeResult | { kind: "failed" } | null;
 
 /**
  * Turns pictures this person adds into WebP (smaller, same look, transparency kept).
@@ -44,6 +49,8 @@ export class AutoConvert {
   /** Paths we wrote ourselves (already converted): ignore their create event. */
   private ownWrites = new Set<string>();
   private queue: Promise<unknown> = Promise.resolve();
+  /** "Make pictures smaller" is running: a second request is refused instead of queuing it all again. */
+  private byHandBusy = false;
 
   constructor(private readonly plugin: ImagesPlugin) {}
 
@@ -146,6 +153,11 @@ export class AutoConvert {
   ) {
     const { app } = this;
     const links: string[] = [];
+    // Big photos take a moment each: say so, or people paste again and get duplicates.
+    let notice: Notice | undefined;
+    const slow = window.setTimeout(() => {
+      notice = new Notice(pictures.length === 1 ? "Adding the picture…" : `Adding ${pictures.length} pictures…`, 0);
+    }, SLOW_ADD_MS);
     for (const picture of pictures) {
       try {
         const original = await picture.arrayBuffer();
@@ -167,6 +179,8 @@ export class AutoConvert {
         new Notice(`Couldn't add “${picture.name}”: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
+    window.clearTimeout(slow);
+    notice?.hide();
     if (links.length === 0) return;
     const text = links.join("\n");
     editor.replaceRange(text, from, to);
@@ -228,14 +242,14 @@ export class AutoConvert {
     this.enqueue(file, match.linked);
   }
 
-  private enqueue(file: TFile, linked: boolean): Promise<EncodeResult | null> {
+  private enqueue(file: TFile, linked: boolean): Promise<Outcome> {
     const job = this.queue.then(() => this.convertFile(file, linked));
     this.queue = job.catch(() => undefined);
     return job;
   }
 
   /** Converts one vault file in place and renames it to .webp (links follow). */
-  private async convertFile(file: TFile, linked: boolean): Promise<EncodeResult | null> {
+  private async convertFile(file: TFile, linked: boolean): Promise<Outcome> {
     const { app } = this;
     if (!app.vault.getAbstractFileByPath(file.path)) return null; // deleted meanwhile
     try {
@@ -252,7 +266,7 @@ export class AutoConvert {
     } catch (e) {
       console.error("[odd-images] couldn't convert", file.path, e);
       new Notice(`Couldn't make “${file.name}” smaller: ${e instanceof Error ? e.message : String(e)}`);
-      return null;
+      return { kind: "failed" };
     }
   }
 
@@ -273,31 +287,37 @@ export class AutoConvert {
   // ---- By hand ---------------------------------------------------------------------------
 
   async convertByHand(items: TAbstractFile[]) {
+    if (this.byHandBusy) {
+      new Notice("Already making pictures smaller: wait until it's done.");
+      return;
+    }
     const files = picturesIn(items);
     if (files.length === 0) {
       new Notice("No pictures to make smaller here.");
       return;
     }
-    const notice = new Notice(`Making ${files.length === 1 ? "1 picture" : `${files.length} pictures`} smaller…`, 0);
-    let done = 0;
-    let saved = 0;
-    let animated = 0;
-    for (const f of files) {
-      const before = f.stat.size;
-      const result = await this.enqueue(f, false);
-      if (result?.kind === "converted") {
-        done++;
-        saved += before - result.bytes.byteLength;
-      } else if (result?.kind === "skipped" && result.reason === "animated") animated++;
+    this.byHandBusy = true;
+    const label = files.length === 1 ? "1 picture" : `${files.length} pictures`;
+    const notice = new Notice(`Making ${label} smaller…`, 0);
+    const count: ByHandCount = { converted: 0, saved: 0, animated: 0, unreadable: 0, noEncoder: 0, failed: 0 };
+    try {
+      for (const [i, f] of files.entries()) {
+        if (files.length > 1) notice.setMessage(`Making pictures smaller… ${i + 1} / ${files.length}`);
+        const before = f.stat.size;
+        const result = await this.enqueue(f, false);
+        if (result?.kind === "converted") {
+          count.converted++;
+          count.saved += before - result.bytes.byteLength;
+        } else if (result?.kind === "failed") count.failed++;
+        else if (result?.kind === "skipped" && result.reason === "animated") count.animated++;
+        else if (result?.kind === "skipped" && result.reason === "unreadable") count.unreadable++;
+        else if (result?.kind === "skipped" && result.reason === "no-webp-encoder") count.noEncoder++;
+      }
+    } finally {
+      this.byHandBusy = false;
+      notice.hide();
     }
-    notice.hide();
-    const parts = [
-      done === 0
-        ? "Nothing to make smaller: the pictures are already small."
-        : `Made ${done === 1 ? "1 picture" : `${done} pictures`} smaller (${formatBytes(saved)} saved).`
-    ];
-    if (animated) parts.push(`${animated} animated left as they are.`);
-    new Notice(parts.join(" "));
+    new Notice(byHandSummary(count));
   }
 }
 

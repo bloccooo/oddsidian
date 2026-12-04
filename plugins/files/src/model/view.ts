@@ -1,11 +1,17 @@
 import { FileView, TFile, type WorkspaceLeaf, debounce, setIcon } from "obsidian";
 import type { Backdrops } from "../backdrop";
 import type { AssetMeasurer } from "../info/measure";
+import { type Problem, describeProblem } from "../problems";
+import { type ProblemAction, askBigFile, nextFrame, openElsewhere, renderProblem } from "../ui";
 import { MODEL_EXTENSIONS } from "./formats";
 import { loadModel } from "./load";
 import { type ModelStats, ModelViewer } from "./viewer";
 
 export const MODEL_VIEW_TYPE = "odd-model";
+/** Past this size, ask before opening: most loaders parse on the main thread and freeze the window. */
+const ASK_BYTES = 100 * 1024 * 1024;
+const MODEL_DAMAGED =
+  "This 3D file can't be shown. It may be damaged, or saved in a way the viewer can't read. Try exporting it again as .glb.";
 
 /** 3D models (glb, gltf, fbx, obj, stl, dae): drag to turn, scroll to zoom, right-drag to move. */
 export class ModelView extends FileView {
@@ -15,6 +21,8 @@ export class ModelView extends FileView {
   private playAction: HTMLElement | null = null;
   /** Bumped on every load, so a slow load that's been replaced is dropped. */
   private loadId = 0;
+  /** A big file the person chose to open anyway (not asked again when it changes). */
+  private openedBig: string | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -80,9 +88,21 @@ export class ModelView extends FileView {
     const stage = this.stage;
     if (!file || !stage) return;
     const id = ++this.loadId;
+    if (file.stat.size > ASK_BYTES && this.openedBig !== file.path) {
+      this.viewer?.clear();
+      this.setPlayAction(false);
+      this.footer?.empty();
+      askBigFile(this.messageEl(), this.app, file, "3D model", () => {
+        this.openedBig = file.path;
+        void this.showFile();
+      });
+      return;
+    }
     this.setMessage("Loading…");
     try {
       const data = await this.app.vault.readBinary(file);
+      await nextFrame(); // show "Loading…" before parsing blocks the window
+      if (id !== this.loadId) return;
       const folder = file.parent?.path ?? "";
       const model = await loadModel({
         extension: file.extension.toLowerCase(),
@@ -104,21 +124,30 @@ export class ModelView extends FileView {
       this.measurer.reportModel(file, stats);
     } catch (e) {
       if (id !== this.loadId) return;
+      console.error("[odd-files] couldn't show", file.path, e);
       this.viewer?.clear();
       this.setPlayAction(false);
       this.footer?.empty();
-      const reason = e instanceof Error ? e.message : String(e);
-      this.setMessage(
-        /webgl/i.test(reason)
-          ? "3D files can't be shown on this device (no WebGL)."
-          : `This 3D file can't be shown: ${reason}`
-      );
+      const problem: Problem = /webgl/i.test(e instanceof Error ? e.message : String(e))
+        ? { text: "3D files can't be shown on this device (no WebGL).", detail: null }
+        : describeProblem(e, MODEL_DAMAGED);
+      this.setMessage(problem, [openElsewhere(this.app, file)]);
     }
   }
 
-  private setMessage(text: string | null) {
+  /** The message over the 3D stage: plain text ("Loading…") or a problem with buttons; null removes it. */
+  private setMessage(message: string | Problem | null, actions: ProblemAction[] = []) {
+    if (message === null) {
+      this.stage?.querySelector(".odd-model-message")?.remove();
+      return;
+    }
+    if (typeof message === "string") this.messageEl().setText(message);
+    else renderProblem(this.messageEl(), message, actions);
+  }
+
+  private messageEl(): HTMLElement {
     this.stage?.querySelector(".odd-model-message")?.remove();
-    if (text) this.stage?.createDiv({ cls: "odd-model-message", text });
+    return (this.stage ?? this.contentEl).createDiv({ cls: "odd-model-message" });
   }
 
   private setPlayAction(show: boolean) {
