@@ -45,6 +45,11 @@ const FIRST_SPAN = 14 * DAY;
 const SEEN_HEAD_KEY = "odd-activity:seenHead";
 const SEEN_COMMENTS_KEY = "odd-activity:seenComments";
 
+/** What the Activity tab says when the history can't be read (the raw git text goes to the console). */
+export const NO_GIT = "Git isn't installed (or Obsidian can't find it).";
+export const NOT_A_REPO = "This vault isn't set up for syncing yet, so there's no history to show.";
+export const READ_FAILED = "Couldn't read the vault's history. Try Refresh, or ask whoever set up syncing.";
+
 function emptyCache(now: number): Cache {
   return { version: CACHE_VERSION, head: "", since: now, commits: [], versions: {}, batches: {}, nextBatch: 1 };
 }
@@ -77,16 +82,21 @@ export class History {
 
   private async must(args: string[]): Promise<string> {
     const r = await this.git(args);
-    if (r.code === 127) throw new Error("Git isn't installed (or Obsidian can't find it).");
-    if (r.code !== 0) throw new Error(r.stderr.trim() || `git ${args[0]} failed`);
+    if (r.code === 127) throw new Error(NO_GIT);
+    if (r.code !== 0) throw new Error(READ_FAILED, { cause: r.stderr.trim() || `git ${args[0]} failed` });
     return r.stdout;
   }
 
-  /** The current commit, or "" for a vault without history yet. */
+  /** The current commit, or "" for a repository without commits yet. Throws outside a repository. */
   async currentHead(): Promise<string> {
     const r = await this.git(["rev-parse", "--verify", "--quiet", "HEAD"]);
-    if (r.code === 127) throw new Error("Git isn't installed (or Obsidian can't find it).");
-    return r.code === 0 ? r.stdout.trim() : "";
+    if (r.code === 127) throw new Error(NO_GIT);
+    if (r.code === 0) return r.stdout.trim();
+    // No HEAD: a new repository, or no repository at all (which would look like a quiet vault).
+    const inside = await this.git(["rev-parse", "--is-inside-work-tree"]);
+    if (inside.code === 127) throw new Error(NO_GIT);
+    if (inside.code !== 0) throw new Error(NOT_A_REPO, { cause: inside.stderr.trim() });
+    return "";
   }
 
   private async show(rev: string, path: string): Promise<string | null> {

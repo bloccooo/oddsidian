@@ -12,7 +12,8 @@ the **Activity** button (house icon) in the left bar (a dot on it means somethin
 - Then **one timeline**, newest first, with a header per day:
   - **Comments**: "💬 on Combat: the text" (a reply icon for replies). Clicking the file name opens
     it in a tab and the Comments panel on that conversation. A run of messages in one conversation
-    is one entry (a new entry after a ~7 h pause, or where you'd already seen it).
+    is one entry (a new entry after a ~7 h pause, or where you'd already seen it), showing the last
+    3 messages; "N earlier messages" opens the conversation.
   - **Plugins & settings**: "updated the team plugins: Odd Table 0.3.0 → 0.4.0" (from the lock
     file / Odd Manager's own files), "changed shared settings: editor, links & files".
   - **Files**, summed up per person and **work session**, one line per kind of change (added,

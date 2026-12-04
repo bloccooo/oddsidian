@@ -312,6 +312,22 @@
   font-size: var(--font-ui-small);
   min-height: 2em;
 }
+/* A reply being saved: the box waits. */
+.odd-comment-reply.is-sending {
+  opacity: 0.6;
+}
+/* Resolve / Reopen while their save runs. */
+.odd-comment-card .clickable-icon.is-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+/* "4 earlier replies" in a long thread. */
+.odd-comment-earlier {
+  display: block;
+  margin: var(--size-4-1) 0;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
 .odd-comments-resolved-toggle {
   display: flex;
   align-items: center;

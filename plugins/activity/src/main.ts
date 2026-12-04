@@ -129,7 +129,7 @@ export default class ActivityPlugin extends Plugin {
         this.error = "";
       } catch (e) {
         this.error = e instanceof Error ? e.message : String(e);
-        console.warn("[odd-activity]", e);
+        console.warn("[odd-activity]", e, e instanceof Error && e.cause ? e.cause : "");
       } finally {
         this.loading = false;
         this.lastRefresh = Date.now();

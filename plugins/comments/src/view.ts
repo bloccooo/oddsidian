@@ -13,6 +13,10 @@ export const COMMENTS_VIEW_TYPE = "odd-comments";
 
 type Mode = "page" | "all";
 
+/** Threads longer than this show their first message, "N earlier replies", then the last few. */
+const COLLAPSE_OVER = 5;
+const SHOWN_LAST = 3;
+
 /** Right-sidebar panel: every open comment (the default), or the open page's threads. */
 export class CommentsView extends ItemView {
   private mode: Mode = "all";
@@ -23,6 +27,10 @@ export class CommentsView extends ItemView {
   private focusedId: string | null = null;
   private drafts = new Map<string, string>();
   private showResolved = false;
+  /** Threads with a save running (reply, resolve…): their buttons wait. */
+  private busy = new Set<string>();
+  /** Long threads opened in full. */
+  private expanded = new Set<string>();
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -85,6 +93,7 @@ export class CommentsView extends ItemView {
     if (!t) return;
     this.mode = "page";
     this.focusedId = id;
+    this.expanded.add(id);
     if (t.resolved) this.showResolved = true;
     await this.setFile(t.path);
     const card = this.contentEl.querySelector<HTMLElement>(`.odd-comment-card[data-id="${id}"]`);
@@ -157,7 +166,7 @@ export class CommentsView extends ItemView {
         draw.onclick = () => void this.plugin.drawOnFile(file);
       }
     } else {
-      head.createDiv({ cls: "odd-comments-hint", text: "This file isn't in the vault any more." });
+      head.createDiv({ cls: "odd-comments-hint", text: LOST_FILE });
     }
 
     const threads = this.plugin.store.forFile(path);
@@ -262,18 +271,23 @@ export class CommentsView extends ItemView {
       target.setText(this.targetLabel(t));
       head.appendChild(actions);
     }
-    const action = (icon: string, label: string, run: () => void) => {
+    const action = (icon: string, label: string, run: () => Promise<unknown>) => {
       const el = actions.createDiv({ cls: "clickable-icon", attr: { "aria-label": label } });
+      el.toggleClass("is-disabled", this.busy.has(t.id));
       setIcon(el, icon);
       el.onclick = (e) => {
         e.stopPropagation();
-        run();
+        el.addClass("is-disabled");
+        this.whileBusy(t.id, run);
       };
     };
-    if (t.resolved) action("rotate-ccw", "Reopen", () => void this.plugin.reopen(t.id));
-    else action("check", "Resolve", () => void this.plugin.resolve(t.id));
+    if (t.resolved) action("rotate-ccw", "Reopen", () => this.plugin.reopen(t.id));
+    else action("check", "Resolve", () => this.plugin.resolve(t.id));
 
-    if (!t.resolved && t.anchor === "marker" && fileText !== null && !fileText.includes(markerText(t.id))) {
+    // Shown in "all" (the "This file only" view says it once at the top).
+    if (this.mode === "all" && !this.app.vault.getFileByPath(t.path)) {
+      card.createDiv({ cls: "odd-comments-hint", text: LOST_FILE });
+    } else if (!t.resolved && t.anchor === "marker" && fileText !== null && !fileText.includes(markerText(t.id))) {
       card.createDiv({
         cls: "odd-comments-hint",
         text: "The marked text was removed from the note (or isn't synced yet)."
@@ -283,7 +297,16 @@ export class CommentsView extends ItemView {
     if (t.drawing) this.drawingPreview(card, t);
 
     const now = new Date();
+    const waiting = !t.resolved && this.waitingForMe(t);
+    // Long threads: the first message, "N earlier replies", the last few. Not while a mention of
+    // me is waiting (it could be in the hidden part).
+    const collapsed = t.messages.length > COLLAPSE_OVER && !waiting && !this.expanded.has(t.id);
+    const hiddenUntil = collapsed ? t.messages.length - SHOWN_LAST : 0;
     t.messages.forEach((m, i) => {
+      if (i > 0 && i < hiddenUntil) {
+        if (i === 1) this.earlierLink(card, t.id, hiddenUntil - 1);
+        return;
+      }
       const msg = card.createDiv({ cls: "odd-comment-message" });
       const meta = msg.createDiv({ cls: "odd-comment-meta" });
       const who = personDisplay(this.app, { id: m.authorId, name: m.author });
@@ -313,7 +336,6 @@ export class CommentsView extends ItemView {
     // Mentioned here and not seen yet: the placeholder reads "Reply or mark as seen…", the
     // underlined part ticks ✓ on those messages. A real placeholder can't hold a link, so it's
     // drawn over the empty box.
-    const waiting = this.waitingForMe(t);
     const box = card.createDiv({ cls: "odd-comment-reply-box" });
     const area = box.createEl("textarea", {
       cls: "odd-comment-reply",
@@ -321,6 +343,9 @@ export class CommentsView extends ItemView {
     });
     attachMentionPicker(this.app, area);
     area.value = this.drafts.get(t.id) ?? "";
+    // While a reply is being saved, the box waits (no second send).
+    area.readOnly = this.busy.has(t.id);
+    area.toggleClass("is-sending", this.busy.has(t.id));
     let hint: HTMLElement | null = null;
     if (waiting) {
       hint = box.createDiv({ cls: "odd-comment-reply-hint" });
@@ -331,7 +356,7 @@ export class CommentsView extends ItemView {
       line.appendText("…");
       seen.onclick = (e) => {
         e.preventDefault();
-        void this.plugin.markMentionsSeen(t.id);
+        this.whileBusy(t.id, () => this.plugin.markMentionsSeen(t.id));
       };
       hint.addEventListener("click", (e) => {
         if (e.target !== seen) area.focus();
@@ -350,14 +375,38 @@ export class CommentsView extends ItemView {
     window.requestAnimationFrame(grow);
     enterSends(area, () => {
       const text = area.value.trim();
-      if (!text) return;
-      void this.plugin.reply(t.id, text).then((ok) => {
-        if (!ok) return;
-        this.drafts.delete(t.id);
-        area.value = "";
-        this.render();
+      if (!text || this.busy.has(t.id)) return;
+      area.readOnly = true;
+      area.addClass("is-sending");
+      // Sent: the box empties. Not sent (cancelled, or failed: a Notice says so): the text stays.
+      this.whileBusy(t.id, async () => {
+        if (await this.plugin.reply(t.id, text)) this.drafts.delete(t.id);
       });
     });
+  }
+
+  /** Runs a save for a thread, ignoring its buttons until it's done, then redraws. */
+  private whileBusy(id: string, run: () => Promise<unknown>) {
+    if (this.busy.has(id)) return;
+    this.busy.add(id);
+    void run().finally(() => {
+      this.busy.delete(id);
+      this.render();
+    });
+  }
+
+  /** "4 earlier replies": opens the whole thread. */
+  private earlierLink(card: HTMLElement, id: string, count: number) {
+    const a = card.createEl("a", {
+      cls: "odd-comment-earlier",
+      text: count === 1 ? "1 earlier reply" : `${count} earlier replies`,
+      href: "#"
+    });
+    a.onclick = (e) => {
+      e.preventDefault();
+      this.expanded.add(id);
+      this.render();
+    };
   }
 
   /** The picture, small, with the thread's drawing on it. */
@@ -436,6 +485,9 @@ export class CommentsView extends ItemView {
     }
   }
 }
+
+/** On a card or panel whose file is gone (and wasn't found again through git or its 💬 mark). */
+const LOST_FILE = "This file was renamed or deleted. Resolve the comment if it's no longer needed.";
 
 /** When the thread last had a message. */
 function lastAt(t: Thread): string {

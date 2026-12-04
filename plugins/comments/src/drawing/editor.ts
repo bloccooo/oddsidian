@@ -447,7 +447,7 @@ export class DrawSession {
     } catch (e) {
       // Keep the drawing on screen so it can be posted again.
       console.error("[odd-comments]", e);
-      new Notice(`Couldn't post your drawing: ${e instanceof Error ? e.message : String(e)}`, 10_000);
+      new Notice("Couldn't post your drawing. It's still on the picture: try Post again.", 10_000);
     } finally {
       this.posting = false;
     }

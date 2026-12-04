@@ -25,7 +25,9 @@ Notes to teammates that get dealt with and then disappear.
   reply box (Enter sends, Shift+Enter new line) and ✓ _Resolve_. The line at the top switches to
   the open file's comments only ("Show comments on Combat instead", and back with "Show all
   instead"); the 💬 N button opens that view directly. Click a card to jump to the commented
-  spot. On canvases the card doesn't repeat which canvas card the comment is on.
+  spot. On canvases the card doesn't repeat which canvas card the comment is on. Long
+  conversations (over 5 messages) show the first one, "N earlier replies" (click to see them),
+  and the last 3; opening a conversation from elsewhere shows it whole.
 - **Mentions**: type `@` in a new comment or a reply and pick a teammate (Odd Identity profiles; typing
   the full name by hand works too). Their name shows as a coloured pill. For them the mention stays
   **open** until they click **mark as seen** in the reply box of that comment ("Reply or mark as
@@ -99,8 +101,12 @@ drawn: if its proportions change later (file replaced), the panel says it may no
 
 `anchor` is `marker` (a `[💬id]` in the text of a note or canvas text card), `node` (a canvas
 card, `node` = its id), `cell` (an Odd Tables cell, `row` + `col` ids), `point` (a spot on a
-canvas, `x` + `y`) or `file`. `path` is updated when files are renamed in Obsidian; when a
-teammate renamed it (git shows delete + create), the thread is found again by its marker. Being a
+canvas, `x` + `y`) or `file`. `path` is updated when files are renamed in Obsidian. When a file
+disappears without a rename event (renamed outside Obsidian, or by a teammate while you were
+commenting on it: git shows delete + create), the thread is found again by its 💬 marker, else
+through git's rename history (`git log -M --diff-filter=R`, via Odd Git Sync's read-only git;
+looked for at startup, when files appear and after a sync brings new commits). If neither finds
+it, the card says the file was renamed or deleted. Being a
 dot-folder, `.comments/` isn't indexed by Obsidian: the plugin reads it directly and re-checks on
 window focus, on file-system events and every 10 s, so teammates' comments show up after a sync.
 Git sync labels these files _Comment_ / _Resolved comment_ and writes "update comments" in commit

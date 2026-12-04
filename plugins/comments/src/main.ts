@@ -1,4 +1,4 @@
-import { isCommentPath } from "@oddsidian/shared";
+import { GIT_READ_METHOD, type GitReadResult, isCommentPath } from "@oddsidian/shared";
 import {
   type Editor,
   type EventRef,
@@ -23,7 +23,7 @@ import {
 } from "./canvas";
 import { COMMENTS_CHANGED, type CommentsApi } from "@oddsidian/shared/comments";
 import { identityApi, personDisplay } from "@oddsidian/shared/identity";
-import { callPlugins, isFileListMenu } from "@oddsidian/shared/obsidian";
+import { callPlugins, isFileListMenu, pluginMethod } from "@oddsidian/shared/obsidian";
 import { Authors, authorFields } from "./author";
 import { hookCanvasBackgroundMenu } from "./canvas-menu";
 import { NewThreads, withMentions } from "./create";
@@ -33,6 +33,8 @@ import { commentMarkers, type MarkerHost, refreshEditorView } from "./editor";
 import { HeaderActions } from "./header-actions";
 import { type PanelOptions, jumpTo, openPanel, showFile } from "./navigate";
 import { refreshRenderedBadges, renderMarkers } from "./reading";
+import { findRenamed } from "./renames";
+import { safely } from "./safely";
 import { CommentsSettingTab } from "./settings";
 import { type Adapter, ThreadStore } from "./store";
 import {
@@ -80,6 +82,10 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
   private ribbonBadge!: HTMLElement;
   private readonly refreshSoon = debounce(() => this.refreshUi(), REFRESH_DEBOUNCE_MS, true);
   private readonly repairSoon = debounce(() => void this.repairOrphans(), REPAIR_DEBOUNCE_MS, true);
+  /** Lost threads already looked for (`id:path`): not looked for again until something changes. */
+  private repairTried = new Set<string>();
+  /** The commit the last rename lookup saw; a new one (after a sync) is worth another look. */
+  private repairHead = "";
 
   override async onload() {
     this.store = new ThreadStore(this.app.vault.adapter as unknown as Adapter);
@@ -119,9 +125,20 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     this.addCommands();
     this.addMenus();
 
-    this.register(this.store.onChange(() => this.refreshSoon()));
+    this.register(
+      this.store.onChange(() => {
+        this.refreshSoon();
+        // A teammate's thread can arrive pointing at a file renamed in the meantime.
+        if (this.lostThreads().some((t) => !this.repairTried.has(`${t.id}:${t.path}`))) this.repairSoon();
+      })
+    );
     this.registerEvent(this.app.vault.on("rename", (f, old) => void this.onRename(f.path, old)));
-    this.registerEvent(this.app.vault.on("create", () => this.repairSoon()));
+    this.registerEvent(
+      this.app.vault.on("create", () => {
+        this.repairTried.clear();
+        this.repairSoon();
+      })
+    );
     this.registerEvent(this.app.workspace.on("layout-change", () => this.refreshSoon()));
     this.registerEvent(this.app.workspace.on("file-open", () => this.refreshSoon()));
 
@@ -204,7 +221,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     const me = this.myId();
     const t = this.store.get(threadId);
     if (!me || !t || !t.messages[index]) return;
-    await this.store.save(setChecked(t, index, me, checked));
+    await safely("Couldn't mark this as seen.", () => this.store.save(setChecked(t, index, me, checked)));
   }
 
   /** "Mark as seen" on a thread: ticks ✓ on every message there that mentions me. */
@@ -216,7 +233,8 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     t.messages.forEach((m, index) => {
       if (mentionIds(m.text).includes(me) && !m.checkedBy?.includes(me)) t = setChecked(t!, index, me, true);
     });
-    if (t !== start) await this.store.save(t);
+    const done = t;
+    if (done !== start) await safely("Couldn't mark this as seen.", () => this.store.save(done));
   }
 
   /** The API other plugins use (Odd Activity): see `@oddsidian/shared/comments`. */
@@ -231,6 +249,18 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
   }
 
   // ------------------------------------------------------------ identity
+
+  /** Odd Git Sync, after each status refresh: new commits may explain where lost files went. */
+  oddSyncStateChanged() {
+    if (!this.lostThreads().length) return;
+    void this.gitRead(["rev-parse", "--verify", "--quiet", "HEAD"]).then((r) => {
+      const head = r?.code === 0 ? r.stdout.trim() : "";
+      if (!head || head === this.repairHead) return;
+      this.repairHead = head;
+      this.repairTried.clear();
+      this.repairSoon();
+    });
+  }
 
   /** Odd Identity calls this when a profile changes: redraw names and badges. */
   oddIdentityChanged() {
@@ -369,6 +399,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
 
   // ------------------------------------------------------------ replying, resolving
 
+  /** Adds a reply. False when it wasn't saved (cancelled, or the save failed: then a Notice says so). */
   async reply(id: string, text: string): Promise<boolean> {
     const t = this.store.get(id);
     if (!t) return false;
@@ -380,8 +411,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
       text: this.create.encode(text)
     });
     const next: Thread = { ...t, messages: [...t.messages, message] };
-    await this.store.save(next);
-    return true;
+    return safely("Couldn't save your reply. It's still in the box.", () => this.store.save(next));
   }
 
   async resolve(id: string) {
@@ -391,19 +421,23 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     try {
       await this.removeMarkerFromFile(t);
     } catch (e) {
-      new Notice(`Couldn't remove the comment mark from ${t.path}: ${e instanceof Error ? e.message : String(e)}`);
+      console.error("[odd-comments]", e);
+      const name = t.path.split("/").pop() ?? t.path;
+      new Notice(`Resolving the comment, but its 💬 mark is still in ${name}: you can delete it by hand.`, 10_000);
     }
     // The mark is gone, so a reopened thread is about the whole file (or its canvas card).
     const anchor = t.anchor === "marker" ? (t.node ? "node" : "file") : t.anchor;
-    await this.store.save({
-      ...t,
-      anchor,
-      resolved: {
-        by: by?.author ?? "",
-        ...(by?.authorId ? { byId: by.authorId } : {}),
-        at: new Date().toISOString()
-      }
-    });
+    await safely("Couldn't resolve this comment.", () =>
+      this.store.save({
+        ...t,
+        anchor,
+        resolved: {
+          by: by?.author ?? "",
+          ...(by?.authorId ? { byId: by.authorId } : {}),
+          at: new Date().toISOString()
+        }
+      })
+    );
   }
 
   async reopen(id: string) {
@@ -411,7 +445,7 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
     if (!t?.resolved) return;
     const next = { ...t };
     delete next.resolved;
-    await this.store.save(next);
+    await safely("Couldn't reopen this comment.", () => this.store.save(next));
   }
 
   private async removeMarkerFromFile(t: Thread) {
@@ -462,30 +496,73 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
   // ------------------------------------------------------------ housekeeping
 
   private async onRename(path: string, oldPath: string) {
+    let failed = 0;
     for (const t of this.store.all()) {
       const next = renamedPath(t.path, oldPath, path);
-      if (next) await this.store.save({ ...t, path: next });
+      if (!next) continue;
+      try {
+        await this.store.save({ ...t, path: next });
+      } catch (e) {
+        console.error("[odd-comments]", e);
+        failed++;
+      }
+    }
+    if (failed) {
+      const name = path.split("/").pop() ?? path;
+      new Notice(`Some comments couldn't follow the rename of ${name}. They'll be looked for again later.`, 10_000);
+      this.repairSoon();
     }
   }
 
+  /** Open threads whose file isn't in the vault (renamed or deleted). */
+  private lostThreads(): Thread[] {
+    return this.store.open().filter((t) => !this.app.vault.getFileByPath(t.path));
+  }
+
+  /** Odd Git Sync's read-only git; null without it (or when it fails). */
+  private async gitRead(args: string[]): Promise<GitReadResult | null> {
+    const read = pluginMethod<(a: string[]) => Promise<GitReadResult>>(this.app, GIT_READ_METHOD);
+    return read ? read(args).catch(() => null) : null;
+  }
+
   /**
-   * Threads whose file is gone (renamed by a teammate: git shows that as delete + create, so no
-   * rename event) are found again by looking for their marker in notes and canvases.
+   * Threads whose file is gone without a rename event here (renamed outside Obsidian, or by a
+   * teammate while this thread was written: git shows that as delete + create) are found again:
+   * by their 💬 marker in notes and canvases, else through git's rename history.
    */
   private async repairOrphans() {
     const { vault } = this.app;
-    const lost = this.store.open().filter((t) => t.anchor === "marker" && !vault.getFileByPath(t.path));
+    const lost = this.lostThreads().filter((t) => !this.repairTried.has(`${t.id}:${t.path}`));
     if (!lost.length) return;
-    const files = vault.getFiles().filter((f) => f.extension === "md" || f.extension === "canvas");
-    for (const file of files) {
-      if (!lost.length) break;
-      const text = await vault.cachedRead(file).catch(() => "");
-      if (!text.includes("[💬")) continue;
-      for (const t of [...lost]) {
-        if (!text.includes(markerText(t.id))) continue;
-        await this.store.save({ ...t, path: file.path });
-        lost.splice(lost.indexOf(t), 1);
+    for (const t of lost) this.repairTried.add(`${t.id}:${t.path}`);
+    const move = (t: Thread, path: string) =>
+      this.store.save({ ...t, path }).catch((e) => console.error("[odd-comments]", e));
+
+    const markers = lost.filter((t) => t.anchor === "marker");
+    if (markers.length) {
+      const files = vault.getFiles().filter((f) => f.extension === "md" || f.extension === "canvas");
+      for (const file of files) {
+        if (!markers.length) break;
+        const text = await vault.cachedRead(file).catch(() => "");
+        if (!text.includes("[💬")) continue;
+        for (const t of [...markers]) {
+          if (!text.includes(markerText(t.id))) continue;
+          await move(t, file.path);
+          markers.splice(markers.indexOf(t), 1);
+          lost.splice(lost.indexOf(t), 1);
+        }
       }
+    }
+
+    if (!lost.length) return;
+    const renamed = await findRenamed(
+      (args) => this.gitRead(args).then((r) => r ?? { code: 1, stdout: "", stderr: "" }),
+      lost,
+      (path) => Boolean(vault.getFileByPath(path))
+    );
+    for (const t of lost) {
+      const path = renamed.get(t.path);
+      if (path) await move(t, path);
     }
   }
 

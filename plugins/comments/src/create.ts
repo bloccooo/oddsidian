@@ -10,6 +10,7 @@ import { type DrawingOverlays, IMAGE_VIEW_TYPE } from "./drawing/overlay";
 import { type Drawing, isDrawable } from "./drawing/shapes";
 import { mentionablePeople } from "./mentions";
 import { type PanelOptions, showFile } from "./navigate";
+import { safely } from "./safely";
 import type { ThreadStore } from "./store";
 import {
   type CommentMessage,
@@ -38,7 +39,7 @@ export class NewThreads {
 
   /** A marker after the selection (or at the end of the cursor's line), in a note or a canvas text card. */
   commentOnSelection(editor: Editor, file: TFile): Promise<void> {
-    return safely(async () => {
+    return save(async () => {
       const from = editor.posToOffset(editor.getCursor("from"));
       const to = editor.posToOffset(editor.getCursor("to"));
       const quote = makeQuote(from === to ? editor.getLine(editor.getCursor("to").line) : editor.getSelection());
@@ -62,7 +63,7 @@ export class NewThreads {
   }
 
   commentOnFile(file: TFile): Promise<void> {
-    return safely(async () => {
+    return save(async () => {
       const first = await this.start(
         file.extension === "md" ? "Comment on this note" : "Comment on this file",
         file.name,
@@ -93,7 +94,7 @@ export class NewThreads {
   /** A new thread on a picture, starting with a drawing (and maybe some text). False if not saved. */
   async postDrawing(path: string, drawing: Drawing, text: string): Promise<boolean> {
     let posted = false;
-    await safely(async () => {
+    await save(async () => {
       const author = await this.deps.authors.ensure();
       if (!author) return;
       await this.saveAndShow(this.newThread(path, { text, ...author }, { anchor: "file", drawing }));
@@ -104,7 +105,7 @@ export class NewThreads {
 
   /** Text cards get a marker at the end of their text; other cards are remembered by id. */
   commentOnCard(view: View, file: TFile, node: CanvasNode): Promise<void> {
-    return safely(async () => {
+    return save(async () => {
       const text = nodeText(node);
       const data = (node.getData?.() ?? {}) as { file?: string; url?: string; label?: string };
       const quote =
@@ -121,7 +122,7 @@ export class NewThreads {
 
   /** A comment pinned to a spot of a canvas (not on a card): a 💬 pin there, nothing in the file. */
   commentOnSpot(file: TFile, x: number, y: number): Promise<void> {
-    return safely(async () => {
+    return save(async () => {
       const first = await this.start("Comment on this spot", undefined);
       if (!first) return;
       await this.saveAndShow(this.newThread(file.path, first, { anchor: "point", x, y }));
@@ -130,7 +131,7 @@ export class NewThreads {
 
   /** For Odd Tables: a comment on one cell of a `.table` file. */
   commentOnTableCell(file: TFile, row: string, col: string, quote: string): Promise<void> {
-    return safely(async () => {
+    return save(async () => {
       const first = await this.start("Comment on this cell", quote || undefined);
       if (!first) return;
       await this.saveAndShow(
@@ -191,11 +192,6 @@ export function withMentions(m: CommentMessage): CommentMessage {
 }
 
 /** Runs a comment action; a failure (usually saving the file) is shown, not lost silently. */
-async function safely(fn: () => Promise<void>): Promise<void> {
-  try {
-    await fn();
-  } catch (e) {
-    console.error("[odd-comments]", e);
-    new Notice(`Couldn't save your comment: ${e instanceof Error ? e.message : String(e)}`, 10_000);
-  }
+async function save(fn: () => Promise<void>): Promise<void> {
+  await safely("Couldn't save your comment.", fn);
 }

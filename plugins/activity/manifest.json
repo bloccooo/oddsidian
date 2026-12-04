@@ -1,7 +1,7 @@
 {
   "id": "odd-activity",
   "name": "Odd Activity",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "minAppVersion": "1.15.1",
   "description": "A tab with what the team did, newest first: comments, mentions for you, plugin and settings updates, and file changes summed up per work session.",
   "author": "blocco",

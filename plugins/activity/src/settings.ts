@@ -7,7 +7,7 @@ import {
   settingsIntro,
   settingsSection
 } from "@oddsidian/shared/obsidian";
-import { type App, PluginSettingTab, Setting } from "obsidian";
+import { type App, Notice, PluginSettingTab, Setting } from "obsidian";
 import type ActivityPlugin from "./main";
 
 export type Amount = "less" | "normal" | "more";
@@ -105,8 +105,14 @@ export class ActivitySettingTab extends PluginSettingTab {
       .addButton((b) =>
         b.setButtonText("Reset").onClick(async () => {
           b.setDisabled(true).setButtonText("Resetting…");
-          await this.plugin.rebuildCache();
-          b.setDisabled(false).setButtonText("Reset");
+          try {
+            await this.plugin.rebuildCache();
+          } catch (e) {
+            console.error("[odd-activity]", e);
+            new Notice("Couldn't reset the activity view. Close Obsidian's settings and try again.");
+          } finally {
+            b.setDisabled(false).setButtonText("Reset");
+          }
         })
       );
 

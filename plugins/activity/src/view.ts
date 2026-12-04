@@ -183,12 +183,7 @@ export class ActivityView extends ItemView {
     const { plugin } = this;
     const items = plugin.items.filter((i) => matchesFilter(i, this.filter));
     const feed = page.createDiv({ cls: "odd-activity-feed" });
-    if (!items.length) {
-      feed.createDiv({
-        cls: "odd-activity-empty",
-        text: plugin.loading ? "" : plugin.error ? "" : "Nothing here in this period."
-      });
-    }
+    if (!items.length) feed.createDiv({ cls: "odd-activity-empty", text: this.emptyText() });
     const now = Date.now();
     let day = "";
     for (const item of items) {
@@ -209,6 +204,17 @@ export class ActivityView extends ItemView {
     const older = foot.createEl("button", { text: "Show older" });
     older.disabled = plugin.loading;
     older.onclick = () => void plugin.showOlder();
+  }
+
+  /** Why the feed is empty: still loading, the history can't be read, Comments is off, or a quiet time. */
+  private emptyText(): string {
+    const { plugin } = this;
+    if (plugin.loading) return "";
+    if (plugin.error) return "Nothing to show until the history can be read.";
+    if (this.filter === "comments" && !commentsApi(this.app)) {
+      return "Turn on Odd Comments to see comments and mentions here.";
+    }
+    return "Nothing here in this period.";
   }
 
   private renderItem(feed: HTMLElement, item: Item) {
@@ -338,7 +344,9 @@ export class ActivityView extends ItemView {
       return;
     }
     if (shown.length < item.messages.length) {
-      body.createDiv({ cls: "odd-activity-more", text: `${item.messages.length - shown.length} earlier…` });
+      const n = item.messages.length - shown.length;
+      const more = body.createDiv({ cls: "odd-activity-more" });
+      this.threadLink(more, item.path, item.threadId, item, n === 1 ? "1 earlier message" : `${n} earlier messages`);
     }
     for (const m of shown) message(body, m, "odd-activity-message");
   }
@@ -372,10 +380,18 @@ export class ActivityView extends ItemView {
     };
   }
 
-  /** The commented file's name: opens it in a tab and the Comments panel on that conversation. */
-  private threadLink(parent: HTMLElement, path: string, threadId: string, item?: CommentItem) {
+  /**
+   * The commented file's name (or `label`): opens the file in a tab and the Comments panel on that
+   * conversation.
+   */
+  private threadLink(
+    parent: HTMLElement,
+    path: string,
+    threadId: string,
+    item?: CommentItem,
+    label = displayName(path)
+  ) {
     const file = this.app.vault.getFileByPath(path);
-    const label = displayName(path);
     if (!file) {
       parent.createSpan({
         cls: "odd-activity-file-gone",

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type GitRead, History, type Store } from "../src/history";
+import { type GitRead, History, NOT_A_REPO, type Store } from "../src/history";
 
 const DAY = 24 * 3600_000;
 const NOW = Date.UTC(2026, 11, 2, 12);
@@ -39,7 +39,9 @@ function commitAt(at: number, files: Record<string, string>, message = "change")
 
 const read: GitRead = (args) =>
   new Promise((resolve) => {
-    execFile("git", args, { cwd: dir, env: { ...process.env, LC_ALL: "C" } }, (error, stdout, stderr) => {
+    // The ceiling keeps git from finding a repository above the test folder.
+    const env = { ...process.env, LC_ALL: "C", GIT_CEILING_DIRECTORIES: path.dirname(dir) };
+    execFile("git", args, { cwd: dir, env }, (error, stdout, stderr) => {
       const code = error
         ? typeof (error as { code?: unknown }).code === "number"
           ? (error as { code: number }).code
@@ -126,5 +128,11 @@ describe("History", () => {
     const h = new History(read, memoryStore(), () => NOW);
     await h.refresh(WIN);
     expect(h.commits).toEqual([]);
+  });
+
+  it("says plainly when the vault isn't a git repository (not an empty feed)", async () => {
+    rmSync(path.join(dir, ".git"), { recursive: true, force: true });
+    const h = new History(read, memoryStore(), () => NOW);
+    await expect(h.refresh(WIN)).rejects.toThrow(NOT_A_REPO);
   });
 });
