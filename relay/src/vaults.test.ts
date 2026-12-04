@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { createApp } from "./app";
+import { MAX_BODY_BYTES, createApp } from "./app";
 import { tokenMatches, webhookSignatureOk } from "./auth";
 import { type VaultConfig, loadConfig, parseVaults } from "./config";
 import { GitHubReleases } from "./github";
@@ -238,6 +238,9 @@ describe("vault routes", () => {
     expect((await hook("other", { ref: "refs/heads/main" }, "")).status).toBe(401);
     expect(await (await hook("cembro", { ref: "refs/heads/feature" })).json()).toEqual({ ignored: true });
     expect(cembro.status().syncing).toBe(false);
+
+    // Too big: refused before anything reads it (the signature isn't even checked).
+    expect((await hook("cembro", { ref: "refs/heads/main", pad: "x".repeat(MAX_BODY_BYTES) })).status).toBe(413);
 
     const head = r.commit("c.md", "pushed");
     expect((await hook("cembro", { ref: "refs/heads/main" })).status).toBe(202);

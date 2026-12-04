@@ -28,9 +28,26 @@ export function normalizeRelayUrl(url: string): string {
   return url.trim().replace(/\/+$/, "");
 }
 
+/**
+ * Whether the relay URL is safe to send the team token to: https, or plain http only to this
+ * computer (a relay run locally for testing). Plain http elsewhere would send the token and the
+ * plugin code unencrypted.
+ */
+export function isSecureRelayUrl(url: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(normalizeRelayUrl(url));
+  } catch {
+    return false;
+  }
+  if (u.protocol === "https:") return true;
+  return u.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
+}
+
 /** What's missing before relay features can work, in plain language; null when complete. */
 export function relayProblem(c: { url: string; vault: string; token: string }): string | null {
   if (!/^https?:\/\/[^/]+/.test(normalizeRelayUrl(c.url))) return "Set the relay URL.";
+  if (!isSecureRelayUrl(c.url)) return "The relay URL must start with https:// (http:// only works for localhost).";
   if (!isValidVaultName(c.vault.trim())) return "Set the vault name (lowercase letters, digits and dashes).";
   if (!c.token.trim()) return "Paste the team token.";
   return null;

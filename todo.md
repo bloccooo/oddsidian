@@ -293,6 +293,14 @@ plugin). Ask the open questions in its §6 first. Order of the bigger items: HAN
 
 ## Backlog (smaller items)
 
+- [ ] **Odd Manager: verify plugin files (SHA-256).** CI adds a hash per release file to
+      `registry.json`; **Update all** pins it in `team-plugins.json` next to the version; the
+      install refuses a mismatch. See `plugins/manager/README.md` → Known limits.
+- [ ] **Share site: lighter pages (improvement, only if traffic grows).** Notes are read and
+      rendered synchronously on every visit, with no size cap for markdown, and the first visit
+      after a push reads every listed note (embeds). Fine for our traffic. If it ever matters:
+      cache rendered HTML per commit + share + file, and use `fs.promises` for reads
+      (`relay/src/site/site.ts`).
 - [ ] **Odd Manager: make the update panel stand out.** When an update is available it must be
       obvious and draw attention (not just a row in the table).
 - [ ] **Odd Explorer: hide more ribbon icons.** Like the Canvas icon (`hideCanvasRibbon`,

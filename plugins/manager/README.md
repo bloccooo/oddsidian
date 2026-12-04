@@ -26,13 +26,26 @@ every teammate runs the same plugins at the same versions.
 _Settings → Odd Manager → Relay_:
 
 - **Use relay features** (committed). Off → plugins download straight from GitHub releases
-  (the repo is public). An old `data.json` with only `relayUrl` counts as on.
-- **Relay URL** and **vault name** (committed; the name must be in the relay's vault list).
+  (the repo is public). An old `data.json` with only `relayUrl` counts as on. On, but the relay
+  can't be used (down, token refused, bad URL) → downloads fall back to GitHub, with one notice
+  saying why.
+- **Relay URL** and **vault name** (committed; the name must be in the relay's vault list). The
+  URL must be `https://`; plain `http://` only works for `localhost` (a relay run for testing),
+  so the token and plugin code never travel unencrypted.
 - **Team token** (this device only, local storage).
 - **Check**: calls `GET /api/vaults/:vault` and shows the served commit.
 
 Other plugins read this connection with `relayConnection(app)` (`@oddsidian/shared/obsidian`)
 and are told about changes through `oddRelayChanged()`.
+
+## Known limits (on the roadmap)
+
+- **Downloaded plugin code isn't verified.** The lock file pins a version, not the file
+  contents: only `manifest.json`'s id and version are checked before `main.js` is written. So
+  whoever can change what GitHub (or the relay) serves for that version, for example by
+  re-uploading a release file, runs code on every teammate's computer at the next startup.
+  Planned: CI writes a SHA-256 per file into `registry.json`, **Update all** copies them into
+  `team-plugins.json`, and the install refuses files whose hash doesn't match.
 
 ## Private APIs
 

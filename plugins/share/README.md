@@ -22,6 +22,11 @@ through a secret link on the relay. Design: [SHARE-SITE.md](../../SHARE-SITE.md)
 - Folders are shared with everything inside, including what's added later. Hidden files and
   folders (`.comments`, `.people`, `.obsidian`…) never are. Pictures, PDFs and notes embedded
   by a shared page are shown inside it, but can't be browsed on their own.
+- **Embeds reach outside the share.** Whatever a shared note embeds (`![[Other note]]`,
+  pictures, PDFs) is visible through the link wherever it lives in the vault, even if it was
+  never shared, and so is what _that_ embeds, recursively. A ` ```gallery ` block shows
+  every picture of the folder it names. Only hidden paths stay out. Known and accepted for now;
+  a possible later step is listing "Also visible through embeds" in the share dialog.
 - **Shares panel** (cloud in the left ribbon): each share with its link (copy, open), "Link
   works until …" when temporary, and its content (click to open). ⋯ → **Settings** (the same
   dialog, plus **New link**: the current one stops working) or **Delete**.

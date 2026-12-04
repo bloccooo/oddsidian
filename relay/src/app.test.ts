@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { createApp } from "./app";
+import { createApp, maskShareTokens } from "./app";
 import { GitHubReleases } from "./github";
 import { PluginRegistry } from "./registry";
 
@@ -107,5 +107,18 @@ describe("registry.json", () => {
     wait(61_000);
     expect(await registry.file("odd-a", "9.9.9", "main.js")).toBeNull();
     expect((await registry.registry()).plugins["odd-a"]?.latest).toBe("0.1.0");
+  });
+});
+
+describe("request log", () => {
+  it("hides share-link secrets, keeps the rest", () => {
+    const token = "x8f2k9q4m7c3h6wz";
+    expect(maskShareTokens(`<-- GET /cembro/s/press-kit-${token}/Notes/A.md`)).toBe(
+      "<-- GET /cembro/s/press-kit-****/Notes/A.md"
+    );
+    expect(maskShareTokens(`--> GET /cembro/s/press-kit-${token} \u001b[33m301\u001b[0m 2ms`)).toBe(
+      "--> GET /cembro/s/press-kit-**** \u001b[33m301\u001b[0m 2ms"
+    );
+    expect(maskShareTokens("<-- GET /api/registry")).toBe("<-- GET /api/registry");
   });
 });

@@ -156,6 +156,10 @@ describe("relay settings", () => {
     expect(normalizeRelayUrl(" https://r.x// ")).toBe("https://r.x");
     expect(relayProblem({ url: "https://r.x", vault: "cembro", token: "t" })).toBeNull();
     expect(relayProblem({ url: "r.x", vault: "cembro", token: "t" })).toMatch(/URL/);
+    expect(relayProblem({ url: "http://r.x", vault: "cembro", token: "t" })).toMatch(/https/);
+    expect(relayProblem({ url: "http://localhost:8787", vault: "cembro", token: "t" })).toBeNull();
+    expect(relayProblem({ url: "http://127.0.0.1:8787/", vault: "cembro", token: "t" })).toBeNull();
+    expect(relayProblem({ url: "http://localhost.evil.com", vault: "cembro", token: "t" })).toMatch(/https/);
     expect(relayProblem({ url: "https://r.x", vault: "api", token: "t" })).toMatch(/vault/);
     expect(relayProblem({ url: "https://r.x", vault: "cembro", token: " " })).toMatch(/token/);
   });

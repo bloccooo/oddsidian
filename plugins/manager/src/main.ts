@@ -12,6 +12,7 @@ import {
   compareVersions,
   githubAssetUrl,
   githubRegistryUrl,
+  isSecureRelayUrl,
   listedPluginIds,
   normalizeRelayUrl,
   parseLockfile,
@@ -53,6 +54,8 @@ export default class ManagerPlugin extends Plugin {
   token = "";
   registry: Registry | null = null;
   private running = false;
+  /** Set once we've told the user that downloads went to GitHub instead (reset when relay settings change). */
+  private fellBack = false;
 
   override async onload() {
     this.settings = loadManagerSettings(await this.loadData());
@@ -75,12 +78,14 @@ export default class ManagerPlugin extends Plugin {
 
   async saveSettings() {
     await this.saveData(this.settings);
+    this.fellBack = false;
     this.relayChanged();
   }
 
   saveToken(token: string) {
     this.token = token.trim();
     this.app.saveLocalStorage(TOKEN_KEY, this.token);
+    this.fellBack = false;
     this.relayChanged();
   }
 
@@ -131,10 +136,11 @@ export default class ManagerPlugin extends Plugin {
   }
 
   // -------------------------------------------------------------------- downloads
-  // With relay features on, plugins come through the relay (registry cached there).
-  // Otherwise straight from GitHub: registry.json and the release files, no token needed.
+  // With relay features on, plugins come through the relay (registry cached there). If the
+  // relay can't be used (down, token refused, bad URL), or relay features are off: straight
+  // from GitHub, where the relay gets them too (public repo, no token needed).
 
-  /** Where plugins are downloaded from, for the settings tab. */
+  /** Where plugins are downloaded from first, for the settings tab. */
   get downloadSource(): "relay" | "github" {
     return this.settings.useRelay ? "relay" : "github";
   }
@@ -142,6 +148,7 @@ export default class ManagerPlugin extends Plugin {
   private relayUrl(path: string) {
     const base = normalizeRelayUrl(this.settings.relayUrl);
     if (!base) throw new Error("Set the relay URL in Settings → Odd Manager → Relay.");
+    if (!isSecureRelayUrl(base)) throw new Error("The relay URL must start with https://.");
     return base + path;
   }
 
@@ -169,23 +176,35 @@ export default class ManagerPlugin extends Plugin {
     return res;
   }
 
-  async fetchRegistry(): Promise<Registry> {
+  /** From the relay when it's on and works, else from GitHub (telling the user once why). */
+  private async get(relayPath: string, githubUrl: string, allow404 = false) {
     if (this.downloadSource === "relay") {
-      const res = await this.getFromRelay(API_PATHS.registry);
-      this.registry = parseRegistry(res!.json);
-      return this.registry;
+      try {
+        return await this.getFromRelay(relayPath, allow404);
+      } catch (e) {
+        this.noteFallback(e);
+      }
     }
+    return this.getFromGitHub(githubUrl, allow404);
+  }
+
+  private noteFallback(e: unknown) {
+    console.warn("[odd-manager] relay unusable, downloading from GitHub:", e);
+    if (this.fellBack) return;
+    this.fellBack = true;
+    const why = e instanceof Error ? e.message : String(e);
+    new Notice(`Couldn't use the relay, so team plugins come straight from GitHub for now.\n${why}`, 10_000);
+  }
+
+  async fetchRegistry(): Promise<Registry> {
     // Written by CI on every push to main (see shared/src/registry.ts): no GitHub API call.
-    const res = await this.getFromGitHub(githubRegistryUrl());
+    const res = await this.get(API_PATHS.registry, githubRegistryUrl());
     this.registry = parseRegistry(res!.json);
     return this.registry;
   }
 
   private async download(id: string, version: string, file: PluginFile, optional = false) {
-    const res =
-      this.downloadSource === "relay"
-        ? await this.getFromRelay(API_PATHS.pluginFile(id, version, file), optional)
-        : await this.getFromGitHub(githubAssetUrl(id, version, file), optional);
+    const res = await this.get(API_PATHS.pluginFile(id, version, file), githubAssetUrl(id, version, file), optional);
     return res ? res.text : null;
   }
 

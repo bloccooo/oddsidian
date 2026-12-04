@@ -3,6 +3,12 @@
 # manifest.json to publish it. Then writes the list of every published version to
 # `registry.json` on the fixed `registry` release: the relay and Odd Manager read only that
 # (GitHub's own release list can lag for hours).
+#
+# Two jobs, so third-party code never sees a token that can edit releases:
+# - check: installs dependencies, lints, tests, builds. Read-only token, not kept on disk.
+# - publish (main only): takes check's build output and runs `gh release`. Never installs
+#   dependencies or runs repo code other than scripts/build-registry.mjs (plain Node, using the
+#   registry code check bundled).
 name: Plugins
 on:
   push:
@@ -14,14 +20,19 @@ concurrency:
   group: plugins-${{ github.ref }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -32,9 +43,41 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build-plugins
+      - name: Bundle the registry code for the publish job
+        run: >
+          pnpm exec esbuild shared/src/registry.ts --bundle --format=esm --platform=neutral
+          --log-level=error --outfile=dist/ci/registry-lib.mjs
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: build
+          path: |
+            dist/plugins
+            dist/ci
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # For `gh` (which repo) and `git ls-remote --tags origin` (public: no credentials needed).
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: dist
 
       - name: Publish new plugin versions
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -53,9 +96,9 @@ jobs:
           done
 
       - name: Update the plugin registry (registry.json)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_LIB: dist/ci/registry-lib.mjs
         run: |
           node scripts/build-registry.mjs registry.json origin
           if ! gh release view registry >/dev/null 2>&1; then

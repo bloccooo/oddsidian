@@ -1,7 +1,8 @@
-import { PRESENCE_CLOSE, isPluginFile } from "@oddsidian/shared";
+import { PRESENCE_CLOSE, SHARE_TOKEN_LENGTH, isPluginFile } from "@oddsidian/shared";
 import { upgradeWebSocket } from "@hono/node-server";
 import { type Context, Hono } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
+import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { logger } from "hono/logger";
 import { tokenMatches, webhookSignatureOk } from "./auth";
@@ -9,6 +10,16 @@ import type { HubSocket, PresenceHubs } from "./presence";
 import type { PluginRegistry } from "./registry";
 import { ShareSite } from "./site/site";
 import type { VaultMirror } from "./vault-mirror";
+
+/** Biggest request body the relay reads (only the webhook has one: Gitea's push payload). */
+export const MAX_BODY_BYTES = 1024 * 1024;
+
+const SHARE_LINK_IN_PATH = new RegExp(`(/s/[a-z0-9-]+-)[a-z0-9]{${SHARE_TOKEN_LENGTH}}(?=[/?\\s]|$)`, "g");
+
+/** Request log lines without share-link secrets (`/cembro/s/press-kit-<secret>` → `press-kit-****`). */
+export function maskShareTokens(line: string): string {
+  return line.replace(SHARE_LINK_IN_PATH, "$1****");
+}
 
 const CONTENT_TYPES: Record<string, string> = {
   "manifest.json": "application/json; charset=utf-8",
@@ -26,12 +37,18 @@ export function createApp(opts: {
   log?: boolean;
 }) {
   const app = new Hono();
-  if (opts.log !== false) app.use(logger());
+  // Share links carry their secret in the path: never write it to the logs.
+  if (opts.log !== false) app.use(logger((line, ...rest) => console.log(maskShareTokens(line), ...rest)));
   const vaults = new Map((opts.vaults ?? []).map((v) => [v.config.name, v]));
   // The registry is shared by every vault: any vault's token opens it.
   const registryTokens = [...opts.teamTokens, ...[...vaults.values()].flatMap((v) => v.config.tokens)];
 
   app.get("/health", (c) => c.json({ ok: true }));
+  // Before any route reads a body: the webhook is public until its signature is checked.
+  app.use(
+    "/api/*",
+    bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "request too large" }, 413) })
+  );
 
   // ---- Plugin registry ----
   const registryAuth = bearerAuth({ verifyToken: (token) => tokenMatches(token, registryTokens) });
