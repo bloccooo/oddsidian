@@ -1,6 +1,6 @@
 # Handoff: future work
 
-What's still to do, and the agreed designs for it (last trimmed 2026-12-02).
+What's still to do, and the agreed designs for it (last trimmed 2026-12-04).
 What's already built, conventions and decisions: [README.md](README.md) and each
 `plugins/<name>/README.md`. Concrete task lists: [todo.md](todo.md).
 
@@ -8,15 +8,14 @@ What's already built, conventions and decisions: [README.md](README.md) and each
 
 ## 1. Next (in order, unless the user says otherwise)
 
-1. Have the user try what's **built but untried in Obsidian**: odd-identity 0.1.0, odd-share
-   0.1.1 + share site + Odd Manager 0.2.0 relay settings (steps in todo.md). Fix feedback.
+1. Have the user try what's **built but untried in Obsidian** (todo.md lists it). Fix feedback.
 2. Share-site leftovers ([SHARE-SITE.md](SHARE-SITE.md) phase 4: zip downloads, render cache,
    code highlighting) → phases 5–6.
 3. **Presence**: built 2026-12-02 (P0–P4 + Odd Explorer badge API), untried in Obsidian: the
    user tries it (todo.md "Try Odd Presence"), then fix feedback. Design: [PRESENCE.md](PRESENCE.md).
 4. The smaller items in todo.md ("Backlog").
 5. **git-sync conflict resolution UI** (§2): phase 1 built, user tries it; then phases 2–3.
-6. Backlog designs in §3: odd-doctor, big file warning. (Mentions and odd-activity are built, untried.)
+6. Backlog design in §3: odd-doctor.
 7. **Odd Agent**: Claude Code chat panel (§4). **Stopped, deprecated (2026-12-04)**: phase 1
    built but never tried; retired in Odd Manager. Phases 2–4 not planned.
 8. Manager: third-party community plugins pinned in the lock file and installed by the manager;
@@ -106,13 +105,6 @@ notes: Obsidian and plugins keep writing files and people keep typing.
 
 ## 3. Backlog designs (agreed)
 
-**Presence / soft lock** (medium-high): full plan in [PRESENCE.md](PRESENCE.md). Each Obsidian
-broadcasts open pages, active (interacted in the last 2 min), unsaved edits; others show a
-coloured initial (Odd Identity) next to files in the explorer (private DOM, fragile).
-**Soft lock**: opening a page a teammate has open with unsaved/unsynced edits (or is typing in)
-shows "Ada is editing this page". A warning, not a lock. To decide: also warn on first keystroke;
-whether "has unsynced changes to this file" counts after they closed it.
-
 **Odd Doctor `odd-doctor`** (easy/medium). Health check for the vault and this computer.
 **Everything in its settings tab** (no ribbon, no panel); only a startup notice when something
 important is wrong. Each check = one `Setting` row: ✓ / ⚠ / ✗, plain-language explanation,
@@ -124,10 +116,6 @@ important is wrong. Each check = one `Setting` row: ✓ / ⚠ / ✗, plain-langu
 - **Broken links** in notes, canvases, `.table` files and comment threads (file → missing target,
   click opens the spot). Maybe later: orphan files, unused images.
 - "Run checks" button; git/network checks run only then (and once quietly on startup).
-
-**Big file warning in git-sync** (easy). Before committing, above a shared threshold (e.g. 100 MB):
-"Big file: X is 350 MB. Everyone will have to download it. Push anyway / Leave it out (keep it
-unsynced)". Optionally a hard cap.
 
 **Odd Activity `odd-activity`**: **built 2026-12-02 (0.1.0), untried in Obsidian**; see its README. Design as
 agreed (kept for reference). A full tab

@@ -29,7 +29,7 @@ Nothing else; file contents never leave your computer.
 - **See yourself** (just for you): shows this computer like a teammate, to try it alone.
   Warnings still need another computer.
 - **Active for (minutes)** (team, in the committed `data.json`).
-- Connection status and who's here.
+- Connection status (with **Reconnect**) and who's here.
 
 ## Needs
 

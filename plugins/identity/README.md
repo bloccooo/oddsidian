@@ -3,7 +3,7 @@
 Each teammate's **profile**: name, initial, colour, email and GitHub account. The other Odd
 plugins use it to show people the same way everywhere: Odd Comments (round badge with the
 initial in the person's colour next to each message), Odd Git Sync (name and email saved with
-changes) and, later, presence (who has which note open).
+changes) and Odd Presence (who has which note open).
 
 ## How it works
 

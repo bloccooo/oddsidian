@@ -40,7 +40,7 @@ Design: HANDOFF.md §2.
 A comment thread on a picture can start with a drawing instead of (or as well as) text. It's a
 normal thread: mentions, replies, panel, 💬 N count, Resolve. Resolve = the drawing disappears.
 
-**Where:** pictures in Obsidian's own picture tab (view type `"image"`: png, jpg, webp, gif, bmp).
+**Where:** pictures in Obsidian's own picture tab (view type `"image"`: png, jpg, webp, gif, bmp, avif).
 Not SVG / 3D / other files, not pictures embedded in notes, not the gallery lightbox, not the
 share site. Drawings only on the first message of a thread.
 
@@ -106,68 +106,19 @@ thickness are remembered until Obsidian restarts.
       closing the tab mid-drawing asks Post it / Discard; eye button hides, and resets on reopen;
       panel preview looks right.
 
-## Odd Files 0.5.1 = File Views + File Info merged (done 2026-12-02)
+## Odd Files in cembro (merged File Views, File Info, Spreadsheet Preview)
 
-New plugin `odd-files` (folder `plugins/files/`); `odd-file-views` and `odd-file-info` are retired
-(`shared/src/retired.ts`). Odd Manager 0.2.3 turns off retired plugins before enabling the others,
-so the old and new ones never run together.
+`odd-file-views`, `odd-file-info` and `odd-xlsx` are retired (`shared/src/retired.ts`); Odd Files
+does all three. Odd Manager turns retired plugins off and shows **Remove** on their rows.
 
-- [ ] Commit + push (CI releases odd-files 0.5.1; 0.5.0 never showed in GitHub's release list).
-- [ ] In cembro: Odd Manager → update the manager first, reload Obsidian → pin **odd-files** in
-      the table → **Remove** on the Odd File Views and Odd File Info rows → push cembro.
-- [ ] Check: code file, spreadsheet, SVG, 3D model, HTML, `.figma` (also `![[x.figma]]` in a note)
-      all open; File info tab is there and switches by itself on a picture; _Settings → Odd Files_
-      shows both sections. The background choice (paint bucket) resets once (new storage key).
-
-## Odd File Views 0.4.2: frames on black/white backgrounds (done 2026-12-02)
-
-- [ ] Commit + push (CI releases 0.4.2), **Update all**. Check black shows a white frame and white a
-      black frame, on a PNG, an SVG and a 3D model (the frame must show over the 3D view too).
-
-## Odd File Views 0.4.1: background button (done 2026-12-02)
-
-Pictures and 3D models now sit on the page colour; a paint bucket button (top right) cycles page
-colour → checkerboard → black → white, on SVGs, 3D models and Obsidian's own picture tabs.
-
-- [ ] Commit + push oddsidian (CI releases odd-file-views 0.4.1), Odd Manager → **Update all**.
-- [ ] Check: a transparent PNG, an SVG and a 3D model each show the button; clicking it changes
-      all open tabs at once; it's remembered after a restart; turning File Views off removes the
-      button from picture tabs.
-
-## Odd File Views 0.4.0: 3D models (done 2026-12-02)
-
-`.glb .gltf .fbx .obj .stl .dae` open in a 3D viewer (three.js, loaded on first use).
-
-- [ ] Commit + push oddsidian (CI releases odd-file-views 0.4.0), Odd Manager → **Update all**.
-- [ ] Try real team files: a glb with textures + animation, an fbx with `.tga` textures, an obj with
-      `.mtl`. Turn, zoom, move, ↺, pause/play, resize the tab, open several 3D tabs, close them.
-      Also a file inside a folder with spaces, and on the phone if you use one.
+- [ ] In cembro: Odd Manager → **Update manager**, reload, pin **odd-files**, **Remove** on any
+      retired row (Odd File Views, Odd File Info, odd-xlsx), **Update all**, push cembro.
+- [ ] Check: code file, spreadsheet (`.xlsx`, `.csv`: **Edit as text** ↔ **Show as table**), SVG
+      (click = actual size ↔ fit, **code** ↔ **Show the picture**), 3D model (a glb with textures + animation, an fbx with `.tga`, an obj with `.mtl`), HTML, `.figma` (also `![[x.figma]]`).
+- [ ] Paint bucket on a transparent PNG, an SVG and a 3D model: page colour → checkerboard →
+      black (white frame) → white (black frame); applies to all open tabs, remembered.
+- [ ] File info tab: ⌘I opens it, it switches by itself on a picture; _Settings → Odd Files_.
 - [ ] Optional: add `*.stl` and `*.dae` to cembro's `.gitattributes` (LFS), like the vault template.
-
-## Odd Manager 0.2.1: retired plugins (done 2026-12-02)
-
-Retired plugins (`shared/src/retired.ts`, today only `odd-xlsx`) are hidden in Odd Manager unless
-they're still pinned or installed; then a **Remove** button cleans them up. No need to delete the
-odd-xlsx GitHub releases.
-
-- [ ] Commit + push oddsidian (CI releases odd-manager 0.2.1).
-- [ ] In cembro: Odd Manager → **Update manager**, reload Obsidian. The table shows odd-xlsx
-      greyed out ("No longer used…") with **Remove** while its folder is still there. Click it:
-      the row goes away and `.obsidian/plugins/odd-xlsx/` is deleted. Push cembro (manager files).
-
-## Ship Odd File Views 0.3.0: spreadsheets + SVG (done 2026-12-02)
-
-Odd Spreadsheet Preview (`odd-xlsx`) is now part of Odd File Views 0.3.0; SheetJS only runs the
-first time a spreadsheet is opened. `.svg` files now open as a picture with a code switch.
-
-- [ ] Commit + push oddsidian (CI releases odd-file-views 0.3.0; odd-xlsx gets no new release).
-- [ ] In cembro: Odd Manager → **Update all**, then untick **odd-xlsx** in the team plugins table
-      (it gets turned off for everyone). Push cembro.
-- [ ] Check: an `.xlsx` opens as a table, a `.csv` too, **Edit as text** ↔ **Show as table** works.
-      While odd-xlsx is still on, it keeps spreadsheets (File Views logs a warning and steps aside).
-- [ ] Check SVG: single click opens the picture (checkerboard, click = actual size ↔ fit), **code**
-      ↔ **Show the picture**, edit + save in the code view reloads the picture, double-click opens
-      the default app. Turn File Views off → SVGs open in Obsidian's image view again.
 
 ## registry.json: CI's list of releases (built 2026-12-02)
 
@@ -193,15 +144,15 @@ relay, Odd Manager (0.2.4, no-relay mode) and `install.sh` read only that.
       session shows as new (accent bar + dot, dot on the ribbon button); click it → grey.
 - [ ] Filters; _Show files_ and click a file (opens in a new tab); a plugin update entry shows
       versions; a comment and a reply show; mentions pinned on top with ✓.
-- [ ] Settings → Odd Activity: open at startup, show my own activity, how much, go back at most,
-      Rebuild.
+- [ ] Settings → Odd Activity: Open when Obsidian starts, Show my own activity, History to load,
+      Go back at most, Reset activity page.
 
 ## Try mentions (odd-comments 0.2.0, built 2026-12-02)
 
 - [ ] Commit + push oddsidian (CI releases odd-comments 0.2.0); in cembro, Odd Manager → Update all.
 - [ ] In a reply, type `@` → teammates list (↑ ↓, Enter/Tab picks, Esc closes); send → coloured pill.
-- [ ] Mention yourself: 💬 ribbon shows a count and opens _For you_; ✓ Mark as checked clears it,
-      _Checked (undo)_ brings it back; resolving the comment clears it too.
+- [ ] Mention yourself: 💬 ribbon shows a count; the mention is pinned in Odd Activity; **mark as
+      seen** in the reply box clears it; resolving the comment clears it too.
 - [ ] Badge tooltip on a page's 💬 mark shows `@Name`, not `<@id>`.
 
 ## Try Odd Presence (built 2026-12-02)
@@ -288,8 +239,7 @@ vault pull pipeline) are coded and tested, not yet run against the real Gitea.
 
 ## Next for Claude
 
-Presence after Odd Share is tried: [PRESENCE.md](PRESENCE.md) (P0 done → P1 relay hub → P2–P4
-plugin). Ask the open questions in its §6 first. Order of the bigger items: HANDOFF.md §1.
+Fix feedback from the "Try…" sections above, then the order in HANDOFF.md §1.
 
 ## Backlog (smaller items)
 
@@ -303,11 +253,5 @@ plugin). Ask the open questions in its §6 first. Order of the bigger items: HAN
       (`relay/src/site/site.ts`).
 - [ ] **Odd Manager: make the update panel stand out.** When an update is available it must be
       obvious and draw attention (not just a row in the table).
-- [ ] **Odd Explorer: hide more ribbon icons.** Like the Canvas icon (`hideCanvasRibbon`,
-      `plugins/explorer/src/tidy/controller.ts`, private `workspace.leftRibbon.items`), add
-      settings rows to hide the **Command palette** and **Quick switcher** icons (check their ids
-      in the running Obsidian, probably `command-palette:…` / `switcher:…`).
 - [ ] **UX pass on dead ends**: check that every error, empty list, missing file, offline relay…
       shows a decent plain-language message (and a next step when there is one).
-- [ ] **Settings intro (do this last)**: every plugin's settings tab starts with a short, nice
-      summary of what the plugin does (in a `Setting` row). Some already have one.

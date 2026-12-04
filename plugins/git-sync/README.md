@@ -6,10 +6,10 @@ Always works on `main` / `origin`: no branches, nothing to choose.
 ## How it works
 
 - **Sync** (ribbon button) = commit everything (a message prompt only if there are changes,
-  prefilled "edits", Enter sends) → fetch → rebase → push. The badge counts files not synced
+  prefilled with a short summary of what changed, Enter sends) → fetch → rebase → push. The badge counts files not synced
   yet, a purple dot means teammates have changes to get, it spins while busy and turns red on
   error. Teammates' changes are fetched in the background on a timer.
-- **Sync panel** (click the status bar, or the "Show sync panel" command): Sync / Get changes
+- **Sync panel** (click the status bar, or the _Show sync panel_ command): Sync / Get changes
   (pull only), then sections "Your changes", "Vault settings" (hidden dot-files with readable
   names), "Saved, not pushed yet", "From teammates". Per file: **Push** and **Discard** (asks
   first).
@@ -62,7 +62,8 @@ Always works on `main` / `origin`: no branches, nothing to choose.
   Built with `@codemirror/merge` (bundled; CodeMirror itself comes from Obsidian); the two
   versions come from `git merge-file --ours/--theirs` (`src/git/text-merge.ts`). **Finish sync** combines
   with a merge commit and pushes; files that changed meanwhile are asked again. **Cancel
-  everything** forgets the choices; git was never touched. Choices are stored on this device
+  everything** forgets the choices; git was never touched. Commands: _Resolve conflicts_,
+  _Cancel conflict resolution_. Choices are stored on this device
   and survive a restart. Design: HANDOFF.md §2. With older git: the rebase is aborted cleanly
   and the message lists the files, as before.
 
@@ -85,5 +86,5 @@ Always works on `main` / `origin`: no branches, nothing to choose.
 ## Tests
 
 Integration tests run real git against a bare remote and two clones (conflicts, discard,
-repair…). They force `user.useConfigOnly` to behave like CI Linux. Slow in the Claude sandbox
-(~1 min); test repos must live under `$TMPDIR` there.
+repair…). They force `user.useConfigOnly` to behave like CI Linux. How long they take: README
+"Tests". In the Claude sandbox, test repos must live under `$TMPDIR`.

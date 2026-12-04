@@ -1,7 +1,7 @@
 # oddsidian
 
-Our team's extensions for [Obsidian](https://obsidian.md): sync with git, and more
-to come (comments, tables, galleries…), installed and kept up to date automatically.
+Our team's extensions for [Obsidian](https://obsidian.md): sync with git, comments, tables,
+galleries, sharing and more, installed and kept up to date automatically.
 
 ## Add Oddsidian to your vault
 
@@ -25,7 +25,8 @@ automatic updates (Settings → General). Odd Manager's settings show whether yo
 **2. In Obsidian:** open (or reload) the vault, then:
 
 - _Settings → Community plugins_ → turn off **Restricted mode**, check **Odd Manager** is on.
-- _Settings → Odd Manager_ → paste the **team token** (ask a teammate).
+- If your team uses the relay (shared links, who's online): _Settings → Odd Manager → Relay_ →
+  turn on **Use relay features**, then paste the **team token** (ask a teammate).
 
 That's it: the team's plugins install themselves.
 If the vault is shared with git, you can push the changes so teammates get this setup too.
@@ -41,8 +42,9 @@ If the vault is shared with git, you can push the changes so teammates get this 
 - To send only one note: its tab's ⋯ menu → **Push only this file** (or Push in the sync panel).
 - Click the status bar for the **sync panel**: every changed file, with _Push_ and
   _Discard_ per file, and a _Vault settings_ section for hidden Obsidian settings.
-- If git says your changes clash with a teammate's, nothing is lost: the sync is
-  cancelled cleanly and the message tells you which files. Ask a teammate for help.
+- If a teammate changed the same file, nothing is lost: Sync opens **Resolve conflicts**.
+  For each file keep yours, theirs or both, or combine text files line by line, then
+  **Finish sync**. (With git older than 2.38 the sync is just cancelled and lists the files.)
 
 ## The other team plugins
 
@@ -83,8 +85,7 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
 - **Edits**: type `/` at the start of a line to add a heading, list, checkbox, callout, table, Figma
   preview or gallery. Type `@` and part of a file name to link that file. Select text for a toolbar:
   bold, italic, headings, highlight and text colours, footnotes, callouts…
-- **Agent** (stopped, deprecated): an unfinished Claude chat panel. Odd Manager no longer offers
-  it (retired in `shared/src/retired.ts`); the code stays in `plugins/agent/`.
+- **Agent**: stopped and retired, see HANDOFF.md §4.
 
 ## What's in this repo
 
@@ -93,13 +94,13 @@ plugins/manager/    odd-manager: the only plugin committed into the vault; insta
 plugins/git-sync/   odd-git-sync: one Sync button, per-file push/discard, always on main
 plugins/files/      odd-files: code/text editor, spreadsheet preview (SheetJS), SVG view, 3D viewer (three.js), HTML runner, .figma link files, File info sidebar tab
 plugins/gallery/    odd-gallery: gallery view, lightbox, ```gallery code block
-plugins/explorer/   odd-explorer: show hidden dot-files, paste files from the OS, emoji note icons
+plugins/explorer/   odd-explorer: file list and left bar: hidden files, New… menu, paste from the OS, note icons, other plugins' badges
 plugins/comments/   odd-comments: comment threads on text, files, canvas cards, drawings on pictures (.comments/)
 plugins/images/     odd-images: drag-to-resize pictures in notes, added pictures saved as WebP
 plugins/table/      odd-table: .table files: small tables with tags, dates, sort/filter/group
 plugins/edits/      odd-edits: / block menu, @ file links, selection toolbar, coloured text
 plugins/activity/   odd-activity: the Activity tab (git history + comments, summed up per work session)
-plugins/agent/      odd-agent: Claude Code chat panel. Stopped WIP, deprecated (retired in Odd Manager)
+plugins/agent/      odd-agent: retired, kept for reference (HANDOFF.md §4)
 plugins/identity/   odd-identity: team profiles (name, initial, colour, email) used by the others (.people/)
 plugins/share/      odd-share: share pages/files/folders through a secret link on the relay (.shares/)
 plugins/presence/   odd-presence: who's on which note, unsynced changes, warnings (relay WebSocket)
@@ -107,7 +108,8 @@ relay/              Node service (Hono): plugin registry, vault clones, share si
 shared/             TS types/helpers shared by plugins and relay (lock file, registry, shares, markdown)
 vault-template/     .gitignore, .gitattributes (LFS), shared .obsidian settings for the vault
 install.sh          the one-liner installer (Odd Manager + vault-template/), served from GitHub
-scripts/            build-plugins.mjs (one esbuild build for every plugin), check-installer.mjs
+scripts/            build-plugins.mjs (one esbuild build for every plugin), build-registry.mjs (CI),
+                    test-changed.mjs, check-installer.mjs + check-obsidian-version.mjs (pnpm lint)
 dev/                docker compose for running the relay locally
 ````
 
@@ -174,7 +176,8 @@ Conventions:
 - **Code colouring** uses our own tokenizer emitting `odd-tok-*` classes
   (`plugins/files/src/code/tokenize.ts`). CodeMirror's `HighlightStyle` does NOT show in
   Obsidian (version mismatch); don't go back to it.
-- Before handing back a change: `pnpm format && pnpm lint && pnpm test:changed && pnpm build-plugins`.
+- Before handing back a change: `pnpm format && pnpm lint`, then test and build only what
+  changed (details in `CLAUDE.md` → "Checks before handing back").
 
 ## Writing settings pages
 
@@ -301,7 +304,7 @@ git-sync's tests run real git against a bare remote and two clones (needs `git` 
   rewrites its files constantly: endless conflicts. Obsidian Sync (paid, no API), Self-hosted
   LiveSync (data in CouchDB) and Relay (CRDT) were considered; git wins on history, blame,
   rollback and makes publishing trivial. It's wrong only if people often type in the same note
-  at once (the planned soft lock addresses that). Always `main`, no branches.
+  at once (Odd Presence warns about that). Always `main`, no branches.
 - **Shared settings.** Everything in `.obsidian/` is shared **except** `appearance.json`,
   `hotkeys.json`, `themes/`, `bookmarks.json` (+ the always-ignored `workspace*.json`,
   `graph.json`): everyone "lives in the same space". Downloaded plugin folders are gitignored

@@ -39,7 +39,7 @@ the **Activity** button (house icon) in the left bar (a dot on it means somethin
 
 ## How far back
 
-Walks back until about N file changes are collected (_How much to show_: less 300 / normal 1000 /
+Walks back until about N file changes are collected (_History to load_: less 300 / normal 1000 /
 more 3000), but always covers the last 7 days and at most _Go back at most_ (1–12 months, default
 6). A quiet vault shows months, a busy one about a week. **Show older** (bottom) doubles it for
 this session.
@@ -51,10 +51,10 @@ this session.
 - **Cache** `.obsidian/plugins/odd-activity/cache.json` (gitignored like all plugin files except
   `data.json`): the parsed commits inside the window, plugin version changes, and where you marked
   things seen. Only new commits are read on refresh; older ones are dropped as they leave the
-  window. _Settings → Clear cache_ throws it away and reads the history again: safe, but the exact seen cut points are lost (the
+  window. _Settings → Reset activity page_ throws it away and reads the history again: safe, but the exact seen cut points are lost (the
   last "seen" commit and the seen comment counts are in local storage and survive).
 - Refreshes after every Git Sync status update (sync, pull…), on window focus and every minute
-  (a cheap `rev-parse HEAD` first).
+  (a cheap `rev-parse HEAD` first), or with the _Refresh the activity_ command.
 
 ## Needs
 

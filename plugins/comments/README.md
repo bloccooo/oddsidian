@@ -49,8 +49,8 @@ Notes to teammates that get dealt with and then disappear.
 - **Resolve** removes the 💬 mark from the note and moves the thread to the resolved list (under
   _Resolved_ in the panel, with _Reopen_). Resolved threads are deleted after a month (checked when
   Obsidian starts).
-- **Your name** is asked the first time you comment (prefilled from Git sync's author name if you
-  set one there), and saved on this computer only. _Settings → Odd Comments_ to change it.
+- **Who you are** comes from your Odd Identity profile (set up the first time you comment).
+  Without Odd Identity, a plain name is asked once (see _Authors_ below).
 
 ## Storage
 
