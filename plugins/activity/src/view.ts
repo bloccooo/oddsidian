@@ -25,9 +25,9 @@ export const ACTIVITY_VIEW_TYPE = "odd-activity";
 
 const FILTERS: [Filter, string, string][] = [
   ["all", "All", "list"],
-  ["comments", "Comments & mentions", "message-square"],
-  ["updates", "Plugins & settings", "package"],
-  ["files", "Files", "file-text"]
+  ["comments", "Comments", "message-square"],
+  ["files", "Files", "file-text"],
+  ["updates", "Settings", "package"]
 ];
 /** Per kind of file change, icon names to try (newer Lucide name first). */
 const STATUS_ICON: Record<NetChange["status"], string[]> = {

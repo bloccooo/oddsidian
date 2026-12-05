@@ -14,15 +14,15 @@ the **Activity** button (house icon) in the left bar (a dot on it means somethin
     it in a tab and the Comments panel on that conversation. A run of messages in one conversation
     is one entry (a new entry after a ~7 h pause, or where you'd already seen it), showing the last
     3 messages; "N earlier messages" opens the conversation.
-  - **Plugins & settings**: "updated the team plugins: Odd Table 0.3.0 → 0.4.0" (from the lock
-    file / Odd Manager's own files), "changed shared settings: editor, links & files".
   - **Files**, summed up per person and **work session**, one line per kind of change (added,
     deleted, edited, renamed), each with its icon: "edited Combat and Level 2". Each name opens
     the file in a new tab (deleted ones are struck out). Long lists are cut short ("p0.png,
     p1.png, p2.png and 9 other pictures"); clicking that opens the full list, one file per line.
     A session lasts until the person pauses for about 7 hours (so 11pm–4am is one), is cut by day
     when it runs longer than 24 hours, and is placed at its last change.
-- **Filters**: All · Comments & mentions · Plugins & settings · Files.
+  - **Settings**: "updated the team plugins: Odd Table 0.3.0 → 0.4.0" (from the lock
+    file / Odd Manager's own files), "changed shared settings: editor, links & files".
+- **Filters**: All · Comments · Files · Settings.
 - Left out: profile changes (`.people/`), shares, comment files themselves, plugin code, Git
   Sync's housekeeping.
 

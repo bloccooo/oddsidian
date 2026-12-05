@@ -49,19 +49,68 @@ export async function loadSettings<T extends object>(plugin: Plugin, defaults: T
   return { ...defaults, ...((await plugin.loadData()) as Partial<T> | null) };
 }
 
+/** The view type a tab is saved as (the placeholder of a plugin not loaded yet keeps it too). */
+function savedType(leaf: WorkspaceLeaf): string {
+  return leaf.getViewState().type;
+}
+
+/**
+ * Whether a tab shows Obsidian's placeholder (ghost icon, raw type as name) although its plugin
+ * now handles that view type. Happens because Odd Manager turns the team plugins on after
+ * Obsidian has restored the tabs, and while it updates them: Obsidian then even saves the
+ * ghost icon, and shows it again at every start until the tab is clicked.
+ */
+function isGhost(app: App, leaf: WorkspaceLeaf): boolean {
+  const registry = (app as unknown as { viewRegistry?: { viewByType?: Record<string, unknown> } }).viewRegistry;
+  const type = savedType(leaf);
+  if (!registry?.viewByType?.[type]) return false;
+  return /ghost/.test(leaf.view.getIcon()) || (!leaf.isDeferred && leaf.view.getViewType() !== type);
+}
+
+/** Rebuilds a ghost tab with its real view (right icon and name). Other tabs are left as they are. */
+export async function reviveLeaf(app: App, leaf: WorkspaceLeaf): Promise<void> {
+  if (!isGhost(app, leaf)) return;
+  if (leaf.isDeferred) await leaf.loadIfDeferred();
+  else await leaf.setViewState({ ...leaf.getViewState(), active: false });
+}
+
+/** Rebuilds every ghost tab (see isGhost) and saves the layout so the right icons stick. */
+export async function reviveAllLeaves(app: App): Promise<void> {
+  const ghosts: WorkspaceLeaf[] = [];
+  app.workspace.iterateAllLeaves((leaf) => {
+    if (isGhost(app, leaf)) ghosts.push(leaf);
+  });
+  if (ghosts.length === 0) return;
+  for (const leaf of ghosts) {
+    try {
+      await reviveLeaf(app, leaf);
+    } catch (e) {
+      console.warn("[oddsidian] couldn't rebuild a tab", savedType(leaf), e);
+    }
+  }
+  app.workspace.requestSaveLayout();
+}
+
 /**
  * The single sidebar tab of a view type, made once. Looks at the saved view type of every tab
  * (not just loaded ones: tabs not shown yet, or of a plugin that's reloading, still count) and
- * closes duplicates left over from older versions or updates.
+ * closes duplicates left over from older versions or updates. A kept ghost tab gets rebuilt.
  */
 export async function singleLeaf(app: App, type: string, create = true): Promise<WorkspaceLeaf | null> {
   const found: WorkspaceLeaf[] = [];
   app.workspace.iterateAllLeaves((leaf) => {
-    if (leaf.getViewState().type === type) found.push(leaf);
+    if (savedType(leaf) === type || leaf.view.getViewType() === type) found.push(leaf);
   });
+  // Keep a working tab over a ghost one when there's both.
+  found.sort((a, b) => Number(isGhost(app, a)) - Number(isGhost(app, b)));
   const [keep, ...extra] = found;
   for (const leaf of extra) leaf.detach();
-  if (keep || !create) return keep ?? null;
+  if (keep) {
+    await reviveLeaf(app, keep);
+    if (extra.length) app.workspace.requestSaveLayout();
+    return keep;
+  }
+  if (!create) return null;
   const leaf = app.workspace.getRightLeaf(false);
   await leaf?.setViewState({ type, active: false });
   return leaf;

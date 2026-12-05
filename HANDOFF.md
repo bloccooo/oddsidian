@@ -135,7 +135,7 @@ default) and from a left-ribbon button.
   - **"Mark all as seen" cuts open sessions**: what you saw stays one (seen) summary; their later
     changes start a new session. These cut points live only in the local cache, so rebuilding the
     cache loses them (sessions regroup from git alone). Accepted.
-- **Filter chips** at the top: All · Comments & mentions · Plugins & settings · Files.
+- **Filter chips** at the top: All · Comments · Files · Settings.
 - **How far back depends on density**: walk back until ~N file changes (setting: less / normal /
   more, default ~1000), at least 7 days, at most 6 months (setting). "Show older" goes further.
 - **New vs seen**: nothing ever leaves the feed; seen items just lose the "new" look (slightly

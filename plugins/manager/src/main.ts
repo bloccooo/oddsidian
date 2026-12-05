@@ -20,7 +20,7 @@ import {
   retiredReason,
   serializeLockfile
 } from "@oddsidian/shared";
-import { callPlugins, loadLocal, relayRequest, relayVaultStatus } from "@oddsidian/shared/obsidian";
+import { callPlugins, loadLocal, relayRequest, relayVaultStatus, reviveAllLeaves } from "@oddsidian/shared/obsidian";
 import { Notice, Platform, Plugin, type PluginManifest, debounce, requestUrl } from "obsidian";
 import { DEFAULT_SETTINGS, type ManagerSettings, ManagerSettingTab, loadManagerSettings } from "./settings";
 
@@ -322,6 +322,9 @@ export default class ManagerPlugin extends Plugin {
       if (this.rerun) {
         this.rerun = false;
         void this.installFromLockfile(false);
+      } else {
+        // Tabs of team plugins restored before they were on (or while updating) show a ghost icon.
+        void reviveAllLeaves(this.app);
       }
     }
   }
