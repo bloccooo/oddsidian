@@ -8,6 +8,19 @@ import { type AlwaysOn, ROWS, type Recommended } from "./recommended";
 
 const mac = Platform.isMacOS;
 
+/** Mac key symbols render small in most fonts: shown a bit bigger. */
+const SYMBOLS = /([⌘⌥⇧⌃↑↓←→⌫↩])/;
+
+/** A key as a key cap: "⇧⌘P", "Ctrl+Shift+P", or a few joined by "or" (kept as written). */
+function keyLabel(parent: HTMLElement, text: string): void {
+  const kbd = parent.createEl("kbd", { cls: "odd-keys-kbd" });
+  for (const part of text.split(SYMBOLS)) {
+    if (!part) continue;
+    if (SYMBOLS.test(part)) kbd.createSpan({ cls: "odd-keys-symbol", text: part });
+    else kbd.appendText(part);
+  }
+}
+
 type Status = { kind: "applied" } | { kind: "todo"; takes: string[] } | { kind: "needs"; what: string };
 
 export class KeysSettingTab extends PluginSettingTab {
@@ -33,11 +46,7 @@ export class KeysSettingTab extends PluginSettingTab {
       );
       new Setting(el)
         .setName("Apply all recommended shortcuts")
-        .setDesc(
-          todo.length
-            ? "Sets every shortcut below that isn't set yet. ⚠: the key will be taken from another command (point at it to see which)."
-            : "All set."
-        )
+        .setDesc(todo.length ? "Sets every shortcut below that isn't set yet." : "All set.")
         .addButton((b) =>
           b
             .setButtonText("Apply all")
@@ -52,26 +61,15 @@ export class KeysSettingTab extends PluginSettingTab {
     settingsHowItWorks(el, [
       [
         "Your shortcuts",
-        "Nothing changes until you click Apply. Applied shortcuts are yours like any other: change or remove them in Settings → Hotkeys. They're not shared with the team."
+        "Nothing changes until you click Apply. Change or remove them any time in Settings → Hotkeys. They're not shared with the team."
       ],
-      [
-        "Taken keys",
-        "Applying a key takes it from any other command that had it (shown with ⚠ before you apply), so one key does one thing. A command that already had a key keeps it too."
-      ],
-      ["⌘I", "Opens File info on a picture, video, audio file or 3D model, and makes text italic while you type."],
+      ["⌘I", "File info on a picture, video, audio file or 3D model; italic while you type."],
       [
         "Keys for the clicked file",
-        "Right after you click a file or folder in the file list, ⌘D, ⌘C and ⌘V act on it, not on the note's text. Click in the note or start typing, and they're editing keys again."
-      ],
-      [
-        "Editing keys",
-        "Move, copy, extra cursors and next match work in notes and canvas cards. Code files already have them."
+        "Right after you click a file or folder in the file list, ⌘D, ⌘C and ⌘V act on it. Click in the note and they're editing keys again."
       ]
     ]);
-    settingsFootnote(
-      el,
-      "Works with Odd Explorer (new notes and folders go in the current folder; keys for the clicked file: rename, delete, duplicate, copy, paste) and Odd Files (File info)."
-    );
+    settingsFootnote(el, "Works with Odd Explorer and Odd Files.");
   }
 
   private table(el: HTMLElement, hk: ObsidianHotkeys | null) {
@@ -82,7 +80,7 @@ export class KeysSettingTab extends PluginSettingTab {
     for (const row of ROWS) {
       const tr = body.createEl("tr");
       if (row.kind === "always") {
-        tr.createEl("td").createEl("kbd", { text: mac ? row.keys.mac : row.keys.other });
+        keyLabel(tr.createEl("td"), mac ? row.keys.mac : row.keys.other);
         tr.createEl("td", { text: row.what });
         const on = this.pluginEnabled(row);
         tr.createEl("td", { cls: on ? "" : "odd-keys-muted", text: on ? "Always on" : `Needs ${row.pluginName}` });
@@ -92,7 +90,7 @@ export class KeysSettingTab extends PluginSettingTab {
       const keysCell = tr.createEl("td");
       row.bindings.forEach((b, i) => {
         if (i > 0) keysCell.appendText(" / ");
-        keysCell.createEl("kbd", { text: formatHotkey(b.hotkey, mac) });
+        keyLabel(keysCell, formatHotkey(b.hotkey, mac));
       });
       tr.createEl("td", { text: row.what });
       const statusCell = tr.createEl("td");
@@ -130,9 +128,15 @@ export class KeysSettingTab extends PluginSettingTab {
     return { kind: "todo", takes };
   }
 
+  /**
+   * Loaded right now. Odd Manager turns team plugins on without saving them in Obsidian's list of
+   * enabled plugins, so that list alone misses them.
+   */
   private pluginEnabled(row: AlwaysOn): boolean {
-    const plugins = (this.app as unknown as { plugins?: { enabledPlugins?: Set<string> } }).plugins;
-    return !!plugins?.enabledPlugins?.has(row.plugin);
+    const plugins = (
+      this.app as unknown as { plugins?: { plugins?: Record<string, unknown>; enabledPlugins?: Set<string> } }
+    ).plugins;
+    return !!plugins?.plugins?.[row.plugin] || !!plugins?.enabledPlugins?.has(row.plugin);
   }
 
   private async apply(hk: ObsidianHotkeys, rows: Recommended[]) {
