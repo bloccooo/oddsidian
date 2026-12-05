@@ -12,6 +12,8 @@ import { buildTimeline, type Item, localDay } from "./timeline";
 import { ACTIVITY_VIEW_TYPE, ActivityView, firstIcon } from "./view";
 
 const CHECK_MS = 60_000;
+/** At launch, Odd Git Sync and Odd Comments may still be starting: problems wait this long to show. */
+const WARM_UP_MS = 5_000;
 
 export default class ActivityPlugin extends Plugin {
   prefs!: ActivitySettings;
@@ -20,6 +22,8 @@ export default class ActivityPlugin extends Plugin {
   /** Plain-language problem from the last refresh ("" when fine). */
   error = "";
   loading = false;
+  /** True until the first good read, or WARM_UP_MS after launch: the tab shows a spinner, not problems. */
+  warmingUp = true;
   lastRefresh = 0;
   /** "Show older" clicks this session (each one doubles how much is shown). */
   more = 0;
@@ -50,6 +54,8 @@ export default class ActivityPlugin extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       if (this.prefs.openAtStartup) void this.openView();
       void this.refresh();
+      const timer = window.setTimeout(() => void this.endWarmUp(), WARM_UP_MS);
+      this.register(() => window.clearTimeout(timer));
     });
   }
 
@@ -87,6 +93,14 @@ export default class ActivityPlugin extends Plugin {
       return Promise.reject(new Error("Odd Activity reads the vault history through Odd Git Sync: turn it on."));
     }
     return read(args);
+  }
+
+  /** Warm-up over: if reading still failed, try once more and show why (Git Sync off, …). */
+  private async endWarmUp() {
+    if (!this.warmingUp) return;
+    this.warmingUp = false;
+    if (this.error) await this.refresh();
+    else this.renderViews();
   }
 
   windowOptions(): WindowOptions {
@@ -127,9 +141,10 @@ export default class ActivityPlugin extends Plugin {
           }
         } while (this.again);
         this.error = "";
+        this.warmingUp = false;
       } catch (e) {
         this.error = e instanceof Error ? e.message : String(e);
-        console.warn("[odd-activity]", e, e instanceof Error && e.cause ? e.cause : "");
+        if (!this.warmingUp) console.warn("[odd-activity]", e, e instanceof Error && e.cause ? e.cause : "");
       } finally {
         this.loading = false;
         this.lastRefresh = Date.now();

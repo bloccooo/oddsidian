@@ -108,8 +108,11 @@ export class ActivityView extends ItemView {
     const head = page.createDiv({ cls: "odd-activity-head" });
     const titles = head.createDiv({ cls: "odd-activity-titles" });
     titles.createEl("h2", { text: "Activity" });
-    if (plugin.loading) titles.createDiv({ cls: "odd-activity-status", text: "Reading the history…" });
-    else if (plugin.error) titles.createDiv({ cls: "odd-activity-status is-error", text: plugin.error });
+    if (plugin.loading || plugin.warmingUp) {
+      const status = titles.createDiv({ cls: "odd-activity-status is-loading" });
+      status.createSpan({ cls: "odd-activity-spinner" });
+      status.createSpan({ text: "Reading the history…" });
+    } else if (plugin.error) titles.createDiv({ cls: "odd-activity-status is-error", text: plugin.error });
 
     const actions = head.createDiv({ cls: "odd-activity-actions" });
     const fresh = plugin.items.some((i) => i.isNew);
@@ -202,14 +205,14 @@ export class ActivityView extends ItemView {
       });
     }
     const older = foot.createEl("button", { text: "Show older" });
-    older.disabled = plugin.loading;
+    older.disabled = plugin.loading || plugin.warmingUp;
     older.onclick = () => void plugin.showOlder();
   }
 
-  /** Why the feed is empty: still loading, the history can't be read, Comments is off, or a quiet time. */
+  /** Why the feed is empty: still loading or starting, the history can't be read, Comments is off, or a quiet time. */
   private emptyText(): string {
     const { plugin } = this;
-    if (plugin.loading) return "";
+    if (plugin.loading || plugin.warmingUp) return "";
     if (plugin.error) return "Nothing to show until the history can be read.";
     if (this.filter === "comments" && !commentsApi(this.app)) {
       return "Turn on Odd Comments to see comments and mentions here.";
