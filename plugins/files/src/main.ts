@@ -25,6 +25,7 @@ export default class OddFilesPlugin extends Plugin {
   readonly backdrops = new Backdrops(this.app);
   private readonly info = new InfoSidebar(this.app);
   private readonly measurer = new AssetMeasurer(this.app);
+  private hasInfoTab = false;
 
   override async onload() {
     this.settings = await loadSettings<OddFilesSettings>(this, DEFAULT_SETTINGS);
@@ -60,6 +61,7 @@ export default class OddFilesPlugin extends Plugin {
     // File info tab in the right sidebar: opens only when asked (its tab, the command).
     // No key of its own: Odd Keys recommends ⌘I, shared with italic (see fileInfoAvailable).
     if (this.view(INFO_VIEW_TYPE, (leaf) => new FileInfoView(leaf, this.measurer))) {
+      this.hasInfoTab = true;
       this.addCommand({
         id: "show-file-info",
         name: "Show file info",
@@ -86,7 +88,15 @@ export default class OddFilesPlugin extends Plugin {
     });
   }
 
-  /** Registers a view type unless another plugin (an old Odd plugin still on) already has it. */
+  /**
+   * Odd Manager rebuilt the tabs restored before the team plugins were on (LEAVES_REVIVED). The
+   * File info tab may have been a ghost when this plugin checked for it at start and got made a
+   * second time: close the extra one now that both are real.
+   */
+  oddLeavesRevived() {
+    if (this.hasInfoTab) void this.info.ensureLeaf();
+  }
+
   /**
    * "Show file info" works on an open asset (picture, video, audio, 3D model) when you're not
    * typing. ⌘I is shared with italic: when this says no, Obsidian runs the next command on the
@@ -100,6 +110,7 @@ export default class OddFilesPlugin extends Plugin {
     return !typing || !!focused?.closest(".modal-container");
   }
 
+  /** Registers a view type unless another plugin (an old Odd plugin still on) already has it. */
   private view(type: string, create: ViewCreator): boolean {
     if (this.hasViewType(type)) {
       console.warn(`[odd-files] "${type}" is still handled by an old plugin; turn it off in Odd Manager.`);

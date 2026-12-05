@@ -74,13 +74,22 @@ export async function reviveLeaf(app: App, leaf: WorkspaceLeaf): Promise<void> {
   else await leaf.setViewState({ ...leaf.getViewState(), active: false });
 }
 
-/** Rebuilds every ghost tab (see isGhost) and saves the layout so the right icons stick. */
+/**
+ * Public method called on every plugin once Odd Manager has turned the team plugins on and
+ * rebuilt their ghost tabs: the moment to make sure a single tab (File info) isn't there twice.
+ */
+export const LEAVES_REVIVED = "oddLeavesRevived";
+
+/**
+ * Rebuilds every ghost tab (see isGhost), saves the layout so the right icons stick, then
+ * tells the plugins (LEAVES_REVIVED). A plugin that checked for its tab while it was still a
+ * ghost may not have recognised it and made a second one: this is when it tidies up.
+ */
 export async function reviveAllLeaves(app: App): Promise<void> {
   const ghosts: WorkspaceLeaf[] = [];
   app.workspace.iterateAllLeaves((leaf) => {
     if (isGhost(app, leaf)) ghosts.push(leaf);
   });
-  if (ghosts.length === 0) return;
   for (const leaf of ghosts) {
     try {
       await reviveLeaf(app, leaf);
@@ -88,7 +97,8 @@ export async function reviveAllLeaves(app: App): Promise<void> {
       console.warn("[oddsidian] couldn't rebuild a tab", savedType(leaf), e);
     }
   }
-  app.workspace.requestSaveLayout();
+  if (ghosts.length) app.workspace.requestSaveLayout();
+  callPlugins(app, LEAVES_REVIVED);
 }
 
 /**
