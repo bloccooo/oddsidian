@@ -64,6 +64,27 @@ export const ROWS: Row[] = [
     pluginName: "Odd Explorer"
   },
   {
+    kind: "always",
+    what: "Duplicate the clicked file or folder",
+    keys: { mac: "⌘D", other: "Ctrl+D" },
+    plugin: "odd-explorer",
+    pluginName: "Odd Explorer"
+  },
+  {
+    kind: "always",
+    what: "Copy the clicked file or folder",
+    keys: { mac: "⌘C", other: "Ctrl+C" },
+    plugin: "odd-explorer",
+    pluginName: "Odd Explorer"
+  },
+  {
+    kind: "always",
+    what: "Paste copied files into the clicked folder",
+    keys: { mac: "⌘V", other: "Ctrl+V" },
+    plugin: "odd-explorer",
+    pluginName: "Odd Explorer"
+  },
+  {
     kind: "apply",
     what: "Find a file by name",
     bindings: [

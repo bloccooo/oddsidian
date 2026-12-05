@@ -57,11 +57,21 @@ you). When on, opening a file opens its folders in the list and highlights it.
   only does this for a row picked with the arrow keys, or with F2.)
 - **⌘⌫** (Delete on Windows/Linux) right after clicking a file or folder deletes it, with
   Obsidian's usual "Delete?" question and trash setting. Hidden files leave the list right away.
+- **⌘D / Ctrl+D** right after clicking a file or folder duplicates it next to it (`Name 2`) and
+  starts renaming the copy.
+- **⌘C / Ctrl+C** right after clicking a file or folder copies it (as a file, so it also pastes
+  into Finder / Explorer). Then click a folder and press **⌘V** to paste a copy there; ⌘V right
+  away pastes it next to the original.
+
+These keys work even though clicking a note puts the cursor in it: Odd Explorer remembers the
+row you clicked (`keys/clicked.ts`) until you click elsewhere or press another key, like typing.
+On Windows only one item at a time goes on the system clipboard as a file; if the system
+clipboard won't hold it, it's still pasteable in Obsidian while you don't copy anything else.
 
 ## Pasting files
 
-Copy files or folders in Finder / Explorer, click a folder in the file list, press **⌘V /
-Ctrl+V**. Or right-click a folder → **Paste files here**. A copied picture (screenshot) is
+Copy files or folders in Finder / Explorer (or in the file list with ⌘C), click a folder in the
+file list, press **⌘V / Ctrl+V** (right after clicking a file: into its folder). Or right-click a folder → **Paste files here**. A copied picture (screenshot) is
 saved as `Pasted image <date>.png`. Existing files are never overwritten (`name 2.png`).
 Pasted files are announced to other plugins (`announceFilesAdded` in `@oddsidian/shared/obsidian`):
 Odd Images then turns the pictures into smaller WebP files.

@@ -16,7 +16,11 @@ import {
 import { scanHidden } from "../src/hidden/scan";
 import { rowAction } from "../src/keys/keys";
 import {
+  clipboardFiles,
+  fileNameW,
   fileUrlToPath,
+  nsFilenamesPlist,
+  pathToFileUrl,
   parseDropFiles,
   parseFileNameW,
   parseNSFilenames,
@@ -292,10 +296,56 @@ describe("clicked row keys", () => {
     expect(k("Backspace", { ctrlKey: true })).toBe("delete");
     expect(k("Delete")).toBe("delete");
   });
+  it("⌘ / Ctrl + D duplicates, + C copies, + V pastes", () => {
+    expect(k("d", { metaKey: true })).toBe("duplicate");
+    expect(k("D", { ctrlKey: true })).toBe("duplicate");
+    expect(k("c", { metaKey: true })).toBe("copy");
+    expect(k("v", { ctrlKey: true })).toBe("paste");
+  });
   it("leaves other keys alone", () => {
+    expect(k("d")).toBeNull();
+    expect(k("c")).toBeNull();
+    expect(k("c", { metaKey: true, shiftKey: true })).toBeNull();
     expect(k("Backspace")).toBeNull();
     expect(k("Enter", { metaKey: true })).toBeNull();
     expect(k("Backspace", { metaKey: true, shiftKey: true })).toBeNull();
     expect(k("a")).toBeNull();
+  });
+});
+
+describe("copying files to the clipboard", () => {
+  const fake = (format: string, data: Uint8Array) => ({
+    availableFormats: () => [format],
+    read: (f: string) => (f === format ? new TextDecoder().decode(data) : ""),
+    readBuffer: (f: string) => (f === format ? data : new Uint8Array())
+  });
+  const roundTrip = (paths: string[], platform: string) => {
+    const files = clipboardFiles(paths, platform)!;
+    return readClipboardPaths(fake(files.format, files.data), platform);
+  };
+
+  it("macOS: reads back what it writes, odd names included", () => {
+    const paths = ["/Users/me/a & b <1>.md", "/Users/me/Art"];
+    expect(roundTrip(paths, "darwin")).toEqual(paths);
+    expect(nsFilenamesPlist(["/x"])).toContain("<string>/x</string>");
+  });
+  it("Linux: reads back what it writes", () => {
+    const paths = ["/home/me/a b#1.md", "/home/me/été"];
+    expect(roundTrip(paths, "linux")).toEqual(paths);
+  });
+  it("Windows: one path as FileNameW, more can't be held", () => {
+    expect(roundTrip(["C:\\Vault\\Note é.md"], "win32")).toEqual(["C:\\Vault\\Note é.md"]);
+    expect(fileNameW("a")).toEqual(new Uint8Array([97, 0, 0, 0]));
+    expect(clipboardFiles(["C:\\a", "C:\\b"], "win32")).toBeNull();
+    expect(clipboardFiles([], "darwin")).toBeNull();
+  });
+  it("file URLs round-trip", () => {
+    for (const [p, win] of [
+      ["/a b/c%d.md", false],
+      ["C:\\x y\\z.md", true],
+      ["\\\\server\\share\\a b", true]
+    ] as const) {
+      expect(fileUrlToPath(pathToFileUrl(p, win), win)).toBe(p);
+    }
   });
 });

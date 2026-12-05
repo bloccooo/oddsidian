@@ -17,6 +17,7 @@ import { TidyButtons } from "./tidy/controller";
 import { PasteFiles } from "./paste/controller";
 import { RibbonController, type RibbonHideSetting } from "./ribbon/controller";
 import { ClickedRowKeys } from "./keys/controller";
+import { ClickedRow } from "./keys/clicked";
 
 /** Shared with the team (data.json is committed). Whether hidden files are shown is personal. */
 interface ExplorerSettings {
@@ -67,9 +68,12 @@ export default class ExplorerPlugin extends Plugin {
     if (Platform.isDesktopApp) {
       this.hidden = new HiddenFiles(this);
       this.hidden.load();
-      new PasteFiles(this).load();
+      const clicked = new ClickedRow(this);
+      clicked.load();
+      const paste = new PasteFiles(this, clicked);
+      paste.load();
       new ClickToOpen(this).load();
-      new ClickedRowKeys(this).load();
+      new ClickedRowKeys(this, clicked, paste).load();
     }
   }
 
@@ -204,7 +208,8 @@ class ExplorerSettingTab extends PluginSettingTab {
       [
         "Handy file actions",
         "Double-click a picture, spreadsheet or other file to open it in its own app. Click a file and press " +
-          "Enter to rename it. Copy files in Finder / Explorer and paste them into a folder with ⌘V (Ctrl+V). " +
+          "Enter to rename it, ⌘D (Ctrl+D) to duplicate it, or ⌘C (Ctrl+C) to copy it. Click a folder and press " +
+          "⌘V (Ctrl+V) to paste copied files there, also files copied in Finder / Explorer. " +
           "The New… button at the top of the file list makes other kinds of files."
       ]
     ]);

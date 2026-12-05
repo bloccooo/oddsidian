@@ -15,6 +15,9 @@ each row and **Apply all** above it.
 | ⇧⌘N       | New folder                             | `file-explorer:new-folder`                   |
 | ⌘⌫        | Delete the clicked file or folder      | always on (Odd Explorer)                     |
 | ↩         | Rename the clicked file or folder      | always on (Odd Explorer)                     |
+| ⌘D        | Duplicate the clicked file or folder   | always on (Odd Explorer)                     |
+| ⌘C        | Copy the clicked file or folder        | always on (Odd Explorer)                     |
+| ⌘V        | Paste copied files into the folder     | always on (Odd Explorer)                     |
 | ⌘P / ⌘O   | Find a file by name                    | `switcher:open`                              |
 | ⇧⌘P       | Run a command                          | `command-palette:open`                       |
 | ⌘F        | Find in this file                      | `editor:open-search`                         |
@@ -37,6 +40,10 @@ plugin or core plugin is off; Apply hidden), _Always on_ (keys another Odd plugi
   from every other command that had it, so one key does one thing. The removed key is saved as
   "no key" for that command, the same as clearing it in Settings → Hotkeys (Obsidian's ⌘D
   _Delete paragraph_ ends up without a key).
+- **Clicked-file keys**: ⌘D, ⌘C and ⌘V act on the file or folder you just clicked in the file
+  list (Odd Explorer remembers it until you click elsewhere or type). For ⌘D Odd Explorer puts
+  an Obsidian key scope over the hotkeys only during that moment, so _Select the next match too_
+  (or Obsidian's _Delete paragraph_) still has ⌘D everywhere else.
 - **Shared keys**: ⌘I stays on italic too. Odd Files' _Show file info_ only runs on an open asset
   (pictures, SVG, video, audio, 3D models: `isAsset` in `@oddsidian/shared`) when you're not
   typing; otherwise Obsidian moves on to the next command with the key, italic.

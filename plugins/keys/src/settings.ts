@@ -60,13 +60,17 @@ export class KeysSettingTab extends PluginSettingTab {
       ],
       ["⌘I", "Opens File info on a picture, video, audio file or 3D model, and makes text italic while you type."],
       [
+        "Keys for the clicked file",
+        "Right after you click a file or folder in the file list, ⌘D, ⌘C and ⌘V act on it, not on the note's text. Click in the note or start typing, and they're editing keys again."
+      ],
+      [
         "Editing keys",
         "Move, copy, extra cursors and next match work in notes and canvas cards. Code files already have them."
       ]
     ]);
     settingsFootnote(
       el,
-      "Works with Odd Explorer (new notes and folders go in the current folder; delete and rename keys) and Odd Files (File info)."
+      "Works with Odd Explorer (new notes and folders go in the current folder; keys for the clicked file: rename, delete, duplicate, copy, paste) and Odd Files (File info)."
     );
   }
 

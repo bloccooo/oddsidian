@@ -1,7 +1,7 @@
 {
   "id": "odd-keys",
   "name": "Odd Keys",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minAppVersion": "1.15.1",
   "description": "Sets up the keyboard shortcuts most people already know (find a file, new folder, move lines, several cursors…), in one click.",
   "author": "blocco",

@@ -108,3 +108,69 @@ export function readClipboardPaths(clip: ClipboardLike, platform: string): strin
   }
   return [];
 }
+
+// Writing "files copied" to the OS clipboard, in the formats the readers above (and the
+// system's file manager) understand.
+
+/** The format name and bytes to put on the clipboard for these files, per platform. */
+export interface ClipboardFiles {
+  format: string;
+  data: Uint8Array;
+}
+
+/** /Users/me/a b.png → file:///Users/me/a%20b.png ; C:\x y → file:///C:/x%20y */
+export function pathToFileUrl(p: string, windows: boolean): string {
+  let s = windows ? p.replace(/\\/g, "/") : p;
+  if (windows && /^\/\/[^/]/.test(s)) {
+    // UNC share: \\server\share\x → file://server/share/x
+    const [, host, rest] = /^\/\/([^/]+)(.*)$/.exec(s)!;
+    return `file://${host}${encodePath(rest!)}`;
+  }
+  if (!s.startsWith("/")) s = `/${s}`;
+  return `file://${encodePath(s)}`;
+}
+
+function encodePath(p: string): string {
+  return p
+    .split("/")
+    .map((part) => (/^[A-Za-z]:$/.test(part) ? part : encodeURIComponent(part)))
+    .join("/");
+}
+
+/** macOS NSFilenamesPboardType property list (read by Finder and `parseNSFilenames`). */
+export function nsFilenamesPlist(paths: string[]): string {
+  const esc = (s: string) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n' +
+    '<plist version="1.0">\n<array>\n' +
+    paths.map((p) => `\t<string>${esc(p)}</string>\n`).join("") +
+    "</array>\n</plist>\n"
+  );
+}
+
+/** Windows FileNameW: one UTF-16LE path, NUL-terminated. */
+export function fileNameW(p: string): Uint8Array {
+  const out = new Uint8Array((p.length + 1) * 2);
+  for (let i = 0; i < p.length; i++) {
+    const c = p.charCodeAt(i);
+    out[i * 2] = c & 0xff;
+    out[i * 2 + 1] = c >> 8;
+  }
+  return out;
+}
+
+/**
+ * What to write for these files, or null when the platform has no simple format for them
+ * (Windows can only hold one path this way).
+ */
+export function clipboardFiles(paths: string[], platform: string): ClipboardFiles | null {
+  if (paths.length === 0) return null;
+  const utf8 = (s: string) => new TextEncoder().encode(s);
+  if (platform === "darwin") return { format: "NSFilenamesPboardType", data: utf8(nsFilenamesPlist(paths)) };
+  if (platform === "win32") return paths.length === 1 ? { format: "FileNameW", data: fileNameW(paths[0]!) } : null;
+  // Linux desktops (GNOME and most others read this)
+  const urls = paths.map((p) => pathToFileUrl(p, false));
+  return { format: "x-special/gnome-copied-files", data: utf8(["copy", ...urls].join("\n")) };
+}
