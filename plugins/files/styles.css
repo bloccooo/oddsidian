@@ -246,15 +246,10 @@
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
+  max-width: none;
   font-size: var(--font-ui-small);
   user-select: text;
   -webkit-user-select: text;
-}
-.odd-sheet-table col {
-  width: 100px;
-}
-.odd-sheet-table col.odd-sheet-rownum-col {
-  width: 48px;
 }
 .odd-sheet-table td,
 .odd-sheet-table th {

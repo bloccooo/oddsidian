@@ -30,7 +30,17 @@ Changes save automatically, like notes. No formatting, linting or autocomplete o
 - One tab per sheet at the bottom; hidden sheets are skipped.
 - Text can be selected and copied like in a note. The tab's ⋯ menu → **Copy this sheet** copies
   the whole sheet, ready to paste into a note or another spreadsheet.
-- Merged cells and column widths are kept. Colours and fonts aren't shown.
+- Merged cells are kept. Columns are as wide as their text (60–360 px, never narrower than the
+  file's width); longer text wraps, wide sheets scroll sideways. Colours and fonts aren't shown.
+- ⋯ menu → **Convert to interactive table** (only when Odd Tables is on): every non-empty visible
+  sheet becomes a `.table` file next to the original, which is kept (`Budget.table`, or
+  `Budget – Sheet2.table` with several sheets; ` 2` added if the name is taken). A dialog first
+  lists the files, warns past 1000 rows, and asks whether the first row is column names (on by
+  default; empty header cells use the letter). Cells keep the shown text; formulas become results,
+  formatting is dropped, empty rows and columns are skipped. Column types are guessed
+  (`src/sheet/to-table.ts`): all TRUE/FALSE → checkbox, all dates without a time (or
+  `YYYY-MM-DD`) → date, a few short repeated non-number values → one-tag-per-row tags, any
+  multi-line cell → long text, else text. The first table opens in a new tab.
 - CSV values are shown exactly as written (`007` stays `007`). **Edit as text** opens the CSV
   in the code editor.
 - To edit an Excel file, double-click it in the file list (Odd Explorer) or right-click →

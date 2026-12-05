@@ -3,6 +3,7 @@ import type { WorkBook } from "xlsx";
 import { CODE_VIEW_TYPE } from "../code/view";
 import { LFS_PLACEHOLDER, PlainError, describeProblem, isLfsPointer } from "../problems";
 import { askBigFile, nextFrame, openElsewhere, renderProblem } from "../ui";
+import { convertToTables, tablesPluginOn } from "./convert";
 import { type Grid, columnName, gridToTsv, sheetToGrid, truncationNote } from "./grid";
 import { BINARY_EXTENSIONS, TEXT_TABLE_EXTENSIONS, isTextTable, readBinaryTable, readTextTable } from "./read";
 
@@ -54,7 +55,7 @@ export class SheetView extends FileView {
     );
   }
 
-  /** The tab's ⋯ menu: copy the sheet shown, ready to paste into a note or a spreadsheet. */
+  /** The tab's ⋯ menu: copy the sheet shown; turn the file into Odd Tables tables (when that plugin is on). */
   override onPaneMenu(menu: Menu, source: string) {
     super.onPaneMenu(menu, source);
     menu.addItem((item) =>
@@ -64,6 +65,17 @@ export class SheetView extends FileView {
         .setSection("action")
         .onClick(() => void this.copySheet())
     );
+    const book = this.book;
+    const file = this.file;
+    if (book && file && tablesPluginOn(this.app)) {
+      menu.addItem((item) =>
+        item
+          .setTitle("Convert to interactive table")
+          .setIcon("table")
+          .setSection("action")
+          .onClick(() => convertToTables(this.app, file, book, this.visibleSheets()))
+      );
+    }
   }
 
   private textAction: HTMLElement | null = null;
@@ -174,16 +186,24 @@ export class SheetView extends FileView {
   }
 }
 
+/** Width of columns with no text and no width in the file, and of the row-number column. */
+const DEFAULT_COL_PX = 100;
+const ROWNUM_COL_PX = 48;
+
 function renderGrid(parent: HTMLElement, grid: Grid) {
   const table = parent.createEl("table", { cls: "odd-sheet-table" });
   const width = grid.rows[0]?.length ?? 0;
   const colgroup = table.createEl("colgroup");
-  colgroup.createEl("col", { cls: "odd-sheet-rownum-col" });
+  colgroup.createEl("col", { cls: "odd-sheet-rownum-col" }).style.width = `${ROWNUM_COL_PX}px`;
+  // A fixed-layout table squeezes its columns to fit the pane unless it has its own width:
+  // set it to the sum of the columns so wide sheets scroll sideways instead.
+  let total = ROWNUM_COL_PX;
   for (let c = 0; c < width; c++) {
-    const col = colgroup.createEl("col");
-    const w = grid.colWidths[c];
-    if (w) col.style.width = `${w}px`;
+    const w = grid.colWidths[c] ?? DEFAULT_COL_PX;
+    colgroup.createEl("col").style.width = `${w}px`;
+    total += w;
   }
+  table.style.width = `${total}px`;
   const head = table.createEl("thead").createEl("tr");
   head.createEl("th", { cls: "odd-sheet-corner" });
   for (let c = 0; c < width; c++) head.createEl("th", { text: columnName(grid.firstCol + c) });
