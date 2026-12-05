@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { read, utils, write } from "xlsx";
-import { columnName, gridToTsv, sheetToGrid, truncationNote } from "../src/sheet/grid";
+import { columnName, gridToTsv, MAX_COL_PX, MIN_COL_PX, sheetToGrid, truncationNote } from "../src/sheet/grid";
 import { readTextTable } from "../src/sheet/read";
 
 function roundTrip(aoa: unknown[][], merges: string[] = []) {
@@ -59,6 +59,23 @@ describe("sheetToGrid", () => {
   });
 });
 
+describe("column widths", () => {
+  it("widens columns to fit their text, wraps only very long text, keeps the file's width as a minimum", () => {
+    const ws = roundTrip([
+      ["a", "a medium length label", "x".repeat(500), null, "b"],
+      ["line one\nline two", null, null, null, "c"]
+    ]);
+    ws["!cols"] = [{}, {}, {}, {}, { wpx: 150 }];
+    const [short, medium, long, empty, fileSet] = sheetToGrid(ws).colWidths;
+    expect(short).toBe(8 * 7 + 16); // longest line is "line one"
+    expect(medium).toBeGreaterThan(100);
+    expect(medium).toBeLessThan(MAX_COL_PX);
+    expect(long).toBe(MAX_COL_PX);
+    expect(empty).toBeNull();
+    expect(fileSet).toBe(150);
+  });
+});
+
 describe("CSV files", () => {
   it("keeps values as written and right-aligns number-like text", () => {
     const wb = readTextTable('﻿name,hp,id\n"Slime, big",10,007\n', "csv");
@@ -66,6 +83,13 @@ describe("CSV files", () => {
     expect(grid.rows[1]!.map((c) => c?.text)).toEqual(["Slime, big", "10", "007"]);
     expect(grid.rows[1]![1]!.numeric).toBe(true);
     expect(grid.rows[1]![0]!.numeric).toBe(false);
+  });
+
+  it("sizes columns to their text like xlsx", () => {
+    const wb = readTextTable(`id,description\n1,"${"long text ".repeat(60)}"\n`, "csv");
+    const [id, description] = sheetToGrid(wb.Sheets[wb.SheetNames[0]!]!).colWidths;
+    expect(id).toBe(MIN_COL_PX);
+    expect(description).toBe(MAX_COL_PX);
   });
 
   it("reads semicolons and TSV", () => {

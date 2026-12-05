@@ -15,7 +15,7 @@ export interface Grid {
   /** Index of the first row/column shown (sheets don't always start at A1). */
   firstRow: number;
   firstCol: number;
-  /** Column widths in pixels when the file specifies them. */
+  /** Column widths in pixels: wide enough for the text (up to a cap), never narrower than the file's. */
   colWidths: (number | null)[];
   /** True when rows were cut to keep the preview fast. */
   truncated: boolean;
@@ -30,6 +30,11 @@ export const MAX_COLS = 200;
 /** Cells drawn at most: a million table cells would freeze the window. Wide sheets get fewer rows. */
 export const MAX_CELLS = 100_000;
 /** Text that looks like a number (CSV values are text): right-aligned like real numbers. */
+/** Auto column widths: roughly one character per CHAR_PX, kept between these bounds. Text wraps past the max. */
+export const MIN_COL_PX = 60;
+export const MAX_COL_PX = 360;
+const CHAR_PX = 7;
+const CELL_PADDING_PX = 16;
 const NUMBER_TEXT = /^\s*[-+]?(\d[\d\s,.']*)?\d([.,]\d+)?\s*%?\s*$/;
 
 export function cellText(cell: CellObject | undefined): string {
@@ -101,7 +106,9 @@ export function sheetToGrid(ws: WorkSheet, maxRows = MAX_ROWS, maxCols = MAX_COL
   for (let c = firstCol; c <= lastCol; c++) {
     const info = cols[c];
     const px = info?.wpx ?? (info?.wch !== undefined ? Math.round(info.wch * 7 + 5) : undefined);
-    colWidths.push(px !== undefined && !info?.hidden ? px : null);
+    const fileWidth = px !== undefined && !info?.hidden ? px : null;
+    const fit = fitWidth(rows, c - firstCol);
+    colWidths.push(fit === null ? fileWidth : Math.max(fileWidth ?? 0, fit));
   }
 
   return {
@@ -114,6 +121,23 @@ export function sheetToGrid(ws: WorkSheet, maxRows = MAX_ROWS, maxCols = MAX_COL
     colsTruncated: lastCol < range.e.c,
     totalCols
   };
+}
+
+/**
+ * Width that shows the column's longest line without wrapping, capped so very long text wraps
+ * instead of making one huge column. Merged cells are skipped (they span other columns).
+ * null for an empty column (keeps the default width).
+ */
+export function fitWidth(rows: (GridCell | null)[][], col: number): number | null {
+  let longest = 0;
+  for (const row of rows) {
+    const cell = row[col];
+    if (!cell || cell.colSpan > 1 || !cell.text) continue;
+    for (const line of cell.text.split("\n")) if (line.length > longest) longest = line.length;
+    if (longest * CHAR_PX >= MAX_COL_PX) break;
+  }
+  if (longest === 0) return null;
+  return Math.min(MAX_COL_PX, Math.max(MIN_COL_PX, Math.round(longest * CHAR_PX + CELL_PADDING_PX)));
 }
 
 /** "Showing the first 500 of 9,000 rows and 200 of 300 columns.", or null when nothing was cut. */
