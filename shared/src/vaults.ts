@@ -11,7 +11,16 @@ export function isValidVaultName(name: string): boolean {
   return VAULT_NAME_RE.test(name) && !RESERVED_VAULT_NAMES.includes(name);
 }
 
-/** Prefix of a vault's secret env vars on the relay: `cembro` → `VAULT_CEMBRO_`. */
-export function vaultEnvPrefix(name: string): string {
-  return `VAULT_${name.toUpperCase().replace(/-/g, "_")}_`;
+/**
+ * Env var names of a vault's secrets on the relay. `cembro` →
+ * `CEMBRO_VAULT_TEAM_TOKEN`, `CEMBRO_VAULT_REPO_GIT_TOKEN`, `CEMBRO_VAULT_REPO_WEBHOOK_TOKEN`
+ * (`my-game` → `MY_GAME_VAULT_…`).
+ */
+export function vaultEnvNames(name: string): { teamToken: string; repoGitToken: string; repoWebhookToken: string } {
+  const prefix = `${name.toUpperCase().replace(/-/g, "_")}_VAULT_`;
+  return {
+    teamToken: `${prefix}TEAM_TOKEN`,
+    repoGitToken: `${prefix}REPO_GIT_TOKEN`,
+    repoWebhookToken: `${prefix}REPO_WEBHOOK_TOKEN`
+  };
 }

@@ -133,8 +133,7 @@ relay, Odd Manager (0.2.4, no-relay mode) and `install.sh` read only that.
       `registry` release with `registry.json` on the releases page.
 - [ ] Restart `pnpm dev-relay` (it no longer needs `GITHUB_TOKEN`).
 - [ ] Odd Manager → Refresh: odd-comments 0.2.1, odd-activity 0.1.0, odd-manager 0.2.4 show as Latest.
-- [ ] blocco-infra `relay-deployment.yaml` still passes `GITHUB_TOKEN` (secret key `github-token`):
-      unused now, remove it there before deploying.
+- [x] blocco-infra `relay-deployment.yaml` no longer passes `GITHUB_TOKEN`.
 
 ## Try Odd Activity (0.1.0, built 2026-12-02)
 
@@ -184,7 +183,7 @@ Needs the local relay to have a clone of cembro, so the Gitea token steps below 
 - [ ] Commit + push oddsidian (CI releases odd-manager 0.2.0, odd-git-sync 0.2.7, odd-share 0.1.0).
 - [ ] `pnpm dev-relay`, then in cembro: Odd Manager → **Update manager**, reload Obsidian.
 - [ ] Settings → Odd Manager → **Relay**: "Use relay features" on, URL `http://localhost:8787`,
-      vault name `cembro`, team token = `TEAM_TOKEN` (same as `VAULT_CEMBRO_TOKEN` locally).
+      vault name `cembro`, team token = `TEAM_TOKEN` (same as `CEMBRO_VAULT_TEAM_TOKEN` locally).
       Click **Check**: expect "Connected ✓ … up to <commit>".
 - [ ] Team plugins table → tick **odd-share** (and Update all for git-sync 0.2.7).
 - [ ] Right-click a folder → **Share folder…** → New share. Expect: the share file is pushed,
@@ -202,8 +201,9 @@ vault pull pipeline) are coded and tested, not yet run against the real Gitea.
 
 - [ ] Create a **read-only Gitea token** for the cembro repo (git.blocco.studio → Settings →
       Applications, repository read scope).
-- [ ] Add it to envi (tag `oddsidian`, "Blocco Vault") as `CEMBRO_GIT_TOKEN`.
-      Optional: `CEMBRO_WEBHOOK_SECRET` if you want to test the webhook locally.
+- [ ] Add it to envi (tag `oddsidian`, "Blocco Vault") as `CEMBRO_VAULT_REPO_GIT_TOKEN`
+      (renamed from `CEMBRO_GIT_TOKEN`). Optional: `CEMBRO_VAULT_REPO_WEBHOOK_TOKEN` (renamed
+      from `CEMBRO_WEBHOOK_SECRET`) if you want to test the webhook locally.
 - [ ] `pnpm dev-relay`, then check the relay cloned cembro (expect `"head": "<commit>"`,
       `"error": null`):
 
@@ -229,16 +229,15 @@ vault pull pipeline) are coded and tested, not yet run against the real Gitea.
 
 ## Deploy (when ready)
 
-- [ ] Cluster secrets: `github-registry`, and `oddsidian-secret` with `github-token`,
-      `team-token`, `cembro-token` (`openssl rand -hex 32`), `cembro-git-token`,
-      `cembro-webhook-secret` (`openssl rand -hex 32`).
-- [ ] Set the relay image to the `sha-*` tag from CI (currently `:latest`), commit + push
-      blocco-infra.
+- [ ] Cluster secrets (namespace `oddsidian`): `github-registry`, and `oddsidian-secret` with
+      `CEMBRO_VAULT_TEAM_TOKEN` (= the current `TEAM_TOKEN`), `CEMBRO_VAULT_REPO_GIT_TOKEN`,
+      `CEMBRO_VAULT_REPO_WEBHOOK_TOKEN` (`openssl rand -hex 32`).
+- [ ] Commit + push oddsidian (relay reads the new env names), then set the relay image in
+      blocco-infra to the new `sha-*` tag from CI, commit + push blocco-infra.
 - [ ] Gitea → cembro repo → Settings → Webhooks → Add (Gitea type): URL
       `https://oddsidian.blocco.studio/api/vaults/cembro/webhook`, content type JSON, secret =
-      `cembro-webhook-secret`, push events only. Push something and check the status route.
-- [ ] Teammates' Odd Manager token → switch to `cembro-token` (the global one keeps working
-      for the registry meanwhile).
+      `CEMBRO_VAULT_REPO_WEBHOOK_TOKEN`, push events only. Push something and check the status route.
+- [x] Teammates' Odd Manager token: unchanged (`CEMBRO_VAULT_TEAM_TOKEN` = the old `TEAM_TOKEN`).
 
 ## Next for Claude
 

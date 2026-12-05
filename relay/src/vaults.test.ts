@@ -61,7 +61,7 @@ const vaultConfig = (name: string, repo: string, token: string): VaultConfig => 
 });
 
 describe("vault config", () => {
-  const env = { VAULT_CEMBRO_TOKEN: CEMBRO, VAULT_MY_GAME_TOKEN: OTHER, VAULT_MY_GAME_GIT_TOKEN: "gt" };
+  const env = { CEMBRO_VAULT_TEAM_TOKEN: CEMBRO, MY_GAME_VAULT_TEAM_TOKEN: OTHER, MY_GAME_VAULT_REPO_GIT_TOKEN: "gt" };
 
   it("reads vaults and their secrets from env", () => {
     const vaults = parseVaults(
@@ -104,7 +104,7 @@ describe("vault config", () => {
         { name: "cembro", repo }
       ])
     ).toThrow(/duplicate/);
-    expect(parse([{ name: "nope", repo }])).toThrow(/VAULT_NOPE_TOKEN is required/);
+    expect(parse([{ name: "nope", repo }])).toThrow(/NOPE_VAULT_TEAM_TOKEN is required/);
     expect(parse([{ name: "cembro", repo: "file:///etc" }])).toThrow(/http\(s\)/);
     expect(parse([{ name: "cembro", repo, branch: "--upload-pack=x" }])).toThrow(/branch/);
   });

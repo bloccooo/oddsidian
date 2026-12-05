@@ -1,4 +1,4 @@
-import { isValidVaultName, vaultEnvPrefix } from "@oddsidian/shared";
+import { isValidVaultName, vaultEnvNames } from "@oddsidian/shared";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -8,11 +8,11 @@ export interface VaultConfig {
   /** HTTPS git URL of the vault repository (e.g. on Gitea). */
   repo: string;
   branch: string;
-  /** Team token(s) for this vault: `VAULT_<NAME>_TOKEN`, comma-separated for rotation. */
+  /** Team token(s) for this vault: `<NAME>_VAULT_TEAM_TOKEN`, comma-separated for rotation. */
   tokens: string[];
-  /** Read-only git token (`VAULT_<NAME>_GIT_TOKEN`), empty for public repos. */
+  /** Read-only git token on the vault repo (`<NAME>_VAULT_REPO_GIT_TOKEN`), empty for public repos. */
   gitToken: string;
-  /** Webhook secret (`VAULT_<NAME>_WEBHOOK_SECRET`); empty = webhook disabled. */
+  /** Secret of the repo's push webhook (`<NAME>_VAULT_REPO_WEBHOOK_TOKEN`); empty = webhook disabled. */
   webhookSecret: string;
 }
 
@@ -55,16 +55,16 @@ export function parseVaults(json: string, env: NodeJS.ProcessEnv): VaultConfig[]
     if (typeof branch !== "string" || !/^[\w./-]+$/.test(branch) || branch.startsWith("-")) {
       throw new Error(`vaults file: "${name}" has an invalid branch`);
     }
-    const prefix = vaultEnvPrefix(name);
-    const tokens = tokenList(env[`${prefix}TOKEN`], `${prefix}TOKEN`);
-    if (tokens.length === 0) throw new Error(`${prefix}TOKEN is required for vault "${name}"`);
+    const envNames = vaultEnvNames(name);
+    const tokens = tokenList(env[envNames.teamToken], envNames.teamToken);
+    if (tokens.length === 0) throw new Error(`${envNames.teamToken} is required for vault "${name}"`);
     return {
       name,
       repo: v.repo,
       branch,
       tokens,
-      gitToken: env[`${prefix}GIT_TOKEN`] ?? "",
-      webhookSecret: env[`${prefix}WEBHOOK_SECRET`] ?? ""
+      gitToken: env[envNames.repoGitToken] ?? "",
+      webhookSecret: env[envNames.repoWebhookToken] ?? ""
     };
   });
 }
@@ -73,7 +73,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const teamTokens = tokenList(env.TEAM_TOKEN, "TEAM_TOKEN");
   const vaults = env.VAULTS_FILE ? parseVaults(fs.readFileSync(env.VAULTS_FILE, "utf8"), env) : [];
   if (teamTokens.length === 0 && vaults.length === 0) {
-    throw new Error("Set TEAM_TOKEN or VAULTS_FILE (with VAULT_<NAME>_TOKEN for each vault)");
+    throw new Error("Set TEAM_TOKEN or VAULTS_FILE (with <NAME>_VAULT_TEAM_TOKEN for each vault)");
   }
   return {
     port: Number(env.PORT ?? 8787),

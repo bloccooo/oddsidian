@@ -28,11 +28,11 @@ share site, the webhook and (later) presence are all **per vault**.
   (optional `branch`, default `main`). Adding a vault = one PR in blocco-infra + secrets.
 - **Secrets per vault**, as env vars from the k8s secret (`NAME` = vault name upper-cased,
   `-` → `_`):
-  - `VAULT_<NAME>_TOKEN`: team token for that vault, comma-separated for rotation, ≥ 24 chars.
+  - `<NAME>_VAULT_TEAM_TOKEN`: team token for that vault, comma-separated for rotation, ≥ 24 chars.
     Teammates paste it in Odd Manager (it also opens the registry).
-  - `VAULT_<NAME>_GIT_TOKEN`: Gitea read-only token (sent as HTTP basic auth through
+  - `<NAME>_VAULT_REPO_GIT_TOKEN`: Gitea read-only token (sent as HTTP basic auth through
     `http.extraHeader` in the environment, never written into the clone's config).
-  - `VAULT_<NAME>_WEBHOOK_SECRET`: Gitea webhook secret.
+  - `<NAME>_VAULT_REPO_WEBHOOK_TOKEN`: Gitea webhook secret.
   - The global `TEAM_TOKEN` becomes optional (registry only).
 - **Display name** of a vault ("Blocco · Cembro" in the header) is set **in the vault**, in
   Odd Share's settings (committed `data.json`); the relay reads it from its clone.

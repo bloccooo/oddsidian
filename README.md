@@ -130,11 +130,13 @@ pnpm install
 
 Secrets come from `envi` (tag `oddsidian`, vault "Blocco Vault"):
 
-| Key                     | Used by        | What                                                            |
-| ----------------------- | -------------- | --------------------------------------------------------------- |
-| `TEAM_TOKEN`            | relay, plugins | Shared bearer token (≥ 24 chars) teammates paste in odd-manager |
-| `CEMBRO_GIT_TOKEN`      | relay (dev)    | Gitea token, read-only on the cembro repo (the relay's clone)   |
-| `CEMBRO_WEBHOOK_SECRET` | relay (dev)    | Optional: secret of a Gitea webhook pointed at the local relay  |
+| Key                               | Used by        | What                                                            |
+| --------------------------------- | -------------- | --------------------------------------------------------------- |
+| `TEAM_TOKEN`                      | relay, plugins | Shared bearer token (≥ 24 chars) teammates paste in odd-manager |
+| `CEMBRO_VAULT_REPO_GIT_TOKEN`     | relay (dev)    | Gitea token, read-only on the cembro repo (the relay's clone)   |
+| `CEMBRO_VAULT_REPO_WEBHOOK_TOKEN` | relay (dev)    | Optional: secret of a Gitea webhook pointed at the local relay  |
+
+Locally, `dev/docker-compose.yaml` passes `TEAM_TOKEN` as `CEMBRO_VAULT_TEAM_TOKEN` too.
 
 ## Plugin development
 
@@ -272,9 +274,17 @@ pnpm build-relay-image    # same image CI builds
 
 **Vaults.** One relay serves several vaults (design + roadmap: [SHARE-SITE.md](SHARE-SITE.md)).
 `VAULTS_FILE` points at `{"vaults": [{"name", "repo", "branch"?}]}` (dev: `dev/vaults.json`);
-each vault's secrets come from env: `VAULT_<NAME>_TOKEN` (team token for that vault, also
-opens the registry), `VAULT_<NAME>_GIT_TOKEN` (read-only git token), and
-`VAULT_<NAME>_WEBHOOK_SECRET`. The relay keeps its own clone in `$DATA_DIR/vaults/<name>`.
+each vault's secrets come from env, named after the vault (`<NAME>` = vault name upper-cased,
+`-` → `_`; for `cembro`: `CEMBRO_VAULT_…`):
+
+| Env var                           | Required | What                                                                                                           |
+| --------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `<NAME>_VAULT_TEAM_TOKEN`         | yes      | Team token teammates paste in Odd Manager (≥ 24 chars, comma-separated for rotation). Also opens the registry. |
+| `<NAME>_VAULT_REPO_GIT_TOKEN`     | no       | Read-only git token on the vault repo, for the relay's clone (empty = public repo).                            |
+| `<NAME>_VAULT_REPO_WEBHOOK_TOKEN` | no       | Secret of the repo's push webhook (empty = webhook off, Publish now only).                                     |
+
+In production (blocco-infra) they come from the `oddsidian-secret` k8s secret, with the same
+key names. The relay keeps its own clone in `$DATA_DIR/vaults/<name>`.
 `TEAM_TOKEN` (global, registry only) becomes optional once vaults are configured.
 
 To test the plugins against it: in the vault, Settings → Odd Manager → **Relay**: turn on
