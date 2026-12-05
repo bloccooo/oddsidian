@@ -108,7 +108,9 @@ function headerLines(lines: string[], start: number, end = lines.length - 1): nu
 
 async function writeStyle(app: App, callout: HTMLElement, change: StyleChange) {
   // Live preview: the callout is a widget inside the editor.
-  const view = EditorView.findFromDOM(callout);
+  // findFromDOM only accepts the editor's own element, not something inside it.
+  const editorEl = callout.closest<HTMLElement>(".cm-editor");
+  const view = editorEl ? EditorView.findFromDOM(editorEl) : null;
   if (view) {
     const root = callout.closest<HTMLElement>(".cm-embed-block") ?? callout;
     const start = view.state.doc.lineAt(view.posAtDOM(root));

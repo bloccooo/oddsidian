@@ -244,6 +244,10 @@ button.odd-callout-swatch {
   color: rgb(var(--callout-color));
   transition: opacity 0.1s;
 }
+/* Live preview: keep clear of Obsidian's "Edit this block" button in the top-right corner. */
+.cm-embed-block .callout-title > .odd-callout-style {
+  margin-right: 28px;
+}
 .callout-title:hover > .odd-callout-style,
 .odd-callout-style:focus-visible {
   opacity: 1;
