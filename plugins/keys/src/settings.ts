@@ -24,6 +24,8 @@ function keyLabel(parent: HTMLElement, text: string): void {
 type Status = { kind: "applied" } | { kind: "todo"; takes: string[] } | { kind: "needs"; what: string };
 
 export class KeysSettingTab extends PluginSettingTab {
+  override icon = "command";
+
   constructor(app: App, plugin: Plugin) {
     super(app, plugin);
   }

@@ -43,6 +43,8 @@ export async function saveSettings(plugin: GitSyncPlugin, s: GitSyncSettings): P
 }
 
 export class GitSyncSettingTab extends PluginSettingTab {
+  override icon = "refresh-cw";
+
   constructor(
     app: App,
     private readonly plugin: GitSyncPlugin

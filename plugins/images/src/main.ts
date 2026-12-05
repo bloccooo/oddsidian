@@ -60,6 +60,8 @@ export default class ImagesPlugin extends Plugin {
 }
 
 class ImagesSettingTab extends PluginSettingTab {
+  override icon = "image";
+
   constructor(
     app: App,
     private readonly plugin: ImagesPlugin

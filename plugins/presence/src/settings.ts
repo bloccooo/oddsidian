@@ -21,6 +21,8 @@ export interface PresenceSettings {
 export const DEFAULT_SETTINGS: PresenceSettings = { activeMinutes: 5 };
 
 export class PresenceSettingTab extends PluginSettingTab {
+  override icon = "activity";
+
   private status: Setting | null = null;
   private peopleEl: HTMLElement | null = null;
 

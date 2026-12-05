@@ -187,6 +187,8 @@ export default class IdentityPlugin extends Plugin {
 }
 
 class IdentitySettingTab extends PluginSettingTab {
+  override icon = "user";
+
   constructor(
     app: App,
     private readonly plugin: IdentityPlugin

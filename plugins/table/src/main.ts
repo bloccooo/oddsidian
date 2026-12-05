@@ -135,6 +135,8 @@ export default class TablePlugin extends Plugin {
 
 /** Nothing to set: the tab only explains how tables work (README "Writing settings pages"). */
 class TableSettingTab extends PluginSettingTab {
+  override icon = "table";
+
   constructor(app: App, plugin: TablePlugin) {
     super(app, plugin);
   }

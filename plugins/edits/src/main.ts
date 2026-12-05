@@ -43,6 +43,8 @@ export default class EditsPlugin extends Plugin {
 }
 
 class EditsSettingTab extends PluginSettingTab {
+  override icon = "pencil-line";
+
   constructor(
     app: App,
     private readonly plugin: EditsPlugin

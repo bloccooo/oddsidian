@@ -116,6 +116,8 @@ export default class ExplorerPlugin extends Plugin {
 }
 
 class ExplorerSettingTab extends PluginSettingTab {
+  override icon = "folder-tree";
+
   constructor(
     app: App,
     private readonly plugin: ExplorerPlugin

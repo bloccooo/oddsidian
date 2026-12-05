@@ -29,6 +29,8 @@ export function loadManagerSettings(raw: unknown): ManagerSettings {
 }
 
 export class ManagerSettingTab extends PluginSettingTab {
+  override icon = "package";
+
   constructor(
     app: App,
     private readonly plugin: ManagerPlugin

@@ -41,6 +41,8 @@ function saveSettings(app: App, s: ActivitySettings) {
 }
 
 export class ActivitySettingTab extends PluginSettingTab {
+  override icon = "house";
+
   constructor(
     app: App,
     private readonly plugin: ActivityPlugin

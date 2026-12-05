@@ -4,6 +4,8 @@ import { settingsHowItWorks, settingsIntro, settingsSection } from "@oddsidian/s
 import type { Authors } from "./author";
 
 export class CommentsSettingTab extends PluginSettingTab {
+  override icon = "message-square";
+
   constructor(
     app: App,
     plugin: Plugin,

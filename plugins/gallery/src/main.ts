@@ -168,6 +168,8 @@ function folderImages(folder: TFolder, recursive: boolean): TFile[] {
 }
 
 class GallerySettingTab extends PluginSettingTab {
+  override icon = "layout-grid";
+
   constructor(
     app: App,
     private readonly plugin: GalleryPlugin

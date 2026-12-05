@@ -15,6 +15,8 @@ export const DEFAULT_SETTINGS: OddFilesSettings = {
 };
 
 export class OddFilesSettingTab extends PluginSettingTab {
+  override icon = "file-heart";
+
   constructor(
     app: App,
     private readonly plugin: OddFilesPlugin

@@ -17,6 +17,8 @@ export const DEFAULT_SETTINGS: ShareSettings = {
 };
 
 export class ShareSettingTab extends PluginSettingTab {
+  override icon = "cloud";
+
   constructor(
     app: App,
     private readonly plugin: SharePlugin
