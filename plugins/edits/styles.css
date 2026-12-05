@@ -178,34 +178,7 @@ button.odd-edits-swatch.odd-edits-swatch-plain {
   color: var(--text-muted);
 }
 
-/* ---- Callouts: colour and icon from the metadata (> [!note|red rocket]) ---- */
-.callout[data-callout-metadata~="red"] {
-  --callout-color: var(--color-red-rgb);
-}
-.callout[data-callout-metadata~="orange"] {
-  --callout-color: var(--color-orange-rgb);
-}
-.callout[data-callout-metadata~="yellow"] {
-  --callout-color: var(--color-yellow-rgb);
-}
-.callout[data-callout-metadata~="green"] {
-  --callout-color: var(--color-green-rgb);
-}
-.callout[data-callout-metadata~="cyan"] {
-  --callout-color: var(--color-cyan-rgb);
-}
-.callout[data-callout-metadata~="blue"] {
-  --callout-color: var(--color-blue-rgb);
-}
-.callout[data-callout-metadata~="purple"] {
-  --callout-color: var(--color-purple-rgb);
-}
-.callout[data-callout-metadata~="pink"] {
-  --callout-color: var(--color-pink-rgb);
-}
-.callout[data-callout-metadata~="grey"] {
-  --callout-color: var(--mono-rgb-100);
-}
+/* ---- Callouts: colour and icon from the metadata (> [!note|red rocket]), applied in callout-ui.ts ---- */
 .odd-callout-swatch-red {
   background-color: rgb(var(--color-red-rgb)) !important;
 }
@@ -237,18 +210,19 @@ button.odd-callout-swatch {
   color: transparent;
 }
 
-/* The palette button on a callout's title line, shown on hover. */
+/* The palette button in a callout's bottom-right corner, shown on hover. */
+.callout:has(> .odd-callout-style) {
+  position: relative;
+}
 .odd-callout-style {
-  margin-left: auto;
+  position: absolute;
+  right: var(--size-4-1);
+  bottom: var(--size-4-1);
   opacity: 0;
   color: rgb(var(--callout-color));
   transition: opacity 0.1s;
 }
-/* Live preview: keep clear of Obsidian's "Edit this block" button in the top-right corner. */
-.cm-embed-block .callout-title > .odd-callout-style {
-  margin-right: 28px;
-}
-.callout-title:hover > .odd-callout-style,
+.callout:hover > .odd-callout-style,
 .odd-callout-style:focus-visible {
   opacity: 1;
 }

@@ -17,19 +17,25 @@ function calloutsIn(root: HTMLElement): HTMLElement[] {
   return root.matches(".callout") ? [root, ...list] : list;
 }
 
-/** Applies the metadata icon and adds the style button to every callout under `root`. */
+/** The colour as a value for Obsidian's --callout-color ("r, g, b"). */
+const colorVar = (color: Color) => (color === "grey" ? "var(--mono-rgb-100)" : `var(--color-${color}-rgb)`);
+
+/** Applies the metadata colour and icon and adds the style button to every callout under `root`. */
 export function decorateCallouts(app: App, root: HTMLElement) {
   for (const callout of calloutsIn(root)) {
     const title = callout.querySelector<HTMLElement>(":scope > .callout-title");
     if (!title) continue;
-    const { icon } = parseCalloutMeta(callout.dataset.calloutMetadata);
+    const { color, icon } = parseCalloutMeta(callout.dataset.calloutMetadata);
+    // Set inline so it wins over the callout type's colour, whatever the theme's selectors.
+    if (color) callout.style.setProperty("--callout-color", colorVar(color));
+    else callout.style.removeProperty("--callout-color");
     const iconEl = title.querySelector<HTMLElement>(":scope > .callout-icon");
     if (icon && iconEl && iconEl.dataset.oddIcon !== icon) {
       setIcon(iconEl, icon);
       iconEl.dataset.oddIcon = icon;
     }
-    if (title.querySelector(":scope > .odd-callout-style")) continue;
-    const button = title.createDiv({
+    if (callout.querySelector(":scope > .odd-callout-style")) continue;
+    const button = callout.createDiv({
       cls: "clickable-icon odd-callout-style",
       attr: { "aria-label": "Callout colour and icon", "data-tooltip-position": "top" }
     });
@@ -153,12 +159,18 @@ export function calloutPostProcessor(app: App) {
   };
 }
 
-/** Live preview renders callouts as widgets; decorate them after each render. */
+/**
+ * Live preview renders callouts as widgets, sometimes a moment after the edit that caused them;
+ * decorate whenever new elements show up in the editor.
+ */
 export function calloutEditorExtension(app: App): Extension {
   return ViewPlugin.fromClass(
     class {
       private frame = 0;
+      private readonly observer: MutationObserver;
       constructor(private readonly view: EditorView) {
+        this.observer = new MutationObserver(() => this.schedule());
+        this.observer.observe(view.contentDOM, { childList: true, subtree: true });
         this.schedule();
       }
       update(u: ViewUpdate) {
@@ -169,6 +181,7 @@ export function calloutEditorExtension(app: App): Extension {
         this.frame = requestAnimationFrame(() => decorateCallouts(app, this.view.contentDOM));
       }
       destroy() {
+        this.observer.disconnect();
         cancelAnimationFrame(this.frame);
       }
     }

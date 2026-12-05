@@ -2,8 +2,8 @@
 //
 //   > [!note|red rocket] Launch plan
 //
-// Obsidian puts "red rocket" in the callout's data-callout-metadata attribute; styles.css colours
-// it, callout-ui.ts swaps the icon. Unknown words in the metadata are kept as they are.
+// Obsidian puts "red rocket" in the callout's data-callout-metadata attribute; callout-ui.ts applies
+// the colour and swaps the icon. Unknown words in the metadata are kept as they are.
 import { COLORS, type Color } from "./colors";
 
 /** Icons offered in the callout picker (Lucide names, as Obsidian ships them). */
