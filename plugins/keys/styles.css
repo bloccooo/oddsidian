@@ -23,7 +23,7 @@
   display: inline-block;
   white-space: nowrap;
   font-family: var(--font-interface);
-  font-size: var(--font-ui-medium);
+  font-size: calc(var(--font-ui-medium) * 0.85);
   line-height: 1.3;
   letter-spacing: 0.06em;
   padding: 3px 8px;
@@ -35,7 +35,7 @@
   color: var(--text-normal);
 }
 .odd-keys-symbol {
-  font-size: 1.2em;
+  font-size: 1.08em;
   line-height: 1;
 }
 .odd-keys-applied {
