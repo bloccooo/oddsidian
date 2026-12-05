@@ -10,9 +10,11 @@ import {
   isDotPath,
   parsePatterns,
   planHide,
-  planReveal
+  planReveal,
+  revealedWithin
 } from "../src/hidden/plan";
 import { scanHidden } from "../src/hidden/scan";
+import { rowAction } from "../src/keys/keys";
 import {
   fileUrlToPath,
   parseDropFiles,
@@ -91,6 +93,15 @@ describe("hidden files: plan", () => {
   it("hides only what's still in the vault, children first", () => {
     const v = vault({ ".c": { type: "folder", mtime: 0 }, ".c/x": { type: "file", mtime: 1 } });
     expect(planHide(new Set([".c", ".c/x", ".gone"]), v).map((r) => r.path)).toEqual([".c/x", ".c"]);
+  });
+});
+
+describe("hidden files: deleted", () => {
+  it("drops the deleted path and everything inside it, nothing else", () => {
+    const revealed = new Set([".c", ".c/x", ".c/y/z", ".cc", "A/.c"]);
+    expect([...revealedWithin(revealed, ".c")]).toEqual([".c", ".c/x", ".c/y/z"]);
+    expect([...revealedWithin(revealed, ".c/x")]).toEqual([".c/x"]);
+    expect([...revealedWithin(revealed, "nope")]).toEqual([]);
   });
 });
 
@@ -269,5 +280,22 @@ describe("new files: names", () => {
     const taken = new Set(["Art/Untitled.canvas", "Art/Untitled 2.canvas"]);
     expect(uniqueFilePath("Art", "Untitled", "canvas", (p) => taken.has(p))).toBe("Art/Untitled 3.canvas");
     expect(uniqueFilePath("", "notes", "txt", () => false)).toBe("notes.txt");
+  });
+});
+
+describe("clicked row keys", () => {
+  const k = (key: string, mods: Partial<Record<"metaKey" | "ctrlKey" | "shiftKey" | "altKey", boolean>> = {}) =>
+    rowAction({ key, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, ...mods });
+  it("Enter renames, ⌘⌫ / Ctrl+Backspace / Delete delete", () => {
+    expect(k("Enter")).toBe("rename");
+    expect(k("Backspace", { metaKey: true })).toBe("delete");
+    expect(k("Backspace", { ctrlKey: true })).toBe("delete");
+    expect(k("Delete")).toBe("delete");
+  });
+  it("leaves other keys alone", () => {
+    expect(k("Backspace")).toBeNull();
+    expect(k("Enter", { metaKey: true })).toBeNull();
+    expect(k("Backspace", { metaKey: true, shiftKey: true })).toBeNull();
+    expect(k("a")).toBeNull();
   });
 });

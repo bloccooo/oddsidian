@@ -79,6 +79,8 @@ export class ManagerSettingTab extends PluginSettingTab {
     this.tableEl = containerEl.createDiv();
     new Setting(this.tableEl).setName("Team plugins").setDesc("Loading…");
 
+    // The heading sits outside the re-rendered box so it keeps Obsidian's usual gap above headings.
+    new Setting(containerEl).setName("Relay").setHeading();
     this.displayRelay(containerEl.createDiv());
 
     new Setting(containerEl).setName("Obsidian").setHeading();
@@ -98,7 +100,6 @@ export class ManagerSettingTab extends PluginSettingTab {
   private displayRelay(el: HTMLElement) {
     el.empty();
     const s = this.plugin.settings;
-    new Setting(el).setName("Relay").setHeading();
     new Setting(el)
       .setName("Use relay features")
       .setDesc(

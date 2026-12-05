@@ -16,7 +16,7 @@ import { ClickToOpen } from "./open/controller";
 import { TidyButtons } from "./tidy/controller";
 import { PasteFiles } from "./paste/controller";
 import { RibbonController, type RibbonHideSetting } from "./ribbon/controller";
-import { EnterToRename } from "./rename/controller";
+import { ClickedRowKeys } from "./keys/controller";
 
 /** Shared with the team (data.json is committed). Whether hidden files are shown is personal. */
 interface ExplorerSettings {
@@ -69,7 +69,7 @@ export default class ExplorerPlugin extends Plugin {
       this.hidden.load();
       new PasteFiles(this).load();
       new ClickToOpen(this).load();
-      new EnterToRename(this).load();
+      new ClickedRowKeys(this).load();
     }
   }
 

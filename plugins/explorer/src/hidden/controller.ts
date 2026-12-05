@@ -1,7 +1,15 @@
 import { loadLocal } from "@oddsidian/shared/obsidian";
 import { FileSystemAdapter, Notice, TFile, TFolder, debounce, setIcon } from "obsidian";
 import type ExplorerPlugin from "../main";
-import { type DiskEntry, type VaultSide, biggestHiddenFolder, excluder, planHide, planReveal } from "./plan";
+import {
+  type DiskEntry,
+  type VaultSide,
+  biggestHiddenFolder,
+  excluder,
+  planHide,
+  planReveal,
+  revealedWithin
+} from "./plan";
 import { MAX_ENTRIES, scanHidden } from "./scan";
 
 /**
@@ -18,6 +26,10 @@ type VaultOnChange = (
 
 const SHOWN_KEY = "odd-explorer:showHidden";
 
+/** The disk methods Obsidian deletes and trashes with (each takes the vault path first). */
+const DELETERS = ["remove", "rmdir", "trashSystem", "trashLocal"] as const;
+type Deleter = (path: string, ...rest: unknown[]) => Promise<unknown>;
+
 export class HiddenFiles {
   private revealed = new Set<string>();
   private running = false;
@@ -25,6 +37,8 @@ export class HiddenFiles {
   private buttons = new Set<HTMLElement>();
   /** "Too many hidden files" / "couldn't look" was said since hidden files were turned on: not again on every rescan. */
   private warned = false;
+  /** The adapter's own delete methods, put back on unload. */
+  private originals = new Map<string, { original: Deleter; wrapper: Deleter }>();
   readonly rescanSoon = debounce(() => void this.sync(), 800, true);
 
   constructor(private readonly plugin: ExplorerPlugin) {}
@@ -55,6 +69,7 @@ export class HiddenFiles {
     }
     this.plugin.registerInterval(window.setInterval(() => this.shown && this.rescanSoon(), 15_000));
     this.plugin.registerEvent(app.workspace.on("layout-change", () => this.addButtons()));
+    this.watchDeletes();
     app.workspace.onLayoutReady(() => {
       this.addButtons();
       if (this.shown) void this.sync();
@@ -63,6 +78,10 @@ export class HiddenFiles {
 
   /** Removes everything we added (plugin disabled): the vault goes back to normal. */
   unload() {
+    const adapter = this.plugin.app.vault.adapter as unknown as Record<string, Deleter>;
+    // Only if nobody wrapped it after us; otherwise we'd undo their change too.
+    for (const [name, { original, wrapper }] of this.originals) if (adapter[name] === wrapper) adapter[name] = original;
+    this.originals.clear();
     this.hideAll();
     for (const b of this.buttons) b.remove();
     this.buttons.clear();
@@ -169,6 +188,41 @@ export class HiddenFiles {
       }
     }
     this.revealed = plan.revealed;
+  }
+
+  /**
+   * Obsidian learns about deletions from its disk watcher, which ignores dot-paths, so a deleted
+   * hidden file stayed in the list until the next scan. We follow the adapter's delete methods
+   * and take the item (and what was inside it) out of the list as soon as it's gone from disk.
+   */
+  private watchDeletes() {
+    if (!this.supported()) return;
+    const adapter = this.plugin.app.vault.adapter as unknown as Record<string, Deleter>;
+    for (const name of DELETERS) {
+      const original = adapter[name];
+      if (typeof original !== "function") continue;
+      const wrapper: Deleter = async (path, ...rest) => {
+        const result = await original.call(adapter, path, ...rest);
+        if (typeof path === "string") this.forget(path);
+        return result;
+      };
+      this.originals.set(name, { original, wrapper });
+      adapter[name] = wrapper;
+    }
+  }
+
+  private forget(path: string) {
+    const onChange = this.onChange;
+    if (!onChange || !this.revealed.has(path)) return;
+    const fs = require("node:fs") as typeof import("node:fs");
+    const nodePath = require("node:path") as typeof import("node:path");
+    const base = (this.plugin.app.vault.adapter as FileSystemAdapter).getBasePath();
+    if (fs.existsSync(nodePath.join(base, path))) return; // still there (a trash that fell back, failed…)
+    const gone = revealedWithin(this.revealed, path);
+    for (const r of planHide(gone, this.vaultSide())) {
+      onChange(r.type === "file" ? "file-removed" : "folder-removed", r.path);
+    }
+    for (const p of gone) this.revealed.delete(p);
   }
 
   private openPaths(): Set<string> {

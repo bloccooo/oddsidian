@@ -1,7 +1,7 @@
 {
   "id": "odd-explorer",
   "name": "Odd Explorer",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "minAppVersion": "1.15.1",
   "description": "File list extras: new canvas or code file menu, show hidden files, single click stays in Obsidian, double-click opens in the default app, paste files, emoji page icons, badges of the other Odd plugins (sync state, shares, teammates).",
   "author": "blocco",

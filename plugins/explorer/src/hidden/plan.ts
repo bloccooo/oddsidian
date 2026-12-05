@@ -120,6 +120,11 @@ export function planHide(revealed: Set<string>, vault: VaultSide): { path: strin
   return out.sort((a, b) => depth(b.path) - depth(a.path));
 }
 
+/** The revealed paths at `path` or inside it: what to drop from the file list once it's deleted. */
+export function revealedWithin(revealed: Set<string>, path: string): Set<string> {
+  return new Set([...revealed].filter((p) => p === path || p.startsWith(`${path}/`)));
+}
+
 function depth(path: string): number {
   return path.split("/").length;
 }

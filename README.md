@@ -72,7 +72,7 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
   videos, spreadsheets… in their own app. The eye button shows hidden files (`.git`, `.obsidian`,
   `.gitignore`…). ⌘V / Ctrl+V on a folder pastes files copied in Finder / Explorer. _Add icon_
   above a note title picks an emoji. Properties at the top of notes are kept quiet. Enter renames
-  the file you just clicked. The left bar is tidied (canvas, quick switcher, command palette icons
+  the file or folder you just clicked, ⌘⌫ deletes it. The left bar is tidied (canvas, quick switcher, command palette icons
   hidden) and holds the people button at its bottom.
 - **Tables**: _New… → Table_ at the top of the file list. Click a cell to edit, click a column header for
   its options (type, tags, sort, group…), drag the ⋮⋮ handle to move rows. Sort / Filter / Group

@@ -150,7 +150,8 @@ export class CommentsView extends ItemView {
     }
     const head = root.createDiv({ cls: "odd-comments-head" });
     this.fileTitle(head.createDiv({ cls: "odd-comments-file" }), path);
-    const intro = head.createDiv({ cls: "odd-comments-intro", text: "Showing comments for this file only. " });
+    const intro = head.createDiv({ cls: "odd-comments-intro", text: "Showing comments for this file." });
+    intro.createEl("br");
     this.switchLink(intro, "Show all instead.", "all");
     if (file) {
       // Side by side: "New comment" and, on pictures, "Draw on this file".
@@ -439,12 +440,8 @@ export class CommentsView extends ItemView {
     const intro = root.createDiv({ cls: "odd-comments-intro", text: "Showing all open comments." });
     const current = this.filePath ? this.app.vault.getFileByPath(this.filePath) : null;
     if (current) {
-      intro.appendText(" ");
-      this.switchLink(
-        intro,
-        `Show comments on ${current.extension === "md" ? current.basename : current.name} instead.`,
-        "page"
-      );
+      intro.createEl("br");
+      this.switchLink(intro, `Show ${current.extension === "md" ? current.basename : current.name} only.`, "page");
     }
     const open = this.plugin.store.open();
     if (!open.length) {

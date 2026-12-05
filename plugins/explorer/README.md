@@ -55,6 +55,8 @@ you). When on, opening a file opens its folders in the list and highlights it.
   (Photoshop, Excel…). Notes, canvases, code and CSV files stay in Obsidian.
 - **Enter** right after clicking a file or folder renames it in place, like Finder. (Obsidian
   only does this for a row picked with the arrow keys, or with F2.)
+- **⌘⌫** (Delete on Windows/Linux) right after clicking a file or folder deletes it, with
+  Obsidian's usual "Delete?" question and trash setting. Hidden files leave the list right away.
 
 ## Pasting files
 
@@ -90,7 +92,7 @@ properties block at all: _Settings → Editor → Properties in document → Hid
 
 ## Fragile bits
 
-Showing hidden files uses a private Obsidian function (`vault.onChange`); placing new files (a short-lived
+Showing hidden files uses a private Obsidian function (`vault.onChange`) and wraps the vault adapter's delete methods (`remove`, `rmdir`, `trashSystem`, `trashLocal`) so deleted hidden files leave the list at once; placing new files (a short-lived
 swap of `fileManager.getNewFileParent` and the private `fileManager.createNewFolder` on button clicks and the core New note / New folder
 commands, via `app.commands.executeCommand`), hiding left bar icons, placing the bottom left bar buttons (`.side-dock-settings`) and hiding the
 auto-reveal button reads Obsidian's left bar and file list internals; the click handling,
