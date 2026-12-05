@@ -219,7 +219,7 @@ button.odd-callout-swatch {
   right: var(--size-4-1);
   bottom: var(--size-4-1);
   opacity: 0;
-  color: rgb(var(--callout-color));
+  color: var(--callout-color);
   transition: opacity 0.1s;
 }
 .callout:hover > .odd-callout-style,

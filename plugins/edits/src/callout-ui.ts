@@ -17,8 +17,19 @@ function calloutsIn(root: HTMLElement): HTMLElement[] {
   return root.matches(".callout") ? [root, ...list] : list;
 }
 
-/** The colour as a value for Obsidian's --callout-color ("r, g, b"). */
-const colorVar = (color: Color) => (color === "grey" ? "var(--mono-rgb-100)" : `var(--color-${color}-rgb)`);
+/** The colour as a value for Obsidian's --callout-color (a full CSS colour, like "#086ddd"). */
+const colorVar = (color: Color) => (color === "grey" ? "rgb(var(--mono-rgb-100))" : `var(--color-${color})`);
+
+/** Icon elements we watch: Obsidian may put the type's icon back after we swapped it. */
+const watchedIcons = new WeakSet<HTMLElement>();
+
+/** Shows the metadata icon in `iconEl` unless it's already there. */
+function applyIcon(callout: HTMLElement, iconEl: HTMLElement) {
+  const { icon } = parseCalloutMeta(callout.dataset.calloutMetadata);
+  if (!icon || iconEl.querySelector(`:scope > svg[data-odd-icon="${icon}"]`)) return;
+  setIcon(iconEl, icon);
+  iconEl.querySelector("svg")?.setAttribute("data-odd-icon", icon);
+}
 
 /** Applies the metadata colour and icon and adds the style button to every callout under `root`. */
 export function decorateCallouts(app: App, root: HTMLElement) {
@@ -29,10 +40,15 @@ export function decorateCallouts(app: App, root: HTMLElement) {
     // Set inline so it wins over the callout type's colour, whatever the theme's selectors.
     if (color) callout.style.setProperty("--callout-color", colorVar(color));
     else callout.style.removeProperty("--callout-color");
+    if (icon) callout.style.setProperty("--callout-icon", `lucide-${icon}`);
+    else callout.style.removeProperty("--callout-icon");
     const iconEl = title.querySelector<HTMLElement>(":scope > .callout-icon");
-    if (icon && iconEl && iconEl.dataset.oddIcon !== icon) {
-      setIcon(iconEl, icon);
-      iconEl.dataset.oddIcon = icon;
+    if (iconEl) {
+      applyIcon(callout, iconEl);
+      if (!watchedIcons.has(iconEl)) {
+        watchedIcons.add(iconEl);
+        new MutationObserver(() => applyIcon(callout, iconEl)).observe(iconEl, { childList: true });
+      }
     }
     if (callout.querySelector(":scope > .odd-callout-style")) continue;
     const button = callout.createDiv({
