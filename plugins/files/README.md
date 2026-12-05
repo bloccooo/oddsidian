@@ -144,8 +144,10 @@ plus resolution for pictures, length and resolution for videos, length for audio
 triangles for 3D models (once the model has been opened), and words / links / "linked from" for
 notes. Buttons: open in the default app, show in Finder/Explorer, copy the path.
 
-It only shows when asked: click its tab, or **⌘I / Ctrl+I** (the "Show file info" command).
-In a note being edited ⌘I stays italic. Opening a file never switches the sidebar to it.
+It only shows when asked: click its tab, or the "Show file info" command, which works on an open
+asset (pictures, SVG, video, audio, 3D models: `isAsset` in `@oddsidian/shared`) when you're not
+typing. It has no key of its own: Odd Keys recommends **⌘I / Ctrl+I**, shared with italic (italic
+while typing). Opening a file never switches the sidebar to it.
 
 **Status bar** (bottom right): for asset files only (pictures, SVGs, video, audio, 3D models),
 "1920 × 1080 px · 1:15 · 24 MB"; just the file size for 3D models. Hidden for notes, canvases, tables,

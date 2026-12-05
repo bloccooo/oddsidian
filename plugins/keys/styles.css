@@ -1,0 +1,44 @@
+/* ---- Settings tab: the shortcuts table ---- */
+.odd-keys-table {
+  padding: var(--size-4-2) 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.odd-keys-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-ui-small);
+}
+.odd-keys-table th {
+  text-align: left;
+  font-weight: var(--font-semibold);
+  color: var(--text-muted);
+  padding: var(--size-4-1) var(--size-4-2);
+}
+.odd-keys-table td {
+  padding: var(--size-4-1) var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+  vertical-align: middle;
+}
+.odd-keys-table kbd {
+  white-space: nowrap;
+}
+.odd-keys-applied {
+  color: var(--text-success);
+}
+.odd-keys-muted {
+  color: var(--text-faint);
+}
+.odd-keys-warning {
+  display: inline-flex;
+  margin-left: var(--size-4-1);
+  color: var(--text-warning);
+  vertical-align: middle;
+  cursor: help;
+}
+.odd-keys-warning svg {
+  width: 14px;
+  height: 14px;
+}
+.odd-keys-action {
+  text-align: right;
+}

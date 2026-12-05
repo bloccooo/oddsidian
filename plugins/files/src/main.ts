@@ -1,5 +1,6 @@
+import { isAsset } from "@oddsidian/shared";
 import { loadSettings } from "@oddsidian/shared/obsidian";
-import { MarkdownView, Notice, Plugin, TFolder, type TAbstractFile, type ViewCreator, normalizePath } from "obsidian";
+import { FileView, Notice, Plugin, TFolder, type TAbstractFile, type ViewCreator, normalizePath } from "obsidian";
 import type { NewFileKind } from "@oddsidian/shared/obsidian";
 import { CODE_VIEW_TYPE, CodeView } from "./code/view";
 import { RESERVED_EXTENSIONS } from "./code/languages";
@@ -56,16 +57,14 @@ export default class OddFilesPlugin extends Plugin {
     // Background button on pictures (ours and Obsidian's own) and 3D models.
     this.backdrops.watchImageViews((unhook) => this.register(unhook));
 
-    // File info tab in the right sidebar: opens only when asked (its tab, the command, ⌘I).
+    // File info tab in the right sidebar: opens only when asked (its tab, the command).
+    // No key of its own: Odd Keys recommends ⌘I, shared with italic (see fileInfoAvailable).
     if (this.view(INFO_VIEW_TYPE, (leaf) => new FileInfoView(leaf, this.measurer))) {
       this.addCommand({
         id: "show-file-info",
         name: "Show file info",
-        hotkeys: [{ modifiers: ["Mod"], key: "i" }],
-        // ⌘I is also italic: in a note being edited, leave it to the editor.
         checkCallback: (checking) => {
-          const md = this.app.workspace.getActiveViewOfType(MarkdownView);
-          if (md && md.getMode() === "source") return false;
+          if (!this.fileInfoAvailable()) return false;
           if (!checking) void this.info.reveal();
           return true;
         }
@@ -88,6 +87,19 @@ export default class OddFilesPlugin extends Plugin {
   }
 
   /** Registers a view type unless another plugin (an old Odd plugin still on) already has it. */
+  /**
+   * "Show file info" works on an open asset (picture, video, audio, 3D model) when you're not
+   * typing. ⌘I is shared with italic: when this says no, Obsidian runs the next command on the
+   * key (italic). The command palette's own search box doesn't count as typing.
+   */
+  private fileInfoAvailable(): boolean {
+    const file = this.app.workspace.getActiveViewOfType(FileView)?.file;
+    if (!file || !isAsset(file.extension)) return false;
+    const focused = activeDocument.activeElement;
+    const typing = focused?.closest?.("input, textarea, [contenteditable='true']");
+    return !typing || !!focused?.closest(".modal-container");
+  }
+
   private view(type: string, create: ViewCreator): boolean {
     if (this.hasViewType(type)) {
       console.warn(`[odd-files] "${type}" is still handled by an old plugin; turn it off in Odd Manager.`);

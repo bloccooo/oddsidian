@@ -1,9 +1,10 @@
 // 3D file types and finding the files a model refers to (textures, .bin, .mtl).
 // No Obsidian or three.js imports (tested).
 
-import { joinPath } from "@oddsidian/shared";
+import { MODEL_EXTENSIONS as SHARED_MODEL_EXTENSIONS, joinPath } from "@oddsidian/shared";
 
-export const MODEL_EXTENSIONS = ["glb", "gltf", "fbx", "obj", "stl", "dae"];
+/** The 3D asset extensions (`@oddsidian/shared` assets). */
+export const MODEL_EXTENSIONS = [...SHARED_MODEL_EXTENSIONS];
 
 /**
  * Prefix for the "folder" handed to three.js loaders. They glue it in front of every file a model

@@ -1,0 +1,20 @@
+{
+  "name": "odd-keys",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@oddsidian/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@codemirror/commands": "catalog:",
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "catalog:",
+    "@codemirror/view": "catalog:",
+    "obsidian": "catalog:",
+    "vitest": "catalog:"
+  }
+}

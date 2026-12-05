@@ -118,6 +118,9 @@ does all three. Odd Manager turns retired plugins off and shows **Remove** on th
 - [ ] Paint bucket on a transparent PNG, an SVG and a 3D model: page colour → checkerboard →
       black (white frame) → white (black frame); applies to all open tabs, remembered.
 - [ ] File info tab: ⌘I opens it, it switches by itself on a picture; _Settings → Odd Files_.
+- [ ] Odd Keys: _Settings → Odd Keys_ → Apply all; ⌘P switcher, ⇧⌘P palette, ⌘D next match in a
+      note and a canvas card, ⌥⇧↑ copy line, ⌥⌘↓ add cursor; ⌘I on a picture = File info, in a
+      note / canvas card / table cell = italic; ⚠ tooltip shows the taken key.
 - [ ] Optional: add `*.stl` and `*.dae` to cembro's `.gitattributes` (LFS), like the vault template.
 
 ## registry.json: CI's list of releases (built 2026-12-02)

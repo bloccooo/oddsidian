@@ -56,7 +56,7 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
   with a switch to their code. 3D models (`.glb`, `.gltf`, `.fbx`, `.obj`, `.stl`, `.dae`) open in a
   viewer you can turn around. HTML sketches open as a
   live page. **New… → Figma link** (top of the file list) makes a `.figma` file with Figma's live
-  preview; `![[name.figma]]` shows it inside a note. **⌘I** opens the right sidebar's
+  preview; `![[name.figma]]` shows it inside a note. **⌘I** (with Odd Keys) opens the right sidebar's
   **File info** tab; for pictures, video, audio and 3D models the status bar shows size or length.
 - **Gallery**: clicking a folder that's mostly images shows it as a gallery. Click a picture to see
   it big; ← → to browse. In a note: a ` ```gallery ` block with a folder path inside.
@@ -85,6 +85,9 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
 - **Edits**: type `/` at the start of a line to add a heading, list, checkbox, callout, table, Figma
   preview or gallery. Type `@` and part of a file name to link that file. Select text for a toolbar:
   bold, italic, headings, highlight and text colours, footnotes, callouts…
+- **Keys**: _Settings → Odd Keys_ lists the shortcuts most people know (⌘P find a file, ⇧⌘P
+  commands, ⌥↑/↓ move lines, ⌘D next match, ⌘I File info…) with **Apply** per row or **Apply
+  all**. Nothing changes until you click; applied shortcuts are yours to change in Settings → Hotkeys.
 - **Agent**: stopped and retired, see HANDOFF.md §4.
 
 ## What's in this repo
@@ -99,6 +102,7 @@ plugins/comments/   odd-comments: comment threads on text, files, canvas cards, 
 plugins/images/     odd-images: drag-to-resize pictures in notes, added pictures saved as WebP
 plugins/table/      odd-table: .table files: small tables with tags, dates, sort/filter/group
 plugins/edits/      odd-edits: / block menu, @ file links, selection toolbar, coloured text
+plugins/keys/       odd-keys: recommended keyboard shortcuts, applied on request (settings tab cheat sheet)
 plugins/activity/   odd-activity: the Activity tab (git history + comments, summed up per work session)
 plugins/agent/      odd-agent: retired, kept for reference (HANDOFF.md §4)
 plugins/identity/   odd-identity: team profiles (name, initial, colour, email) used by the others (.people/)

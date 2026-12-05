@@ -1,5 +1,7 @@
 // Pure formatting helpers (tested).
-import { MODEL_EXTENSIONS } from "../model/formats";
+import { AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, MODEL_EXTENSIONS, VIDEO_EXTENSIONS, isAsset } from "@oddsidian/shared";
+
+export { isAsset };
 
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return "–";
@@ -37,22 +39,13 @@ const KINDS: Record<string, FileKind> = {
   ods: "spreadsheet",
   csv: "spreadsheet"
 };
-for (const e of ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif"]) KINDS[e] = "image";
-for (const e of ["mp4", "webm", "mov", "ogv", "mkv", "m4v"]) KINDS[e] = "video";
-for (const e of ["mp3", "wav", "m4a", "ogg", "flac", "aac", "3gp"]) KINDS[e] = "audio";
+for (const e of IMAGE_EXTENSIONS) KINDS[e] = "image";
+for (const e of VIDEO_EXTENSIONS) KINDS[e] = "video";
+for (const e of AUDIO_EXTENSIONS) KINDS[e] = "audio";
 for (const e of MODEL_EXTENSIONS) KINDS[e] = "model";
 
 export function fileKind(extension: string): FileKind {
   return KINDS[extension.toLowerCase()] ?? "other";
-}
-
-/**
- * "Asset" files: pictures (SVG included), video, audio and 3D models. Their size and measures are
- * shown in the status bar. Not notes, canvases, tables, code, spreadsheets, PDFs…
- */
-export function isAsset(extension: string): boolean {
-  const k = fileKind(extension);
-  return k === "image" || k === "video" || k === "audio" || k === "model";
 }
 
 /** What's known about an asset so far; missing fields are left out of the text. */
