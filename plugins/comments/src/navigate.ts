@@ -1,7 +1,7 @@
 // Opening things: a file in a tab, the commented spot inside it, the Comments panel.
-import { type App, FileView, MarkdownView, Notice, type TFile, type WorkspaceLeaf } from "obsidian";
+import { type App, MarkdownView, Notice } from "obsidian";
 import { COMMENT_THREAD_OPENED } from "@oddsidian/shared/comments";
-import { callPlugins, singleLeaf } from "@oddsidian/shared/obsidian";
+import { callPlugins, showFile, singleLeaf } from "@oddsidian/shared/obsidian";
 import { canvasOf, focusNode, focusPoint } from "./canvas";
 import { type Thread, canvasNodeWithMarker, findMarkers } from "./thread";
 import { COMMENTS_VIEW_TYPE, CommentsView } from "./view";
@@ -26,30 +26,6 @@ export async function openPanel(app: App, opts: PanelOptions) {
     callPlugins(app, COMMENT_THREAD_OPENED, opts.thread);
   } else if (opts.all) view.showAll();
   else await view.showPage(app.workspace.getActiveFile()?.path ?? null);
-}
-
-/** The main-area tab already showing this file, if any. */
-export function leafShowing(app: App, file: TFile): WorkspaceLeaf | null {
-  let found: WorkspaceLeaf | null = null;
-  app.workspace.iterateRootLeaves((leaf) => {
-    if (!found && leaf.view instanceof FileView && leaf.view.file === file) found = leaf;
-  });
-  return found;
-}
-
-/**
- * Shows a file, focused: the tab already showing it, else a new tab (`newTab`) or the current
- * one. Returns that tab.
- */
-export async function showFile(app: App, file: TFile, newTab: boolean): Promise<WorkspaceLeaf> {
-  let leaf = leafShowing(app, file);
-  if (!leaf) {
-    leaf = app.workspace.getLeaf(newTab ? "tab" : false);
-    await leaf.openFile(file);
-  }
-  app.workspace.setActiveLeaf(leaf, { focus: true });
-  await app.workspace.revealLeaf(leaf);
-  return leaf;
 }
 
 /** Opens the thread's file and shows the commented spot. `newTab`: not in the current tab. */

@@ -2,11 +2,13 @@
 // (kept out of the main entry so the relay never pulls in Obsidian types).
 import {
   type App,
+  FileView,
   Notice,
   Platform,
   type Plugin,
   type RequestUrlResponse,
   Setting,
+  type TFile,
   type TFolder,
   type WorkspaceLeaf,
   requestUrl
@@ -367,4 +369,37 @@ export function toggleSetting(
     .setName(name)
     .setDesc(desc)
     .addToggle((t) => t.setValue(value).onChange((v) => void onChange(v)));
+}
+
+/**
+ * The tab already showing this file, if any (main area or a separate window, not the sidebars).
+ * Also finds tabs restored at startup and not shown yet: those only know their file by its path.
+ */
+export function leafShowing(app: App, file: TFile): WorkspaceLeaf | null {
+  const { workspace } = app;
+  let found: WorkspaceLeaf | null = null;
+  workspace.iterateAllLeaves((leaf) => {
+    if (found) return;
+    const root = leaf.getRoot();
+    if (root === workspace.leftSplit || root === workspace.rightSplit) return;
+    const shown = leaf.view instanceof FileView ? leaf.view.file : null;
+    if (shown === file || (!shown && leaf.getViewState().state?.file === file.path)) found = leaf;
+  });
+  return found;
+}
+
+/**
+ * Shows a file, focused: the tab already showing it, else a new tab (`newTab`) or the current
+ * one. Returns that tab.
+ */
+export async function showFile(app: App, file: TFile, newTab: boolean): Promise<WorkspaceLeaf> {
+  let leaf = leafShowing(app, file);
+  if (leaf) await leaf.loadIfDeferred();
+  else {
+    leaf = app.workspace.getLeaf(newTab ? "tab" : false);
+    await leaf.openFile(file);
+  }
+  app.workspace.setActiveLeaf(leaf, { focus: true });
+  await app.workspace.revealLeaf(leaf);
+  return leaf;
 }

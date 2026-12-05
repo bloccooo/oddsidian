@@ -3,13 +3,14 @@
 // comment silently.
 import { type App, type Editor, FileView, Notice, type TFile, type View } from "obsidian";
 import { identityApi } from "@oddsidian/shared/identity";
+import { showFile } from "@oddsidian/shared/obsidian";
 import { type Author, type Authors, authorFields } from "./author";
 import { type CanvasNode, nodeText, selectedNode, setNodeText } from "./canvas";
 import { compose } from "./compose";
 import { type DrawingOverlays, IMAGE_VIEW_TYPE } from "./drawing/overlay";
 import { type Drawing, isDrawable } from "./drawing/shapes";
 import { mentionablePeople } from "./mentions";
-import { type PanelOptions, showFile } from "./navigate";
+import type { PanelOptions } from "./navigate";
 import { safely } from "./safely";
 import type { ThreadStore } from "./store";
 import {

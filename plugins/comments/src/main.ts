@@ -23,7 +23,7 @@ import {
 } from "./canvas";
 import { COMMENTS_CHANGED, type CommentsApi } from "@oddsidian/shared/comments";
 import { identityApi, personDisplay } from "@oddsidian/shared/identity";
-import { callPlugins, pluginMethod } from "@oddsidian/shared/obsidian";
+import { callPlugins, pluginMethod, showFile } from "@oddsidian/shared/obsidian";
 import { Authors, authorFields } from "./author";
 import { hookCanvasBackgroundMenu } from "./canvas-menu";
 import { NewThreads, withMentions } from "./create";
@@ -31,7 +31,7 @@ import { DrawingOverlays } from "./drawing/overlay";
 import type { Drawing } from "./drawing/shapes";
 import { commentMarkers, type MarkerHost, refreshEditorView } from "./editor";
 import { HeaderActions } from "./header-actions";
-import { type PanelOptions, jumpTo, openPanel, showFile } from "./navigate";
+import { type PanelOptions, jumpTo, openPanel } from "./navigate";
 import { refreshRenderedBadges, renderMarkers } from "./reading";
 import { findRenamed } from "./renames";
 import { safely } from "./safely";

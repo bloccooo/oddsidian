@@ -2,6 +2,7 @@ import { folderOf } from "@oddsidian/shared";
 // The Activity tab: open mentions pinned on top, then everything in time order, newest first.
 import { commentsApi, mentionsAsNames, type OpenMentionInfo } from "@oddsidian/shared/comments";
 import { personDisplay, renderAvatar } from "@oddsidian/shared/identity";
+import { showFile } from "@oddsidian/shared/obsidian";
 import { ItemView, type WorkspaceLeaf, getIcon, setIcon } from "obsidian";
 import { describeVersionChange } from "./log";
 import type ActivityPlugin from "./main";
@@ -63,6 +64,8 @@ function dayLabel(ms: number, now: number): string {
 }
 
 export class ActivityView extends ItemView {
+  /** Like any tab: a file clicked in the file explorer opens in this tab, replacing the activity. */
+  override navigation = true;
   private filter: Filter = "all";
   private expanded = new Set<string>();
 
@@ -107,11 +110,11 @@ export class ActivityView extends ItemView {
     const { plugin } = this;
     const head = page.createDiv({ cls: "odd-activity-head" });
     const titles = head.createDiv({ cls: "odd-activity-titles" });
-    titles.createEl("h2", { text: "Activity" });
+    const title = titles.createDiv({ cls: "odd-activity-title" });
+    title.createEl("h2", { text: "Activity" });
+    // Next to the title, not on a line of its own: nothing moves when it comes and goes.
     if (plugin.loading || plugin.warmingUp) {
-      const status = titles.createDiv({ cls: "odd-activity-status odd-activity-loading" });
-      status.createSpan({ cls: "odd-activity-spinner" });
-      status.createSpan({ text: "Reading the history…" });
+      title.createSpan({ cls: "odd-activity-spinner", attr: { "aria-label": "Reading the history…" } });
     } else if (plugin.error) titles.createDiv({ cls: "odd-activity-status is-error", text: plugin.error });
 
     const actions = head.createDiv({ cls: "odd-activity-actions" });
@@ -379,7 +382,7 @@ export class ActivityView extends ItemView {
     if (label !== path && folderOf(path)) a.setAttr("aria-label", path);
     a.onclick = (e) => {
       e.preventDefault();
-      void this.app.workspace.getLeaf("tab").openFile(file);
+      void showFile(this.app, file, true);
     };
   }
 
@@ -411,7 +414,7 @@ export class ActivityView extends ItemView {
       const api = commentsApi(this.app);
       if (api?.showThread) api.showThread(threadId);
       else {
-        void this.app.workspace.getLeaf("tab").openFile(file);
+        void showFile(this.app, file, true);
         api?.openThread(threadId);
       }
     };
