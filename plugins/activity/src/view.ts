@@ -109,7 +109,7 @@ export class ActivityView extends ItemView {
     const titles = head.createDiv({ cls: "odd-activity-titles" });
     titles.createEl("h2", { text: "Activity" });
     if (plugin.loading || plugin.warmingUp) {
-      const status = titles.createDiv({ cls: "odd-activity-status is-loading" });
+      const status = titles.createDiv({ cls: "odd-activity-status odd-activity-loading" });
       status.createSpan({ cls: "odd-activity-spinner" });
       status.createSpan({ text: "Reading the history…" });
     } else if (plugin.error) titles.createDiv({ cls: "odd-activity-status is-error", text: plugin.error });
