@@ -58,3 +58,17 @@
 .odd-keys-action {
   text-align: right;
 }
+.odd-keys-table tr.odd-keys-section th {
+  padding-top: var(--size-4-4);
+  border-top: none;
+}
+.odd-keys-section-name {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+.odd-keys-section-desc {
+  margin-left: var(--size-4-2);
+  font-weight: normal;
+  color: var(--text-muted);
+}

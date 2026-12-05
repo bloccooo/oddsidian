@@ -9,30 +9,47 @@ to change in _Settings → Hotkeys_.
 A table that doubles as the team's cheat sheet: _Key · What it does · Status_, with **Apply** on
 each row and **Apply all** above it.
 
-| Key (Mac) | What it does                           | Command                                      |
-| --------- | -------------------------------------- | -------------------------------------------- |
-| ⌘N        | New note                               | `file-explorer:new-file`                     |
-| ⇧⌘N       | New folder                             | `file-explorer:new-folder`                   |
-| ⌘⌫        | Delete the clicked file or folder      | always on (Odd Explorer)                     |
-| ↩         | Rename the clicked file or folder      | always on (Odd Explorer)                     |
-| ⌘D        | Duplicate the clicked file or folder   | always on (Odd Explorer)                     |
-| ⌘C        | Copy the clicked file or folder        | always on (Odd Explorer)                     |
-| ⌘V        | Paste copied files into the folder     | always on (Odd Explorer)                     |
-| ⌘P / ⌘O   | Find a file by name                    | `switcher:open`                              |
-| ⇧⌘P       | Run a command                          | `command-palette:open`                       |
-| ⌘F        | Find in this file                      | `editor:open-search`                         |
-| ⇧⌘F       | Search all files                       | `global-search:open`                         |
-| ⌥↑ / ⌥↓   | Move line up / down                    | `editor:swap-line-up` / `-down`              |
-| ⌥⇧↑ / ⌥⇧↓ | Copy line up / down                    | `odd-keys:copy-line-up` / `-down`            |
-| ⌥⌘↑ / ⌥⌘↓ | Add a cursor above / below             | `editor:add-cursor-above` / `-below`         |
-| ⌘D        | Select the next match too              | `odd-keys:select-next-match`                 |
-| ⌘I        | File info (pictures, video, audio, 3D) | `odd-files:show-file-info`, shared w/ italic |
+Three sections, by where a key works. ⌘D and ⌘I have a row in two sections: on files they act on
+the file, in text they edit.
+
+**Global** (anywhere)
+
+| Key (Mac) | What it does                                     | Command                    |
+| --------- | ------------------------------------------------ | -------------------------- |
+| ⌘P / ⌘O   | Find a file by name                              | `switcher:open`            |
+| ⇧⌘P       | Run a command                                    | `command-palette:open`     |
+| ⇧⌘F       | Search all files (starts with the selected text) | `global-search:open`       |
+| ⌘N        | New note in the current folder                   | `file-explorer:new-file`   |
+| ⇧⌘N       | New folder in the current folder                 | `file-explorer:new-folder` |
+
+**Files** (the file or folder just clicked in the file list, or the open file)
+
+| Key (Mac) | What it does                                            | Command                                      |
+| --------- | ------------------------------------------------------- | -------------------------------------------- |
+| ↩         | Rename                                                  | always on (Odd Explorer)                     |
+| ⌘⌫        | Delete                                                  | always on (Odd Explorer)                     |
+| ⌘D        | Duplicate                                               | always on (Odd Explorer)                     |
+| ⌘C        | Copy                                                    | always on (Odd Explorer)                     |
+| ⌘V        | Paste copied files into the folder                      | always on (Odd Explorer)                     |
+| ⌘I        | File info of the open picture, video, audio or 3D model | `odd-files:show-file-info`, shared w/ italic |
+
+**Text** (typing in a note, canvas card or code file)
+
+| Key (Mac) | What it does                                | Command                              |
+| --------- | ------------------------------------------- | ------------------------------------ |
+| ⌘F        | Find in this file                           | `editor:open-search`                 |
+| ⌘D        | Select the next match too (several cursors) | `odd-keys:select-next-match`         |
+| ⌥↑ / ⌥↓   | Move line up / down                         | `editor:swap-line-up` / `-down`      |
+| ⌥⇧↑ / ⌥⇧↓ | Copy line up / down                         | `odd-keys:copy-line-up` / `-down`    |
+| ⌥⌘↑ / ⌥⌘↓ | Add a cursor above / below                  | `editor:add-cursor-above` / `-below` |
+| ⌘I        | Italic                                      | built in (Obsidian)                  |
 
 On Windows and Linux ⌘ is Ctrl. The list lives in `src/recommended.ts`.
 
 **Status**: _Applied_ (the command has the key and no other command does), _Not applied_ (with
 ⚠ when applying takes the key from another command: hover for which), _Needs …_ (the command's
-plugin or core plugin is off; Apply hidden), _Always on_ (keys another Odd plugin handles itself).
+plugin or core plugin is off; Apply hidden), _Always on_ (keys another Odd plugin handles itself), _Built in_ (Obsidian's own, listed for the
+cheat sheet).
 
 ## Rules
 
