@@ -52,6 +52,8 @@ export default class ManagerPlugin extends Plugin {
   override settings: ManagerSettings = DEFAULT_SETTINGS;
   token = "";
   registry: Registry | null = null;
+  /** Version of itself the manager downloaded this session: it runs once Obsidian restarts. */
+  selfUpdatedTo: string | null = null;
   private running = false;
   /** Another install was asked for while one was running: run again right after it. */
   private rerun = false;
@@ -411,7 +413,17 @@ export default class ManagerPlugin extends Plugin {
   /** The manager is committed in the vault; updating it changes committed files. */
   async updateSelf(version: string) {
     await this.installVersion(MANAGER_PLUGIN_ID, version);
-    new Notice(`Odd Manager ${version} downloaded. Reload Obsidian, then sync so teammates get it.`, 10_000);
+    this.selfUpdatedTo = version;
+    new Notice(`Odd Manager ${version} downloaded. Restart Obsidian to start using it.`, 10_000);
+  }
+
+  /**
+   * Reloads the Obsidian window, the same as the "Reload app without saving" command: every
+   * plugin starts again from the files on disk, so the new manager runs. Notes are saved as you
+   * type, so nothing is lost.
+   */
+  restartObsidian() {
+    window.location.reload();
   }
 }
 

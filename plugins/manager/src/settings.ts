@@ -221,12 +221,27 @@ export class ManagerSettingTab extends PluginSettingTab {
 
   /**
    * The box at the top about the manager itself: "Checking…" with a spinner, "up to date", or
-   * (accented border) "Odd Manager x.y.z is available" with its update button.
+   * (accented border) "Odd Manager x.y.z is available" with its update button, which becomes
+   * "Restart Obsidian" once the new version is downloaded.
    */
   private renderSelfUpdate(checking: boolean): HTMLElement {
     const box = createDiv();
     const row = new Setting(box);
     const mine = this.plugin.manifest.version;
+    const downloaded = this.plugin.selfUpdatedTo;
+    if (downloaded) {
+      row.settingEl.addClass("is-available");
+      row
+        .setName(`Odd Manager ${downloaded} is ready`)
+        .setDesc("Restart Obsidian to start using it, then update the other plugins and sync.")
+        .addButton((b) =>
+          b
+            .setButtonText("Restart Obsidian")
+            .setCta()
+            .onClick(() => this.plugin.restartObsidian())
+        );
+      return box;
+    }
     if (checking) {
       row.setName("Checking for a new Odd Manager…");
       row.nameEl.prepend(createSpan({ cls: "odd-manager-spinner" }));
