@@ -49,3 +49,15 @@
     transform: rotate(360deg);
   }
 }
+/*
+ * Settings sidebar: Obsidian hides the icon of every community plugin's tab. Show it again for
+ * the Odd plugins (each sets `icon` on its setting tab), in the list and in settings search.
+ */
+.vertical-tab-header-group-items[data-section="community-plugins"]
+  .vertical-tab-nav-item[data-setting-id^="odd-"]
+  .vertical-tab-nav-item-icon,
+.setting-search-results[data-section="community-plugins"]
+  .vertical-tab-nav-item[data-setting-id^="odd-"]
+  .vertical-tab-nav-item-icon {
+  display: flex;
+}
