@@ -23,7 +23,7 @@ import {
 } from "./canvas";
 import { COMMENTS_CHANGED, type CommentsApi } from "@oddsidian/shared/comments";
 import { identityApi, personDisplay } from "@oddsidian/shared/identity";
-import { callPlugins, isFileListMenu, pluginMethod } from "@oddsidian/shared/obsidian";
+import { callPlugins, pluginMethod } from "@oddsidian/shared/obsidian";
 import { Authors, authorFields } from "./author";
 import { hookCanvasBackgroundMenu } from "./canvas-menu";
 import { NewThreads, withMentions } from "./create";
@@ -331,18 +331,6 @@ export default class CommentsPlugin extends Plugin implements MarkerHost {
             .setIcon("message-square-plus")
             .setSection("selection")
             .onClick(() => void this.commentOnSelection(editor, file))
-        );
-      })
-    );
-    this.registerEvent(
-      this.app.workspace.on("file-menu", (menu, file, source) => {
-        if (!(file instanceof TFile) || isFileListMenu(source)) return;
-        menu.addItem((item) =>
-          item
-            .setTitle("Add comment")
-            .setIcon("message-square-plus")
-            .setSection("action")
-            .onClick(() => void this.commentOnFile(file))
         );
       })
     );

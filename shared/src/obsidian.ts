@@ -236,10 +236,18 @@ export async function relayVaultSync(c: RelayConnection): Promise<VaultStatus> {
 
 /**
  * Whether a `file-menu` comes from right-clicking in the file list (its `source` argument).
- * The file list's menu is kept short: file actions live in the tab's ⋯ menu and the panels.
+ * The file list's menu is kept short: file actions live in the tab's buttons and the panels.
  */
 export function isFileListMenu(source: string | undefined): boolean {
   return source === "file-explorer-context-menu";
+}
+
+/**
+ * Whether a `file-menu` is a tab's own menu: its ⋯ button or a right-click on the tab
+ * (its `source` argument). Kept to Obsidian's items: ours live in the tab's buttons and panels.
+ */
+export function isTabMenu(source: string | undefined): boolean {
+  return source === "more-options" || source === "tab-header";
 }
 
 /** Opens Settings on a plugin's tab (private `app.setting`, guarded). */

@@ -1,5 +1,5 @@
 import { FileSystemAdapter, Notice, Platform, TFile, TFolder, type TAbstractFile, type View } from "obsidian";
-import { announceFilesAdded } from "@oddsidian/shared/obsidian";
+import { announceFilesAdded, isTabMenu } from "@oddsidian/shared/obsidian";
 import type ExplorerPlugin from "../main";
 import { type ClipboardLike, readClipboardPaths } from "./clipboard";
 import { isInside, pastedImageName, uniqueName } from "./names";
@@ -27,7 +27,8 @@ export class PasteFiles {
     const { app } = this.plugin;
 
     this.plugin.registerEvent(
-      app.workspace.on("file-menu", (menu, file) => {
+      app.workspace.on("file-menu", (menu, file, source) => {
+        if (isTabMenu(source)) return;
         const folder = file instanceof TFolder ? file : file.parent;
         if (!folder || !this.hasSomethingToPaste()) return;
         menu.addItem((item) =>

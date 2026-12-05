@@ -68,7 +68,7 @@ Odd Images then turns the pictures into smaller WebP files.
 
 ## Page icons
 
-Hover above a note title → **Add icon**, pick an emoji (or the tab's ⋯ menu → Add icon). It's
+Hover above a note title → **Add icon**, pick an emoji (or the _Set note icon_ command). It's
 saved in the note's `icon` property, shown big above the title and before the note name in the
 file list. The file name doesn't change, so links and git history stay clean.
 

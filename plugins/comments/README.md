@@ -6,7 +6,7 @@ Notes to teammates that get dealt with and then disappear.
   _Add comment_. A small 💬 mark is added after the text; click it to open the conversation.
   In source mode it reads `[💬abc123]`: leave it there, it's the link to the thread. Lines with a
   comment get a yellow edge in the editor.
-- **A whole file**: the comment button or the tab's ⋯ menu → _Add comment_ (works for any file:
+- **A whole file**: the comment button or the _Comment on this file_ command (works for any file:
   pictures, spreadsheets…), or _New comment_ in the Comments panel (on its note view).
 - **The comment button** at the top right of every note: when the note has open comments it
   shows 💬 N and opens the Comments panel on that note. Otherwise it adds a comment: on the

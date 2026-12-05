@@ -13,8 +13,8 @@ Always works on `main` / `origin`: no branches, nothing to choose.
   (pull only), then sections "Your changes", "Vault settings" (hidden dot-files with readable
   names), "Saved, not pushed yet", "From teammates". Per file: **Push** and **Discard** (asks
   first).
-- **Push only this file**: the tab's ⋯ menu, Push in the sync panel, or the command. (Not in the file list's right-click
-  menu, which is kept short.)
+- **Push only this file**: Push in the sync panel, or the command. (Not in menus: the tab's ⋯ menu and
+  the file list's right-click menu are kept short.)
 - **Status bar** = the current file's state: ✓ Synced, ● Not synced, ↑ Not pushed,
   ↓ Teammate changes, ! Conflict.
 - **File list**: unsynced files are coloured with a mark (A / M / ↑ / !), collapsed folders with

@@ -28,8 +28,8 @@ Changes save automatically, like notes. No formatting, linting or autocomplete o
 `.xlsx`, `.xlsm`, `.xls`, `.ods`, `.csv` and `.tsv` open as a read-only table.
 
 - One tab per sheet at the bottom; hidden sheets are skipped.
-- Text can be selected and copied like in a note. The **copy** button (top right) copies the
-  whole sheet, ready to paste into a note or another spreadsheet.
+- Text can be selected and copied like in a note. The tab's ⋯ menu → **Copy this sheet** copies
+  the whole sheet, ready to paste into a note or another spreadsheet.
 - Merged cells and column widths are kept. Colours and fonts aren't shown.
 - CSV values are shown exactly as written (`007` stays `007`). **Edit as text** opens the CSV
   in the code editor.

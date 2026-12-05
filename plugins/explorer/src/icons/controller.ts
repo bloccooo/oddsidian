@@ -1,5 +1,4 @@
 import { MarkdownView, Notice, TFile, debounce, setIcon } from "obsidian";
-import { isFileListMenu } from "@oddsidian/shared/obsidian";
 import type ExplorerPlugin from "../main";
 import { pickEmoji } from "./picker";
 import { buildIconCss, normalizeIcon } from "./value";
@@ -37,18 +36,6 @@ export class PageIcons {
         return true;
       }
     });
-    this.plugin.registerEvent(
-      app.workspace.on("file-menu", (menu, file, source) => {
-        if (!(file instanceof TFile) || file.extension !== "md" || isFileListMenu(source)) return;
-        menu.addItem((item) =>
-          item
-            .setTitle(this.iconOf(file) ? "Change icon" : "Add icon")
-            .setIcon("smile-plus")
-            .setSection("action")
-            .onClick(() => void this.choose(file))
-        );
-      })
-    );
 
     this.plugin.registerEvent(
       app.metadataCache.on("changed", () => {

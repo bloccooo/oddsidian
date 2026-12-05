@@ -151,7 +151,7 @@ export class GitSyncSettingTab extends PluginSettingTab {
         "The status bar (bottom right) says if the open file is ✓ Synced, ● Not synced, ↑ Not pushed yet or ↓ has teammate " +
           "changes to get. Unsynced files are coloured in the file list."
       ],
-      ["Push a single file", "The tab's ⋯ menu → Push only this file, or Push in the sync panel."],
+      ["Push a single file", "Push next to the file in the sync panel, or the Push only this file command."],
       [
         "The sync panel",
         "Click the status bar: every changed file, with Push and Discard for each, and a Vault settings section " +

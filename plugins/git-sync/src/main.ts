@@ -6,7 +6,7 @@ import {
   isReadOnlyGit
 } from "@oddsidian/shared";
 import { identityApi } from "@oddsidian/shared/identity";
-import { callPlugins, isFileListMenu, singleLeaf } from "@oddsidian/shared/obsidian";
+import { callPlugins, singleLeaf } from "@oddsidian/shared/obsidian";
 import { FileSystemAdapter, Notice, Plugin, TFile, debounce, setIcon } from "obsidian";
 import { suggestCommitMessage } from "./commit-message";
 import { askCommitMessage, confirmLargeFiles, confirmModal } from "./commit-modal";
@@ -146,33 +146,14 @@ export default class GitSyncPlugin extends Plugin {
     });
 
     this.registerEvent(
-      this.app.workspace.on("file-menu", (menu, file, source) => {
-        if (!(file instanceof TFile)) return;
-        if (this.session.active) {
-          if (!this.session.has(file.path)) return;
-          menu.addItem((item) =>
-            item
-              .setTitle("Resolve conflict")
-              .setIcon("alert-triangle")
-              .onClick(() => void this.openResolver())
-          );
-          return;
-        }
-        // Not in the file list's menu: the sync panel has Push and Discard for every file.
-        if (isFileListMenu(source)) return;
-        const change = this.state?.changes.find((c) => c.path === file.path);
-        if (!change || change.kind === "conflicted") return;
+      // Only while resolving conflicts. Push / Discard for one file: the sync panel.
+      this.app.workspace.on("file-menu", (menu, file) => {
+        if (!(file instanceof TFile) || !this.session.active || !this.session.has(file.path)) return;
         menu.addItem((item) =>
           item
-            .setTitle("Push only this file")
-            .setIcon("upload")
-            .onClick(() => void this.pushFile(file.path))
-        );
-        menu.addItem((item) =>
-          item
-            .setTitle("Discard my changes")
-            .setIcon("undo-2")
-            .onClick(() => void this.discard(change))
+            .setTitle("Resolve conflict")
+            .setIcon("alert-triangle")
+            .onClick(() => void this.openResolver())
         );
       })
     );

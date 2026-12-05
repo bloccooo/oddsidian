@@ -15,7 +15,7 @@ import {
 import { identityApi } from "@oddsidian/shared/identity";
 import {
   callPlugins,
-  isFileListMenu,
+  isTabMenu,
   loadSettings,
   openPluginSettings,
   pluginMethod,
@@ -76,9 +76,10 @@ export default class SharePlugin extends Plugin {
 
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu, file, source) => {
-        if (file.path === "/" || isHiddenPath(file.path)) return;
-        // Files in the file list: no Share… / Show share (the share button does it). Folders keep theirs.
-        this.fileMenu(menu, file, isFileListMenu(source) && !(file instanceof TFolder));
+        // Not in a tab's ⋯ menu: the share button does it there.
+        if (file.path === "/" || isHiddenPath(file.path) || isTabMenu(source)) return;
+        // Files: only Copy share link (the share button shares them). Folders keep Share… / Show share.
+        this.fileMenu(menu, file, !(file instanceof TFolder));
       })
     );
 
@@ -320,15 +321,14 @@ export default class SharePlugin extends Plugin {
 
   // ------------------------------------------------------------ UI
 
-  /** `short`: only Copy share link (a file in the file list's menu). */
+  /** `short`: only Copy share link (files: the share button does the rest). */
   private fileMenu(menu: Menu, file: TAbstractFile, short: boolean) {
     const shares = this.store.containing(file.path);
     if (shares.length === 0) {
       if (short) return;
-      const kind = file instanceof TFolder ? "folder" : "file";
       menu.addItem((item) =>
         item
-          .setTitle(`Share ${kind}…`)
+          .setTitle("Share folder…")
           .setIcon("share-2")
           .setSection("action")
           .onClick(() => void this.shareItems([file.path]))

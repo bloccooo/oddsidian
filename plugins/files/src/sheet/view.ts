@@ -1,4 +1,4 @@
-import { FileView, Notice, type TFile, type WorkspaceLeaf, debounce } from "obsidian";
+import { FileView, type Menu, Notice, type TFile, type WorkspaceLeaf, debounce } from "obsidian";
 import type { WorkBook } from "xlsx";
 import { CODE_VIEW_TYPE } from "../code/view";
 import { LFS_PLACEHOLDER, PlainError, describeProblem, isLfsPointer } from "../problems";
@@ -46,12 +46,23 @@ export class SheetView extends FileView {
 
   override async onOpen() {
     this.contentEl.addClass("odd-sheet-view");
-    this.addAction("copy", "Copy this sheet (paste into a note or spreadsheet)", () => void this.copySheet());
     const reload = debounce(() => void this.loadBook(), 500, true);
     this.registerEvent(
       this.app.vault.on("modify", (f) => {
         if (f === this.file) reload();
       })
+    );
+  }
+
+  /** The tab's ⋯ menu: copy the sheet shown, ready to paste into a note or a spreadsheet. */
+  override onPaneMenu(menu: Menu, source: string) {
+    super.onPaneMenu(menu, source);
+    menu.addItem((item) =>
+      item
+        .setTitle("Copy this sheet")
+        .setIcon("copy")
+        .setSection("action")
+        .onClick(() => void this.copySheet())
     );
   }
 

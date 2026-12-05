@@ -39,7 +39,7 @@ If the vault is shared with git, you can push the changes so teammates get this 
 - The **status bar** (bottom right) tells you about the note you're on:
   ✓ Synced, ● Not synced, ↑ Not pushed yet, ↓ Teammate changes to get.
 - Unsynced files are **coloured in the file list** (M = modified, A = new).
-- To send only one note: its tab's ⋯ menu → **Push only this file** (or Push in the sync panel).
+- To send only one note: **Push** next to it in the sync panel (or the _Push only this file_ command).
 - Click the status bar for the **sync panel**: every changed file, with _Push_ and
   _Discard_ per file, and a _Vault settings_ section for hidden Obsidian settings.
 - If a teammate changed the same file, nothing is lost: Sync opens **Resolve conflicts**.

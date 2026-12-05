@@ -8,8 +8,8 @@ through a secret link on the relay. Design: [SHARE-SITE.md](../../SHARE-SITE.md)
 - **A share is a named bundle with one link**, saved as one small file in the hidden
   `.shares/` folder: `.shares/<slug>.json` (name, token, paths, optional end date, who made
   it). Synced with git like everything else, so every teammate sees and edits the same shares.
-- **Share this page**: the share button at the top right of every page (or the tab's ⋯ menu →
-  Share…; for a folder, right-click it → Share folder…) opens the share dialog: page name (defaults to the file
+- **Share this page**: the share button at the top right of every page (or the _Share this file…_
+  command; for a folder, right-click it → Share folder…) opens the share dialog: page name (defaults to the file
   name), content (add/remove pages and folders), access ("Anyone with the link", the only
   option for now), temporary share + "Link valid until". Then the share file is **pushed right
   away** (only that file, through Odd Git Sync), the relay publishes, the link is copied.
