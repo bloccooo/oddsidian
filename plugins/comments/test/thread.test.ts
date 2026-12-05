@@ -10,6 +10,7 @@ import {
   makeQuote,
   markerInsertion,
   mentionIds,
+  middleEllipsis,
   mentionQuery,
   mentionsAsNames,
   newId,
@@ -338,5 +339,14 @@ describe("mentions", () => {
     const undone = setChecked(checked, 0, "sam-0a1b", false);
     expect(undone.messages[0]!.checkedBy).toBeUndefined();
     expect(openMentions([{ ...t, resolved: { by: "Alex", at: "2026-11-02T00:00:00.000Z" } }], "sam-0a1b")).toEqual([]);
+  });
+});
+
+describe("middleEllipsis", () => {
+  it("keeps short names whole", () => {
+    expect(middleEllipsis("Budget.xlsx")).toBe("Budget.xlsx");
+  });
+  it("cuts long names in the middle, keeping start and end", () => {
+    expect(middleEllipsis("Game_funding_grants_publishers_2027.xlsx")).toBe("Game_funding_gr…2027.xlsx");
   });
 });

@@ -431,6 +431,14 @@ export function sortForFile(threads: Thread[], text: string | null): Thread[] {
   });
 }
 
+/** Shortens a long file name in the middle so its start and its end (date, extension) stay
+ *  visible: "Game_funding_grants_publishers_2027.xlsx" → "Game_funding_gr…2027.xlsx". */
+export function middleEllipsis(name: string, max = 25): string {
+  if (name.length <= max) return name;
+  const tail = Math.floor((max - 1) * 0.4);
+  return `${name.slice(0, max - 1 - tail)}…${name.slice(-tail)}`;
+}
+
 /** "just now", "5 min ago", "3 h ago", "yesterday", "4 days ago", then the date. */
 export function timeAgo(iso: string, now: Date): string {
   const t = Date.parse(iso);

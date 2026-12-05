@@ -7,7 +7,7 @@ import { drawingSvg, renderShapes } from "./drawing/render";
 import { aspectChanged, isDrawable } from "./drawing/shapes";
 import { attachMentionPicker, renderMessageText } from "./mentions";
 import type CommentsPlugin from "./main";
-import { markerText, mentionIds, sortForFile, timeAgo, type Thread } from "./thread";
+import { markerText, mentionIds, middleEllipsis, sortForFile, timeAgo, type Thread } from "./thread";
 
 export const COMMENTS_VIEW_TYPE = "odd-comments";
 
@@ -200,13 +200,14 @@ export class CommentsView extends ItemView {
   }
 
   /** An underlined sentence that switches between all comments and this page's. */
-  private switchLink(parent: HTMLElement, text: string, mode: Mode) {
+  private switchLink(parent: HTMLElement, text: string, mode: Mode): HTMLElement {
     const a = parent.createEl("a", { cls: "odd-comments-switch", text, href: "#" });
     a.onclick = (e) => {
       e.preventDefault();
       this.mode = mode;
       this.render();
     };
+    return a;
   }
 
   /** The file's name with its extension; clicking it opens the file in a tab. */
@@ -441,7 +442,9 @@ export class CommentsView extends ItemView {
     const current = this.filePath ? this.app.vault.getFileByPath(this.filePath) : null;
     if (current) {
       intro.createEl("br");
-      this.switchLink(intro, `Show ${current.extension === "md" ? current.basename : current.name} only.`, "page");
+      const name = current.extension === "md" ? current.basename : current.name;
+      const link = this.switchLink(intro, `Show ${middleEllipsis(name)} only.`, "page");
+      if (name !== middleEllipsis(name)) link.setAttr("aria-label", name);
     }
     const open = this.plugin.store.open();
     if (!open.length) {
