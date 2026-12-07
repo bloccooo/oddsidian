@@ -1,0 +1,16 @@
+{
+  "name": "odd-sketch",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@oddsidian/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "obsidian": "catalog:",
+    "vitest": "catalog:"
+  }
+}

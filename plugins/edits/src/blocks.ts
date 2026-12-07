@@ -9,7 +9,9 @@ export type BlockAction =
   | { type: "figma" }
   | { type: "gallery" }
   | { type: "image" }
-  | { type: "link" };
+  | { type: "link" }
+  /** A method of another Odd plugin; the block only shows when that plugin is on. */
+  | { type: "plugin"; method: "oddNewSketch" | "oddScanPaper" };
 
 export interface BlockItem {
   id: string;
@@ -73,6 +75,20 @@ export const BLOCKS: BlockItem[] = [
     icon: "images",
     keywords: "pictures images photos folder grid",
     action: { type: "gallery" }
+  },
+  {
+    id: "sketch",
+    title: "Sketch",
+    icon: "pen-tool",
+    keywords: "draw drawing diagram",
+    action: { type: "plugin", method: "oddNewSketch" }
+  },
+  {
+    id: "scan",
+    title: "Scan paper",
+    icon: "scan-line",
+    keywords: "camera webcam photo",
+    action: { type: "plugin", method: "oddScanPaper" }
   }
 ];
 

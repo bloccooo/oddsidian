@@ -76,7 +76,7 @@ class EditsSettingTab extends PluginSettingTab {
       [
         "Insert a block",
         "Type / at the start of a line or after a space, then pick: headings, lists, checkboxes, callouts, " +
-          "tables, Figma previews, galleries…"
+          "tables, Figma previews, galleries, sketches…"
       ],
       ["Link a file", "Start a word with @ and pick a file: it becomes a link to that file."],
       [

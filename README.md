@@ -74,6 +74,9 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
   above a note title picks an emoji. Properties at the top of notes are kept quiet. Enter renames
   the file or folder you just clicked, ⌘⌫ deletes it, ⌘D duplicates it, ⌘C copies it (⌘V pastes a copy). The left bar is tidied (canvas, quick switcher, command palette icons
   hidden) and holds the people button at its bottom.
+- **Sketch**: right-click in a note (or type `/`) → **Sketch** for a small drawing board you can
+  edit again later, or **Scan paper** to photograph a sheet with the camera, straighten it and
+  clean it up.
 - **Tables**: _New… → Table_ at the top of the file list. Click a cell to edit, click a column header for
   its options (type, tags, sort, group…), drag the ⋮⋮ handle to move rows. Sort / Filter / Group
   at the top are shared with the team.
@@ -100,6 +103,7 @@ plugins/gallery/    odd-gallery: gallery view, lightbox, ```gallery code block
 plugins/explorer/   odd-explorer: file list and left bar: hidden files, New… menu, paste from the OS, note icons, other plugins' badges
 plugins/comments/   odd-comments: comment threads on text, files, canvas cards, drawings on pictures (.comments/)
 plugins/images/     odd-images: drag-to-resize pictures in notes, added pictures saved as WebP
+plugins/sketch/     odd-sketch: sketches in notes (editable SVG), paper scanned with the camera
 plugins/table/      odd-table: .table files: small tables with tags, dates, sort/filter/group
 plugins/edits/      odd-edits: / block menu, @ file links, selection toolbar, coloured text
 plugins/keys/       odd-keys: recommended keyboard shortcuts, applied on request (settings tab cheat sheet)

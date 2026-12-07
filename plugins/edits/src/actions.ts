@@ -1,6 +1,7 @@
 // Running edits on an Obsidian editor, and the things they need to ask for (a file, a folder).
 import { syntaxTree } from "@codemirror/language";
 import type { EditorView } from "@codemirror/view";
+import { pluginMethod } from "@oddsidian/shared/obsidian";
 import { type App, type Editor, FuzzySuggestModal, Notice, TFile, TFolder } from "obsidian";
 import type { BlockItem } from "./blocks";
 import { convertBlock } from "./convert";
@@ -117,6 +118,8 @@ export function runBlock(app: App, editor: Editor, sourcePath: string, item: Blo
       return insertGallery(app, editor, at);
     case "image":
       return insertImage(app, editor, sourcePath, at);
+    case "plugin":
+      return pluginMethod<() => void>(app, a.method)?.();
   }
 }
 

@@ -1,5 +1,21 @@
 # To do (share site, picked up 2026-11-30)
 
+## Try Odd Sketch (0.1.0, built 2026-12-07, never run in Obsidian)
+
+Plan and scope: [SKETCH.md](SKETCH.md).
+
+- [ ] Commit + push (CI releases odd-sketch 0.1.0 and odd-edits 0.1.12).
+- [ ] In cembro: Odd Manager → Update all, tick **odd-sketch** in the team plugins table, reload.
+- [ ] Right-click in a note → New sketch (also `/sketch`): each tool, Shift, text (Enter,
+      double-click to change it), resize handles, selection box.
+- [ ] Side panel: stroke / fill / width / size / opacity, drag to reorder, hide, delete; hide the
+      panel; change the ratio (preset and custom); undo / redo; Esc and × ask before discarding.
+- [ ] Insert: spans the note's width, in light and dark theme. Pencil button on it → edit → Save:
+      the note's picture updates. Same button in the picture's own tab.
+- [ ] Scan paper: camera permission, camera picker (iPhone too), corners + magnifier, Remove
+      shadows, black / middle / white, Rotate, Corners (back), Insert. Is the picture sharp, are
+      the automatic levels close? The camera light goes off after Capture and on closing.
+
 ## Odd Agent: stopped, deprecated (2026-12-04)
 
 Work on the Claude chat stopped. `odd-agent` is now retired (`shared/src/retired.ts`): Odd Manager

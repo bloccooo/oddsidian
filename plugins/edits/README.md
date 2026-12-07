@@ -15,6 +15,7 @@ Type `/` at the start of a line (or after a space) and pick a block; keep typing
 - Footnote: adds `[^1]` and its definition at the end of the note; the cursor jumps there.
 - Link to a file, **Figma preview** (`![[x.figma]]`, rendered by Odd Files), **Gallery**
   (a ` ```gallery ` block, rendered by Odd Gallery; the picker lists folders with pictures).
+- **Sketch**, **Scan paper**: open Odd Sketch (only listed when it's on).
 
 Not inside code. `a/b` doesn't open it.
 

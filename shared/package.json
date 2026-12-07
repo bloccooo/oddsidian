@@ -7,6 +7,7 @@
     "./obsidian": "./src/obsidian.ts",
     "./identity": "./src/identity.ts",
     "./ribbon": "./src/ribbon.ts",
+    "./simplify": "./src/simplify.ts",
     "./table": "./src/table/index.ts",
     "./comments": "./src/comments.ts"
   },

@@ -1,0 +1,507 @@
+/* ---------------------------------------------------------------- the window */
+
+.modal.odd-sketch-modal {
+  width: min(1400px, 94vw);
+  height: min(900px, 90vh);
+  max-width: none;
+  max-height: none;
+  padding: var(--size-4-3);
+  display: flex;
+  flex-direction: column;
+}
+
+.odd-sketch-modal:focus {
+  outline: none;
+}
+
+.odd-sketch-modal .modal-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  overflow: hidden;
+  margin: 0;
+}
+
+.odd-sketch-header,
+.odd-sketch-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+/* Leave room for the window's × button. */
+.odd-sketch-header {
+  padding-right: var(--size-4-8);
+  min-height: var(--input-height);
+}
+
+.odd-sketch-title {
+  font-weight: var(--font-semibold);
+}
+
+.odd-sketch-spacer {
+  flex: 1;
+}
+
+.odd-sketch-modal button.is-active {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.odd-sketch-modal button.clickable-icon {
+  box-shadow: none;
+  height: auto;
+}
+
+.odd-sketch-modal button.clickable-icon:disabled {
+  opacity: 0.35;
+}
+
+.odd-sketch-ratio-custom {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+}
+
+.odd-sketch-ratio-custom input {
+  width: 4.5em;
+}
+
+/* ---------------------------------------------------------------- canvas and tools */
+
+.odd-sketch-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--size-4-2);
+}
+
+.odd-sketch-area {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-3) var(--size-4-3) var(--size-4-3) 56px;
+  overflow: hidden;
+}
+
+.odd-sketch-holder {
+  position: absolute;
+  inset: var(--size-4-3) var(--size-4-3) var(--size-4-3) 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.odd-sketch-board {
+  display: block;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+
+.odd-sketch-board[data-tool="select"] {
+  cursor: default;
+}
+
+.odd-sketch-board[data-tool="text"] {
+  cursor: text;
+}
+
+.odd-sketch-board[data-tool="select"] .odd-sketch-shape {
+  cursor: move;
+}
+
+.odd-sketch-board text {
+  user-select: none;
+}
+
+.odd-sketch-outline,
+.odd-sketch-marquee {
+  fill: none;
+  stroke: var(--interactive-accent);
+  pointer-events: none;
+}
+
+.odd-sketch-marquee {
+  fill: var(--interactive-accent);
+  fill-opacity: 0.08;
+}
+
+.odd-sketch-handle {
+  fill: #ffffff;
+  stroke: var(--interactive-accent);
+}
+
+circle.odd-sketch-handle {
+  cursor: grab;
+}
+
+.odd-sketch-holder textarea.odd-sketch-text {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  outline: 1px dashed var(--interactive-accent);
+  background: transparent;
+  box-shadow: none;
+  resize: none;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.odd-sketch-tools {
+  position: absolute;
+  left: var(--size-4-2);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-1);
+  padding: var(--size-2-2);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+}
+
+.odd-sketch-divider {
+  height: 1px;
+  background: var(--background-modifier-border);
+  margin: var(--size-2-1) 0;
+}
+
+/* ---------------------------------------------------------------- side panel */
+
+.odd-sketch-panel {
+  width: 210px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+  min-height: 0;
+  font-size: var(--font-ui-small);
+}
+
+.odd-sketch-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.odd-sketch-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.odd-sketch-label {
+  width: 4.5em;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.odd-sketch-row input.slider {
+  flex: 1;
+  min-width: 0;
+}
+
+.odd-sketch-value {
+  width: 2.2em;
+  text-align: right;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.odd-sketch-actions {
+  display: flex;
+  justify-content: space-between;
+}
+
+.odd-sketch-swatch-wrap {
+  position: relative;
+}
+
+.odd-sketch-modal button.odd-sketch-swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--background-modifier-border-hover);
+  background: var(--swatch, transparent);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.odd-sketch-modal button.odd-sketch-swatch.is-none {
+  background: linear-gradient(to top right, transparent 46%, #f03e3e 47% 53%, transparent 54%), #ffffff;
+}
+
+.odd-sketch-modal button.odd-sketch-swatch.is-mixed {
+  background: linear-gradient(135deg, #868e96 50%, #ffffff 50%);
+}
+
+.odd-sketch-modal button.odd-sketch-swatch.is-active {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.odd-sketch-palette {
+  position: absolute;
+  z-index: 2;
+  top: 28px;
+  left: 0;
+  width: 154px;
+  display: grid;
+  grid-template-columns: repeat(5, 22px);
+  gap: var(--size-4-2);
+  padding: var(--size-4-2);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+}
+
+.odd-sketch-custom-color {
+  width: 100%;
+  grid-column: 1 / -1;
+}
+
+.odd-sketch-layers {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--background-modifier-border);
+  padding-top: var(--size-4-2);
+}
+
+.odd-sketch-layer {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-3);
+  padding: 1px var(--size-2-3);
+  border-radius: var(--radius-s);
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.odd-sketch-layer:hover {
+  background: var(--background-modifier-hover);
+}
+
+.odd-sketch-layer.is-selected {
+  background: var(--background-modifier-active-hover);
+}
+
+.odd-sketch-layer.is-drop-above {
+  border-top-color: var(--interactive-accent);
+}
+
+.odd-sketch-layer.is-drop-below {
+  border-bottom-color: var(--interactive-accent);
+}
+
+.odd-sketch-layer-icon {
+  display: flex;
+  color: var(--text-muted);
+}
+
+.odd-sketch-layer-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.odd-sketch-layer-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.odd-sketch-layer.is-hidden .odd-sketch-layer-name,
+.odd-sketch-layer.is-hidden .odd-sketch-layer-icon {
+  opacity: 0.4;
+}
+
+/* The row's buttons only show on hover (the eye stays when the shape is hidden). */
+.odd-sketch-layer button.clickable-icon {
+  visibility: hidden;
+  padding: 2px;
+}
+
+.odd-sketch-layer:hover button.clickable-icon,
+.odd-sketch-layer.is-hidden button.clickable-icon:first-of-type {
+  visibility: visible;
+}
+
+/* ---------------------------------------------------------------- edit button in notes */
+
+button.odd-sketch-edit {
+  position: fixed;
+  z-index: var(--layer-popover);
+  display: none;
+  padding: var(--size-2-3);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+}
+
+button.odd-sketch-edit.is-visible {
+  display: flex;
+}
+
+/* ---------------------------------------------------------------- scan */
+
+.odd-sketch-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-3);
+}
+
+.odd-sketch-stage > video,
+.odd-sketch-stage > canvas {
+  position: absolute;
+  width: calc(100% - 2 * var(--size-4-3));
+  height: calc(100% - 2 * var(--size-4-3));
+  object-fit: contain;
+}
+
+.odd-sketch-problem {
+  position: relative;
+  max-width: 30em;
+  text-align: center;
+}
+
+.odd-sketch-corners {
+  position: absolute;
+  inset: var(--size-4-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+
+.odd-sketch-frame {
+  position: relative;
+  line-height: 0;
+}
+
+.odd-sketch-frame > canvas:first-child {
+  max-width: 100cqw;
+  max-height: 100cqh;
+}
+
+.odd-sketch-frame > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  touch-action: none;
+}
+
+.odd-sketch-frame polygon {
+  fill: var(--interactive-accent);
+  fill-opacity: 0.12;
+  stroke: var(--interactive-accent);
+}
+
+.odd-sketch-frame circle {
+  fill: #ffffff;
+  fill-opacity: 0.6;
+  stroke: var(--interactive-accent);
+  cursor: grab;
+}
+
+.odd-sketch-loupe {
+  position: absolute;
+  top: var(--size-4-2);
+  left: var(--size-4-2);
+  border-radius: var(--radius-m);
+  border: 2px solid var(--interactive-accent);
+  pointer-events: none;
+}
+
+.odd-sketch-loupe.is-right {
+  left: auto;
+  right: var(--size-4-2);
+}
+
+.odd-sketch-adjust {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--size-4-4);
+}
+
+.odd-sketch-levels {
+  width: min(420px, 100%);
+  padding: 0 8px;
+}
+
+.odd-sketch-levels canvas {
+  display: block;
+  width: 100%;
+  height: 48px;
+  color: var(--text-faint);
+}
+
+.odd-sketch-track {
+  position: relative;
+  height: 20px;
+  border-top: 1px solid var(--background-modifier-border-hover);
+}
+
+.odd-sketch-modal button.odd-sketch-level {
+  position: absolute;
+  top: 3px;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  margin-left: -7px;
+  border-radius: 50%;
+  border: 1px solid var(--text-muted);
+  box-shadow: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.odd-sketch-modal button.odd-sketch-level.is-black {
+  background: #000000;
+}
+
+.odd-sketch-modal button.odd-sketch-level.is-mid {
+  background: #888888;
+}
+
+.odd-sketch-modal button.odd-sketch-level.is-white {
+  background: #ffffff;
+}
+
+.odd-sketch-modal button.odd-sketch-level:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+}
+
+.odd-sketch-options {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.odd-sketch-options label {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+}

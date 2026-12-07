@@ -1,4 +1,5 @@
 // The "/" block menu and the "@" file picker: popups while typing (Obsidian's EditorSuggest).
+import { pluginMethod } from "@oddsidian/shared/obsidian";
 import {
   type Editor,
   type EditorPosition,
@@ -28,7 +29,9 @@ export class SlashSuggest extends EditorSuggest<BlockItem> {
   }
 
   getSuggestions(ctx: EditorSuggestContext): BlockItem[] {
-    return searchBlocks(ctx.query);
+    return searchBlocks(ctx.query).filter(
+      ({ action }) => action.type !== "plugin" || pluginMethod(this.app, action.method) !== null
+    );
   }
 
   renderSuggestion(item: BlockItem, el: HTMLElement) {
