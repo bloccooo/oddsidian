@@ -4,8 +4,9 @@
 
 Plan and scope: [SKETCH.md](SKETCH.md).
 
-- [ ] 0.1.1 (palette + camera): commit + push, cembro → Update all. Open Scan paper: a picture,
-      or a message naming the camera? The console lines start with `[odd-sketch]`.
+- [ ] 0.1.3: commit + push, cembro → Update all.
+- [ ] Mac live camera: `sh plugins/sketch/helper/build.sh`, then Scan paper: live picture, camera
+      picker, Capture, light off afterwards and on closing.
 - [ ] In cembro: Odd Manager → Update all, tick **odd-sketch** in the team plugins table, reload.
 - [ ] Right-click in a note → New sketch (also `/sketch`): each tool, Shift, text (Enter,
       double-click to change it), resize handles, selection box.
@@ -13,9 +14,9 @@ Plan and scope: [SKETCH.md](SKETCH.md).
       panel; change the ratio (preset and custom); undo / redo; Esc and × ask before discarding.
 - [ ] Insert: spans the note's width, in light and dark theme. Pencil button on it → edit → Save:
       the note's picture updates. Same button in the picture's own tab.
-- [ ] Scan paper: camera permission, camera picker (iPhone too), corners + magnifier, Remove
-      shadows, black / middle / white, Rotate, Corners (back), Insert. Is the picture sharp, are
-      the automatic levels close? The camera light goes off after Capture and on closing.
+- [ ] Scan paper from a photo: drop (iPhone HEIC too), paste, Choose a photo; corners + magnifier,
+      Remove shadows, black / middle / white, Rotate, Corners (back), Insert. Are the automatic
+      levels close on a real photo?
 
 ## Odd Agent: stopped, deprecated (2026-12-04)
 

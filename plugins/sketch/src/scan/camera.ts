@@ -12,6 +12,13 @@ export class NoPicture extends Error {
   }
 }
 
+/** The Mac helper app gave no picture. */
+export class HelperFailed extends Error {
+  constructor() {
+    super("no picture from Odd Sketch Camera");
+  }
+}
+
 export interface CameraOptions {
   /** "" = the computer's default camera. */
   deviceId: string;
@@ -113,8 +120,15 @@ export async function listCameras(): Promise<{ id: string; name: string }[]> {
     .map((d, i) => ({ id: d.deviceId, name: d.label || `Camera ${i + 1}` }));
 }
 
-export function cameraProblem(e: unknown): string {
+export function cameraProblem(e: unknown, mac = false): string {
+  if (e instanceof HelperFailed) {
+    return "No picture from the camera. Check that “Odd Sketch Camera” is allowed in System Settings → Privacy & Security → Camera, pick another camera, or use a photo.";
+  }
   if (e instanceof NoPicture) {
+    // Obsidian for Mac is signed without the camera permission: the camera starts, nothing arrives.
+    if (mac && e.camera) {
+      return "Obsidian on Mac can't receive the camera picture yet. Take a photo of your paper with your phone or Photo Booth, then drop it here, paste it, or use “Choose a photo…”.";
+    }
     const from = e.camera ? ` from “${e.camera}”` : " from the camera";
     return `No picture${from}. Pick another camera below, or close other apps using it and try again.`;
   }

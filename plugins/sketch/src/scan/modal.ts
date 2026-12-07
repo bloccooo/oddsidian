@@ -1,12 +1,14 @@
 // The scan window, three steps: take a photo, put the corners on the paper, adjust the levels.
 import { loadLocal } from "@oddsidian/shared/obsidian";
-import { type App, Modal, Notice, Scope } from "obsidian";
+import { type App, Modal, Notice, Platform, Scope } from "obsidian";
 import { confirmDiscard } from "../confirm";
-import { cameraProblem, listCameras, openCamera, showStream, stopCamera } from "./camera";
-import { grabFrame, toCanvas, toWebp } from "./canvas";
+import { cameraProblem, listCameras } from "./camera";
+import { toCanvas, toWebp } from "./canvas";
 import { CornerPicker } from "./corners";
 import { type Levels, applyLevels, autoLevels, histogram, removeShadows } from "./levels";
 import { LevelsBar } from "./levels-bar";
+import { pictureIn, readPhoto } from "./photo";
+import { type Viewfinder, createViewfinder } from "./viewfinder";
 import { type Pixels, type Quad, outputSize, rotate, warp } from "./warp";
 
 const CAMERA_KEY = "odd-sketch:camera";
@@ -17,9 +19,11 @@ type Step = "camera" | "corners" | "adjust";
 
 export class ScanModal extends Modal {
   private step: Step = "camera";
-  private stream: MediaStream | null = null;
-  /** Bumped when leaving the camera step, so a camera that starts late is switched off again. */
-  private cameraRun = 0;
+  private finder: Viewfinder | null = null;
+  /** Undoes what the current step added outside the window's content. */
+  private cleanup: (() => void) | null = null;
+  /** Bumped on every step change, so a photo that loads late is ignored. */
+  private visit = 0;
   private photo: Pixels | null = null;
   private picker: CornerPicker | null = null;
   private quad: Quad | null = null;
@@ -80,9 +84,11 @@ export class ScanModal extends Modal {
   }
 
   private leaveStep() {
-    this.cameraRun++;
-    stopCamera(this.stream);
-    this.stream = null;
+    this.visit++;
+    this.cleanup?.();
+    this.cleanup = null;
+    this.finder?.stop();
+    this.finder = null;
     this.picker?.destroy();
     this.picker = null;
     window.cancelAnimationFrame(this.frame);
@@ -112,9 +118,9 @@ export class ScanModal extends Modal {
   // ------------------------------------------------------------ 1. camera
 
   private showCamera() {
-    const { stage, footer } = this.page("camera", "Hold your paper in front of the camera");
-    const video = stage.createEl("video", { attr: { autoplay: "", playsinline: "" } });
-    video.muted = true;
+    const { stage, footer } = this.page("camera", "Hold your paper in front of the camera, or drop a photo of it here");
+    const finder = createViewfinder(stage);
+    this.finder = finder;
     const status = stage.createDiv({ cls: "odd-sketch-problem" });
     const message = status.createDiv();
     const retry = status.createEl("button", { text: "Try again" });
@@ -124,13 +130,17 @@ export class ScanModal extends Modal {
       status.toggle(Boolean(text));
     };
 
+    this.acceptPhotos(stage, footer);
     const select = footer.createEl("select", { cls: "dropdown", attr: { "aria-label": "Camera" } });
-    const capture = this.main(footer, "Capture (Space)", () => {
-      if (!video.videoWidth) return;
-      this.photo = grabFrame(video);
+    const capture = this.main(footer, "Capture (Space)", () => void take());
+    const take = async () => {
+      const visit = this.visit;
+      const photo = await finder.grab();
+      if (!photo || visit !== this.visit) return;
+      this.photo = photo;
       this.turns = 0;
       this.showCorners();
-    });
+    };
 
     /** The camera list, filled even when the current camera shows nothing, so another can be picked. */
     const fill = async (current: string) => {
@@ -142,33 +152,29 @@ export class ScanModal extends Modal {
     };
 
     let chosen = loadLocal(this.app, CAMERA_KEY, "");
-    const start = async () => {
-      const run = ++this.cameraRun;
-      const wanted = () => run === this.cameraRun;
-      stopCamera(this.stream);
-      this.stream = null;
-      video.srcObject = null;
+    let run = 0;
+    const failed = async (e: unknown) => {
+      console.warn("[odd-sketch] camera", e);
       capture.disabled = true;
-      say("Starting the camera…");
+      say(cameraProblem(e, Platform.isMacOS), true);
+      await fill(chosen);
+    };
+    const start = async () => {
+      const mine = ++run;
+      const visit = this.visit;
+      const current = () => mine === run && visit === this.visit;
+      capture.disabled = true;
+      say(finder.starting);
       try {
         await fill(chosen);
-        const stream = await openCamera({
-          deviceId: chosen,
-          wanted,
-          show: (s) => {
-            this.stream = s;
-            return showStream(video, s);
-          }
-        });
-        if (!stream || !wanted()) return stopCamera(stream);
+        if (!current()) return;
+        const used = await finder.start(chosen, (e) => void failed(e));
+        if (used === null || !current()) return;
         say("");
         capture.disabled = false;
-        await fill(stream.getVideoTracks()[0]?.getSettings().deviceId ?? chosen);
+        await fill(used || chosen);
       } catch (e) {
-        if (!wanted()) return;
-        console.warn("[odd-sketch] camera", e);
-        say(cameraProblem(e), true);
-        await fill(chosen);
+        if (current()) await failed(e);
       }
     };
     select.addEventListener("change", () => {
@@ -179,6 +185,46 @@ export class ScanModal extends Modal {
     });
     retry.onclick = () => void start();
     void start();
+  }
+
+  /** A photo can be chosen, dropped or pasted instead of using the camera. */
+  private acceptPhotos(stage: HTMLElement, footer: HTMLElement) {
+    const visit = this.visit;
+    const use = async (file: File | null) => {
+      if (!file) return;
+      try {
+        const photo = await readPhoto(file);
+        if (visit !== this.visit) return;
+        this.photo = photo;
+        this.turns = 0;
+        this.showCorners();
+      } catch (e) {
+        console.warn("[odd-sketch] photo", e);
+        new Notice("Couldn't open that picture. Try a JPG or PNG.", 8000);
+      }
+    };
+
+    const input = footer.createEl("input", { attr: { type: "file", accept: "image/*,.heic,.heif" } });
+    input.hide();
+    input.onchange = () => void use(pictureIn(input.files));
+    footer.createEl("button", { text: "Choose a photo…" }).onclick = () => input.click();
+
+    stage.addEventListener("dragover", (e) => e.preventDefault());
+    stage.addEventListener("drop", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      void use(pictureIn(e.dataTransfer?.files));
+    });
+    const paste = (e: ClipboardEvent) => {
+      const file = pictureIn(e.clipboardData?.files);
+      if (!file) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void use(file);
+    };
+    const doc = this.modalEl.ownerDocument;
+    doc.addEventListener("paste", paste, true);
+    this.cleanup = () => doc.removeEventListener("paste", paste, true);
   }
 
   // ------------------------------------------------------------ 2. corners

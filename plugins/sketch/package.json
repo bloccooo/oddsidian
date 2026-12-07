@@ -10,6 +10,7 @@
     "@oddsidian/shared": "workspace:*"
   },
   "devDependencies": {
+    "@types/node": "24.19.4",
     "obsidian": "catalog:",
     "vitest": "catalog:"
   }

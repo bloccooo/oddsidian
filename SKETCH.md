@@ -25,7 +25,8 @@ Keeping the UI minimal:
 
 ## Scan paper
 
-1. Live camera, camera picker, Space captures. Asks for the camera's highest resolution.
+1. A photo (drop, paste, choose) or the live camera (camera picker, Space captures). On a Mac the live
+   camera needs the helper app: see the plugin's README.
 2. Drag the four corners onto the paper (crop + straighten). Corners are **not** remembered.
 3. Rough automatic levels, then fine-tune **black, midpoint, white** on a histogram.
    **Remove shadows** on / off. Rotate. No presets.
@@ -53,8 +54,11 @@ First round, 2026-12-07 (odd-sketch 0.1.0, odd-edits 0.1.12):
 - [x] `/` menu entries in Odd Edits
 - [x] README entries, format, lint, tests, build
 - [x] Tried in Obsidian: works well. Fixed in 0.1.1: colour palette cut off at the window's edge.
-- [ ] Scan: the camera showed no picture. 0.1.1 adds time limits, a second try and a message:
-      to check on the MacBook.
+- [x] Scan: found why the Mac camera shows nothing (Obsidian lacks the camera permission).
+      0.1.2 scans from a photo instead.
+- [x] Mac helper test: its own camera permission, one photo taken from Obsidian.
+- [ ] Scan from a photo, and the live picture through the helper: to try on the MacBook.
+- [ ] Later, if the helper proves useful: ship it prebuilt (no ffmpeg) to the team.
 
 Next, if wanted after trying: tune the automatic levels and shadow removal on real photos,
 automatic corner detection.

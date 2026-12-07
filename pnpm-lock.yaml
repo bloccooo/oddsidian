@@ -368,6 +368,9 @@ importers:
         specifier: workspace:*
         version: link:../../shared
     devDependencies:
+      '@types/node':
+        specifier: 24.19.4
+        version: 24.19.4
       obsidian:
         specifier: 'catalog:'
         version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)

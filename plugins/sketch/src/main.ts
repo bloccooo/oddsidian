@@ -71,20 +71,9 @@ class SketchSettingTab extends PluginSettingTab {
     el.empty();
     settingsIntro(el, "Odd Sketch", "Lets you put an idea in a note quickly, by drawing it or scanning it from paper.");
     settingsHowItWorks(el, [
-      [
-        "New sketch",
-        "Right-click in a note → New sketch, or type / and pick Sketch. Draw, then Insert (⌘Enter, Ctrl+Enter)."
-      ],
-      [
-        "Edit a sketch",
-        "Hover a sketch in a note and click the pencil in its top-left corner. A sketch's own tab has the same button."
-      ],
-      [
-        "Scan paper",
-        "Right-click in a note → Scan paper. Capture, drag the four corners onto your sheet, then adjust the black, " +
-          "middle and white handles. The photo itself isn't kept."
-      ]
+      ["New sketch", "Right-click in a note → New sketch, or type / and pick Sketch."],
+      ["Scan paper", "Right-click in a note → Scan paper."]
     ]);
-    settingsFootnote(el, "The / menu needs Odd Edits. On a Mac, an iPhone used as the camera gives sharper scans.");
+    settingsFootnote(el, "The / menu needs Odd Edits. On a Mac, scan from a photo: drop, paste or choose it.");
   }
 }
