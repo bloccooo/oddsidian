@@ -1,7 +1,7 @@
 // What a sketch is made of, and the geometry around it. Pure: no Obsidian or DOM.
 // Positions are canvas units: the canvas is always CANVAS_WIDTH wide, its height follows the ratio.
 import type { Point } from "@oddsidian/shared/simplify";
-import { type PathNode, extentPoints, mapNodes } from "./path";
+import { type PathNode, extentPoints, mapNodes, pointOn, segmentsOf } from "./path";
 
 export type { Point };
 
@@ -49,6 +49,8 @@ export const DEFAULT_STYLE: Style = { stroke: "#1e1e1e", fill: null, width: 5, o
 interface Base extends Style {
   id: string;
   hidden?: boolean;
+  /** Shapes with the same tag are grouped (see groups.ts). */
+  group?: string;
 }
 
 export interface BoxShape extends Base {
@@ -339,8 +341,9 @@ const KAPPA = 0.5523;
 
 /** A shape as an editable path, or null for those edited another way (lines, arrows, text, dots). */
 export function toPath(shape: Shape): PathShape | null {
-  const { id, stroke, fill, width, opacity, size, hidden } = shape;
-  const base = { id, stroke, fill, width, opacity, size, ...(hidden ? { hidden } : {}), type: "path" as const };
+  const { id, stroke, fill, width, opacity, size, hidden, group } = shape;
+  const kept = { ...(hidden ? { hidden } : {}), ...(group ? { group } : {}) };
+  const base = { id, stroke, fill, width, opacity, size, ...kept, type: "path" as const };
   if (shape.type === "path") return shape;
   if (shape.type === "pen") {
     return shape.points.length > 1 ? { ...base, closed: false, nodes: shape.points.map((p) => ({ p })) } : null;
@@ -379,28 +382,24 @@ export function squareCorner(a: Point, b: Point): Point {
   return [a[0] + (b[0] < a[0] ? -side : side), a[1] + (b[1] < a[1] ? -side : side)];
 }
 
-// ---------------------------------------------------------------- the list
-
-/** Moves the selected shapes one step up (+1) or down (-1), keeping their order among themselves. */
-export function reorder(shapes: Shape[], ids: ReadonlySet<string>, step: 1 | -1): Shape[] {
-  const out = shapes.slice();
-  const indexes = out.map((_, i) => i);
-  if (step === 1) indexes.reverse();
-  for (const i of indexes) {
-    const j = i + step;
-    if (!ids.has(out[i]!.id) || j < 0 || j >= out.length || ids.has(out[j]!.id)) continue;
-    [out[i], out[j]] = [out[j]!, out[i]!];
+/** Whether a point is inside a rectangle, circle or closed path, filled or not. */
+export function contains(shape: Shape, point: Point): boolean {
+  if (shape.type === "rect" || shape.type === "ellipse") {
+    const centre = anchorOf(shape);
+    const [x, y] = rotatePoint(point, -rotationOf(shape), centre);
+    const dx = (x - centre[0]) / (shape.w / 2);
+    const dy = (y - centre[1]) / (shape.h / 2);
+    return shape.type === "rect" ? Math.abs(dx) <= 1 && Math.abs(dy) <= 1 : dx * dx + dy * dy <= 1;
   }
-  return out;
-}
-
-/** Puts shape `id` right above or below shape `target` (dragging in the list). */
-export function moveNextTo(shapes: Shape[], id: string, target: string, above: boolean): Shape[] {
-  const moved = shapes.find((s) => s.id === id);
-  if (!moved || id === target) return shapes;
-  const rest = shapes.filter((s) => s.id !== id);
-  const i = rest.findIndex((s) => s.id === target);
-  if (i === -1) return shapes;
-  rest.splice(above ? i + 1 : i, 0, moved);
-  return rest;
+  if (shape.type !== "path" || !shape.closed) return false;
+  // Count the edges crossed going right from the point, with curves cut into short pieces.
+  const outline = segmentsOf(shape.nodes, true).flatMap((s) =>
+    s.curved ? Array.from({ length: 16 }, (_, i) => pointOn(s, i / 16)) : [s.from]
+  );
+  let inside = false;
+  outline.forEach(([ax, ay], i) => {
+    const [bx, by] = outline[(i + 1) % outline.length]!;
+    if (ay > point[1] !== by > point[1] && point[0] < ax + ((point[1] - ay) / (by - ay)) * (bx - ax)) inside = !inside;
+  });
+  return inside;
 }

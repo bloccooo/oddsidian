@@ -16,14 +16,17 @@ width (Odd Images can still resize it).
   change it).
 - Pen: click for a corner, drag for a curve. Click the first point to close the shape; Enter, Esc
   or double-click leaves it open. ⌫ takes back the last point.
-- Points: double-click (or Enter on) a path, drawing, rectangle or circle. Drag points and curve
+- Several shapes: Shift-click, or drag a box over them. **⌘G** groups, **⇧⌘G** ungroups. A click
+  selects the whole group; click a shape's name in the list to select it alone.
+- Points: double-click (or Enter on) a path, drawing, rectangle or circle, grouped or not. Drag points and curve
   handles (⌥ moves one handle alone), click the line to add a point, double-click a point to switch
   corner / curve, ⌫ deletes. Esc or Enter ends. A rectangle or circle becomes a path once changed.
 - Rotate: the knob above the selection, or drag just outside a corner (Shift: 15° steps).
   Rectangles, circles and text keep their angle; for the others the points move.
 - Side panel: stroke and fill (the checkbox switches each on or off), width or text size, opacity;
   below, the list of shapes (drag to reorder, hide, delete).
-- Shift: straight lines, squares and circles, keep proportions. Arrows nudge, ⌘D duplicates,
+- Shift: straight lines, squares and circles, keep proportions. Arrows nudge, ⌘C ⌘X ⌘V copy, cut and
+  paste (also into another sketch), ⌘D duplicates,
   ⌘[ ⌘] reorder, ⌘Z / ⇧⌘Z.
 - **Edit again**: pencil button on the picture in a note, or in the file's tab.
 
@@ -46,7 +49,7 @@ corners aren't. On a Mac the camera needs a one-time setup: [CAMERA-MAC.md](CAME
 
 ## How it works / fragile bits
 
-- Pure, tested: `src/sketch/` (shapes, paths, file format), `src/editor/state.ts` (undo, selection),
+- Pure, tested: `src/sketch/` (shapes, paths, groups, file format), `src/editor/state.ts` (undo, selection),
   `src/scan/warp.ts` and `levels.ts` (straightening, shadows, levels), `src/note/text.ts`.
 - **Live camera doesn't work on macOS**: Obsidian is signed with the microphone permission but not
   `com.apple.security.device.camera`, so the camera starts and no frames arrive (seen with installer

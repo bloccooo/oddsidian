@@ -13,7 +13,8 @@ One editor for quick drawing and vector shapes (everything stays editable).
 - **Points**: double-click a shape to edit its points, as in Figma (added 2026-12-07).
 - **Style**: stroke, fill, line width, opacity.
 - **Hierarchy**: a small list of shapes, top first: select, reorder, hide, delete.
-- **Inspector**: edits the selected shapes.
+- **Inspector**: edits the selected shapes (style only; actions are keyboard shortcuts).
+- **Groups**: ⌘G / ⇧⌘G, one level (added 2026-12-08).
 - **Editing**: move, resize, rotate, duplicate, delete, nudge, undo / redo, Shift keeps shapes regular.
 - **File**: one `.svg` with the editable shapes inside. A normal picture anywhere else.
 - **Edit again**: pencil button when hovering the sketch in a note, or in its tab.
@@ -41,7 +42,7 @@ Commands **New sketch** / **Scan paper**, the editor's right-click menu, and the
 
 ## Not in the first round
 
-Arrows that stick to shapes, groups, gradients, drawing on top of a scan, automatic
+Arrows that stick to shapes, nested groups, resizing several shapes at once, gradients, drawing on top of a scan, automatic
 corner detection, phones (desktop only).
 
 ## Progress
@@ -63,6 +64,7 @@ First round, 2026-12-07 (odd-sketch 0.1.0, odd-edits 0.1.12):
 - [x] Scans work on the MacBook through the helper.
 - [ ] 0.1.4: new capture and adjust layout, white brush, setup guide: to try.
 - [ ] 0.2.0: pen tool, point editing, rotation, stroke / fill switches: built, to try.
+- [ ] 0.3.0: groups, copy / paste, double-click inside unfilled shapes: built, to try.
 - [ ] Later, if the helper proves useful: ship it prebuilt (no ffmpeg) to the team.
 
 Next, if wanted after trying: tune the automatic levels and shadow removal on real photos,

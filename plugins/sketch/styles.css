@@ -247,11 +247,6 @@ circle.odd-sketch-handle,
   font-variant-numeric: tabular-nums;
 }
 
-.odd-sketch-actions {
-  display: flex;
-  justify-content: space-between;
-}
-
 .odd-sketch-modal button.odd-sketch-swatch {
   width: 22px;
   height: 22px;
@@ -314,6 +309,10 @@ circle.odd-sketch-handle,
   border-top: 2px solid transparent;
   border-bottom: 2px solid transparent;
   cursor: pointer;
+}
+
+.odd-sketch-layer.is-grouped {
+  padding-left: var(--size-4-5);
 }
 
 .odd-sketch-layer:hover {

@@ -201,7 +201,8 @@ function parseShape(v: unknown): Shape | null {
     width: num(r.width) ? r.width : DEFAULT_STYLE.width,
     opacity: num(r.opacity) ? Math.min(1, Math.max(0, r.opacity)) : 1,
     size: num(r.size) ? r.size : DEFAULT_STYLE.size,
-    ...(r.hidden === true ? { hidden: true } : {})
+    ...(r.hidden === true ? { hidden: true } : {}),
+    ...(typeof r.group === "string" && r.group ? { group: r.group } : {})
   };
   const turned = num(r.rotation) && r.rotation ? { rotation: r.rotation } : {};
   switch (r.type) {

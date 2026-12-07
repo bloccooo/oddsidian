@@ -191,6 +191,10 @@ export class SketchModal extends Modal {
     if (mod && key === "z") e.shiftKey ? state.redo() : state.undo();
     else if (mod && key === "y") state.redo();
     else if (mod && key === "d") state.duplicate();
+    else if (mod && key === "c") state.copy();
+    else if (mod && key === "x") state.cut();
+    else if (mod && key === "v") state.paste();
+    else if (mod && key === "g") e.shiftKey ? state.ungroup() : state.group();
     else if (mod && key === "a") {
       state.setTool("select");
       state.select(state.sketch.shapes.filter((s) => !s.hidden).map((s) => s.id));

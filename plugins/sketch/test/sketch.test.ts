@@ -9,8 +9,7 @@ import {
   boundsOf,
   canvasHeight,
   emptySketch,
-  moveNextTo,
-  reorder,
+  contains,
   resize,
   resizeByHandle,
   rotate,
@@ -20,6 +19,7 @@ import {
   translate,
   validRatio
 } from "../src/sketch/model";
+import { copiesOf, group, moveNextTo, reorder, ungroup, withGroups } from "../src/sketch/groups";
 import { type PathNode, insertNode, moveHandle, nearestOnPath, pathData, toggleSmooth } from "../src/sketch/path";
 
 const rect = (id: string): Shape => ({ ...DEFAULT_STYLE, id, type: "rect", x: 10, y: 20, w: 100, h: 50 });
@@ -64,8 +64,8 @@ describe("geometry", () => {
     expect(ids(reorder(all, new Set(["a"]), 1))).toBe("bac");
     expect(ids(reorder(all, new Set(["c"]), 1))).toBe("abc");
     expect(ids(reorder(all, new Set(["b", "c"]), -1))).toBe("bca");
-    expect(ids(moveNextTo(all, "a", "c", true))).toBe("bca");
-    expect(ids(moveNextTo(all, "c", "a", false))).toBe("cab");
+    expect(ids(moveNextTo(all, new Set(["a"]), new Set(["c"]), true))).toBe("bca");
+    expect(ids(moveNextTo(all, new Set(["c"]), new Set(["a"]), false))).toBe("cab");
   });
 });
 
@@ -120,7 +120,7 @@ describe("editor state", () => {
     state.duplicate();
     expect(state.sketch.shapes).toHaveLength(2);
     const [copy] = state.selected();
-    state.toggleHidden(copy!.id);
+    state.toggleHidden(new Set([copy!.id]));
     expect(state.selection.size).toBe(0);
     state.remove(new Set(["a"]));
     expect(state.sketch.shapes).toHaveLength(1);
@@ -252,5 +252,66 @@ describe("line and fill switches", () => {
     expect(state.sketch.shapes[0]!.stroke).toBe("#228be6");
     state.setColorOn("fill", true);
     expect(state.sketch.shapes[0]!.fill).toBe("#a5d8ff");
+  });
+});
+
+describe("groups", () => {
+  const all = [rect("a"), rect("b"), rect("c"), rect("d")];
+  const grouped = group(all, new Set(["a", "c"]));
+
+  it("gathers the shapes where the topmost one is", () => {
+    expect(ids(grouped)).toBe("bacd");
+    expect(withGroups(grouped, ["a"])).toEqual(["a", "c"]);
+    // A new group lands beside an existing one, not in the middle of it.
+    const three = [rect("e"), ...group(all, new Set(["a", "b", "c"]))];
+    expect(ids(group(three, new Set(["e", "b"])))).toBe("acebd");
+    expect(ungroup(grouped, new Set(["c"])).some((s) => s.group)).toBe(false);
+  });
+
+  it("moves a group as one, and its shapes inside it", () => {
+    expect(ids(reorder(grouped, new Set(["a", "c"]), 1))).toBe("bdac");
+    expect(ids(reorder(grouped, new Set(["b"]), 1))).toBe("acbd");
+    expect(ids(reorder(grouped, new Set(["a"]), 1))).toBe("bcad");
+    expect(ids(reorder(grouped, new Set(["c"]), 1))).toBe("bacd");
+  });
+
+  it("copies into a group of its own", () => {
+    const [a, c] = copiesOf(grouped.slice(1, 3));
+    expect(a!.group).toBe(c!.group);
+    expect(a!.group).not.toBe(grouped[1]!.group);
+    expect(copiesOf([grouped[1]!])[0]!.group).toBeUndefined();
+  });
+
+  it("is saved, and ends when one shape is left", () => {
+    const sketch = { ratio: { w: 16, h: 9 }, shapes: grouped.map((s) => ({ ...s })) };
+    expect(readSketch(writeSketch(sketch))).toEqual(sketch);
+    const state = new EditorState(sketch);
+    state.remove(new Set(["a"]));
+    expect(state.sketch.shapes.some((s) => s.group)).toBe(false);
+  });
+
+  it("copies, cuts and pastes", () => {
+    const state = new EditorState({ ...emptySketch(), shapes: [rect("a")] });
+    state.select(["a"]);
+    state.copy();
+    state.paste();
+    state.paste();
+    expect(state.sketch.shapes.map((s) => boundsOf(s).x)).toEqual([10, 34, 58]);
+    state.cut();
+    expect(state.sketch.shapes).toHaveLength(2);
+    state.paste();
+    expect(boundsOf(state.selected()[0]!).x).toBe(58);
+  });
+});
+
+describe("inside a shape", () => {
+  it("counts the middle of unfilled boxes, circles and closed paths", () => {
+    expect(contains(rect("a"), [60, 45])).toBe(true);
+    expect(contains(rect("a"), [5, 45])).toBe(false);
+    expect(contains(rotate(rect("a"), 90, [60, 45]), [60, 90])).toBe(true);
+    const circle = toPath({ ...DEFAULT_STYLE, id: "o", type: "ellipse", x: 0, y: 0, w: 100, h: 100 })!;
+    expect(contains(circle, [50, 50])).toBe(true);
+    expect(contains(circle, [4, 4])).toBe(false);
+    expect(contains(pen, [5, 10])).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
-// The editor's memory: the sketch, what's selected, the current tool and style, undo / redo.
+// The editor's memory: the sketch, what's selected, the current tool and style, undo / redo,
+// copied shapes.
 // The board, tool strip, inspector and shape list all read it and redraw when it changes. Pure.
 import {
   DEFAULT_STYLE,
@@ -9,11 +10,11 @@ import {
   type Sketch,
   type Style,
   newId,
-  reorder,
   styleFields,
   toPath,
   translate
 } from "../sketch/model";
+import { copiesOf, group, reorder, tidyGroups, ungroup } from "../sketch/groups";
 import { type PathNode, distance, moveNodes } from "../sketch/path";
 
 export type Tool = "select" | ShapeType;
@@ -21,6 +22,9 @@ export type ColorKey = "stroke" | "fill";
 
 /** Colour used when a line or fill is switched on and none is remembered. */
 const SWITCH_ON: Record<ColorKey, string> = { stroke: "#1e1e1e", fill: "#a5d8ff" };
+
+/** Copied shapes, kept while Obsidian is open so they can go into another sketch. */
+let clipboard: Shape[] = [];
 
 export class EditorState {
   sketch: Sketch;
@@ -98,7 +102,7 @@ export class EditorState {
   }
 
   commitShapes(shapes: Shape[]) {
-    this.commit({ ...this.sketch, shapes });
+    this.commit({ ...this.sketch, shapes: tidyGroups(shapes) });
   }
 
   revert() {
@@ -153,8 +157,13 @@ export class EditorState {
     this.emit();
   }
 
-  toggleSelected(id: string) {
-    if (!this.selection.delete(id)) this.selection.add(id);
+  /** Shift-click: adds the shapes (a group counts as one) to the selection, or takes them out. */
+  toggleSelected(ids: string[]) {
+    const all = ids.every((id) => this.selection.has(id));
+    for (const id of ids) {
+      if (all) this.selection.delete(id);
+      else this.selection.add(id);
+    }
     this.leaveIfGone();
     this.emit();
   }
@@ -302,11 +311,44 @@ export class EditorState {
   }
 
   duplicate() {
-    const copies = this.selected().map((s) => ({ ...translate(s, 24, 24), id: newId() }));
-    if (!copies.length) return;
+    this.insert(this.selected());
+  }
+
+  copy() {
+    const selected = this.selected();
+    if (selected.length) clipboard = selected;
+  }
+
+  cut() {
+    if (!this.selection.size) return;
+    // Kept one step back, so pasting puts them where they were.
+    clipboard = this.selected().map((s) => translate(s, -24, -24));
+    this.remove();
+  }
+
+  paste() {
+    if (!clipboard.length) return;
+    this.setTool("select");
+    // Pasting again steps further along.
+    clipboard = this.insert(clipboard);
+  }
+
+  /** Adds copies of the shapes, a step down and right, and selects them. */
+  private insert(shapes: Shape[]): Shape[] {
+    if (!shapes.length) return [];
+    const copies = copiesOf(shapes.map((s) => translate(s, 24, 24)));
     this.selection = new Set(copies.map((s) => s.id));
     this.leaveIfGone();
     this.commitShapes([...this.sketch.shapes, ...copies]);
+    return copies;
+  }
+
+  group() {
+    this.commitShapes(group(this.sketch.shapes, this.selection));
+  }
+
+  ungroup() {
+    this.commitShapes(ungroup(this.sketch.shapes, this.selection));
   }
 
   nudge(dx: number, dy: number) {
@@ -318,9 +360,11 @@ export class EditorState {
     this.commitShapes(reorder(this.sketch.shapes, this.selection, step));
   }
 
-  toggleHidden(id: string) {
-    const shapes = this.sketch.shapes.map((s) => (s.id === id ? { ...s, hidden: !s.hidden || undefined } : s));
-    if (shapes.some((s) => s.id === id && s.hidden)) this.selection.delete(id);
+  /** Hides the shapes, or shows them all if they're all hidden. */
+  toggleHidden(ids: ReadonlySet<string>) {
+    const hide = this.sketch.shapes.some((s) => ids.has(s.id) && !s.hidden);
+    const shapes = this.sketch.shapes.map((s) => (ids.has(s.id) ? { ...s, hidden: hide || undefined } : s));
+    if (hide) for (const id of ids) this.selection.delete(id);
     this.leaveIfGone();
     this.commitShapes(shapes);
   }

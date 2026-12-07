@@ -3,7 +3,6 @@
 import { type ShapeType, type Style, styleFields } from "../sketch/model";
 import type { ColorKey, EditorState } from "./state";
 import { createSwatch } from "./swatch";
-import { iconButton } from "./tools";
 
 export interface Inspector {
   update(): void;
@@ -61,12 +60,6 @@ export function buildInspector(parent: HTMLElement, state: EditorState): Inspect
   const size = slider("Size", 16, 160, (v) => ({ size: v }));
   const opacity = slider("Opacity", 5, 100, (v) => ({ opacity: v / 100 }));
 
-  const actions = root.createDiv({ cls: "odd-sketch-actions" });
-  iconButton(actions, "copy", "Duplicate (⌘D)", () => state.duplicate());
-  iconButton(actions, "arrow-up", "Bring forward (⌘])", () => state.step(1));
-  iconButton(actions, "arrow-down", "Send backward (⌘[)", () => state.step(-1));
-  iconButton(actions, "trash-2", "Delete (⌫)", () => state.remove());
-
   return {
     closePopovers: () => [stroke.close(), fill.close()].some(Boolean),
     update() {
@@ -77,7 +70,6 @@ export function buildInspector(parent: HTMLElement, state: EditorState): Inspect
           ? []
           : [state.tool];
       root.toggle(types.length > 0);
-      actions.toggle(selected.length > 0);
       if (!types.length) return;
 
       const fields = types.map(styleFields);

@@ -15,6 +15,7 @@ import {
   boundsOf,
   boxBetween,
   canvasHeight,
+  contains,
   intersects,
   localBounds,
   newId,
@@ -27,6 +28,7 @@ import {
   translate,
   unionBounds
 } from "../sketch/model";
+import { withGroups } from "../sketch/groups";
 import {
   type HandleSide,
   distance,
@@ -168,6 +170,11 @@ export class Board {
     return this.state.sketch.shapes.find((s) => s.id === id) ?? null;
   }
 
+  /** The topmost closed shape around a point: unfilled ones can't be hit in the middle. */
+  private shapeAround(point: Point): Shape | null {
+    return [...this.state.sketch.shapes].reverse().find((s) => !s.hidden && contains(s, point)) ?? null;
+  }
+
   private down(e: PointerEvent) {
     if (e.button !== 0 || this.drag) return;
     e.preventDefault();
@@ -242,7 +249,7 @@ export class Board {
       return true;
     }
     // Elsewhere on the same shape unpicks; outside it ends point editing.
-    if (this.shapeAt(e.target)?.id === path.id) {
+    if (this.shapeAt(e.target)?.id === path.id || contains(path, base.from)) {
       state.nodes.clear();
       return true;
     }
@@ -276,11 +283,12 @@ export class Board {
       this.drag = { ...base, kind: "marquee", keep };
       return;
     }
+    const members = withGroups(state.sketch.shapes, [shape.id]);
     if (e.shiftKey) {
-      state.toggleSelected(shape.id);
+      state.toggleSelected(members);
       return;
     }
-    if (!state.selection.has(shape.id)) state.select([shape.id]);
+    if (!state.selection.has(shape.id)) state.select(members);
     this.drag = { ...base, kind: "move", shapes: state.sketch.shapes, ids: new Set(state.selection) };
   }
 
@@ -360,7 +368,7 @@ export class Board {
         const inside = state.sketch.shapes
           .filter((s) => !s.hidden && intersects(this.marquee!, boundsOf(s, measureText)))
           .map((s) => s.id);
-        state.select([...d.keep, ...inside]);
+        state.select([...d.keep, ...withGroups(state.sketch.shapes, inside)]);
       }
     }
   }
@@ -449,14 +457,15 @@ export class Board {
     }
     // A handle of the selection can sit right over the shape.
     const onHandle = target?.classList.contains("odd-sketch-handle") && state.selection.size === 1;
-    const shape = this.shapeAt(target) ?? (onHandle ? state.selected()[0]! : null);
+    const shape = this.shapeAt(target) ?? (onHandle ? state.selected()[0]! : null) ?? this.shapeAround(this.pointOf(e));
     if (shape) this.edit(shape);
   }
 
   /** Double-click or Enter on a shape: type in a text, or edit the points. */
   private edit(shape: Shape): boolean {
-    if (shape.type !== "text") return this.state.editPoints(shape.id);
-    this.openText(shape, false);
+    if (shape.type === "text") this.openText(shape, false);
+    // Lines and arrows have no points mode: picking one out of its group shows its ends.
+    else if (!this.state.editPoints(shape.id)) this.state.select([shape.id]);
     return true;
   }
 

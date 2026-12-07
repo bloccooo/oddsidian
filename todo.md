@@ -6,7 +6,10 @@ Plan and scope: [SKETCH.md](SKETCH.md).
 
 - [ ] 0.2.1 (+ odd-edits 0.1.13): crop on the Adjust step (handles, Enter, then rotate and erase),
       the inserted picture matches; `/` menu → Figma preview shows its icon.
-- [ ] 0.2.0: commit + push, cembro → Update all, reload.
+- [ ] 0.3.0: commit + push, cembro → Update all, reload.
+- [ ] Double-click the middle of an unfilled rectangle and circle → points.
+- [ ] Shift-click / drag a box, ⌘G, move and rotate the group, ⇧⌘G; the list (group row, drag).
+- [ ] ⌘C / ⌘X / ⌘V, also from one sketch into another.
 - [ ] Pen (P): corners, drag for curves, close on the first point, Enter / double-click to leave
       open, ⌫ takes back a point.
 - [ ] Double-click a path, drawing, rectangle, circle: drag points and handles (⌥), click the line
