@@ -4,6 +4,7 @@ import { appendBlock, blockInsert, fileName } from "../src/note/text";
 import { isSketch, readSketch, writeSketch } from "../src/sketch/file";
 import {
   DEFAULT_STYLE,
+  type PathShape,
   type Shape,
   boundsOf,
   canvasHeight,
@@ -11,11 +12,15 @@ import {
   moveNextTo,
   reorder,
   resize,
+  resizeByHandle,
+  rotate,
   snapAngle,
   squareCorner,
+  toPath,
   translate,
   validRatio
 } from "../src/sketch/model";
+import { type PathNode, insertNode, moveHandle, nearestOnPath, pathData, toggleSmooth } from "../src/sketch/path";
 
 const rect = (id: string): Shape => ({ ...DEFAULT_STYLE, id, type: "rect", x: 10, y: 20, w: 100, h: 50 });
 const pen: Shape = {
@@ -131,5 +136,121 @@ describe("putting it in a note", () => {
     expect(blockInsert("", 0, "![[a]]")).toBe("![[a]]\n");
     expect(blockInsert("Some text", 9, "![[a]]")).toBe("\n![[a]]\n");
     expect(appendBlock("Text\n", "![[a]]")).toBe("Text\n\n![[a]]\n");
+  });
+});
+
+describe("rotation", () => {
+  it("turns boxes around a point, and keeps the angle in the picture", () => {
+    const turned = rotate(rect("a"), 90, [60, 45]);
+    expect(turned).toMatchObject({ x: 10, y: 20, rotation: 90 });
+    expect(boundsOf(turned)).toEqual({ x: 35, y: -5, w: 50, h: 100 });
+    expect(rotate(turned, -90, [60, 45])).toEqual(rect("a"));
+    const sketch = { ratio: { w: 16, h: 9 }, shapes: [turned, rotate(text, 30, [0, 0])] };
+    expect(writeSketch(sketch)).toContain('transform="rotate(90 60 45)"');
+    expect(readSketch(writeSketch(sketch))).toEqual(sketch);
+  });
+
+  it("moves the points of drawings", () => {
+    expect(rotate(pen, 180, [0, 0])).toMatchObject({
+      points: [
+        [0, 0],
+        [-10, -20]
+      ]
+    });
+  });
+
+  it("resizes a turned box without moving the opposite side", () => {
+    // Turned a quarter: its right side is at the bottom of the screen.
+    const turned = rotate(rect("a"), 90, [60, 45]);
+    const wider = resizeByHandle(turned, 1, 0, [60, 135], false);
+    expect(boundsOf(wider)).toEqual({ x: 35, y: -5, w: 50, h: 140 });
+  });
+});
+
+describe("paths", () => {
+  const corners: PathNode[] = [{ p: [0, 0] }, { p: [100, 0] }, { p: [100, 100] }];
+  const arch: PathNode[] = [
+    { p: [0, 0], out: [0, -100] },
+    { p: [100, 0], in: [100, -100] }
+  ];
+
+  it("draws straight and curved segments", () => {
+    expect(pathData(corners, true)).toBe("M 0 0 L 100 0 L 100 100 L 0 0 Z");
+    expect(pathData(arch, false)).toBe("M 0 0 C 0 -100 100 -100 100 0");
+    expect(boundsOf({ ...DEFAULT_STYLE, id: "c", type: "path", nodes: arch, closed: false })).toEqual({
+      x: 0,
+      y: -75,
+      w: 100,
+      h: 75
+    });
+  });
+
+  it("adds a point without changing the curve", () => {
+    const split = insertNode(arch, false, 0, 0.5);
+    expect(split).toHaveLength(3);
+    expect(split[1]).toEqual({ p: [50, -75], in: [25, -75], out: [75, -75] });
+    expect(nearestOnPath(split, false, [50, -80])!.distance).toBeCloseTo(5);
+  });
+
+  it("keeps smooth points smooth, unless told otherwise", () => {
+    const node: PathNode = { p: [0, 0], in: [-10, 0], out: [10, 0] };
+    expect(moveHandle(node, "out", [0, 20], false).in).toEqual([0, -20]);
+    expect(moveHandle(node, "out", [0, 20], true).in).toEqual([-10, 0]);
+    const smooth = toggleSmooth(corners, false, 1);
+    expect(smooth[1]!.in).toBeDefined();
+    expect(toggleSmooth(smooth, false, 1)[1]).toEqual({ p: [100, 0] });
+  });
+
+  it("turns boxes and circles into points", () => {
+    expect(toPath(rect("a"))!.nodes.map((n) => n.p)).toEqual([
+      [10, 20],
+      [110, 20],
+      [110, 70],
+      [10, 70]
+    ]);
+    const circle = toPath({ ...DEFAULT_STYLE, id: "o", type: "ellipse", x: 10, y: 20, w: 100, h: 50 })!;
+    expect(boundsOf(circle)).toEqual({ x: 10, y: 20, w: 100, h: 50 });
+    expect(toPath(text)).toBeNull();
+    const sketch = { ratio: { w: 16, h: 9 }, shapes: [circle] };
+    expect(readSketch(writeSketch(sketch))).toEqual(sketch);
+  });
+
+  it("draws with the pen, one undo step per path", () => {
+    const state = new EditorState(emptySketch());
+    state.setTool("path");
+    state.addDraftNode({ p: [0, 0] });
+    state.addDraftNode({ p: [50, 0] });
+    state.addDraftNode({ p: [50, 50] });
+    state.undo();
+    state.addDraftNode({ p: [50, 0.2] });
+    state.finishPath();
+    expect(state.sketch.shapes[0]).toMatchObject({ type: "path", closed: false });
+    expect((state.sketch.shapes[0] as PathShape).nodes).toHaveLength(2);
+    state.undo();
+    expect(state.sketch.shapes).toHaveLength(0);
+  });
+
+  it("only changes a shape once a point is edited", () => {
+    const state = new EditorState({ ...emptySketch(), shapes: [rect("a")] });
+    expect(state.editPoints("a")).toBe(true);
+    expect(state.dirty).toBe(false);
+    state.nodes = new Set([0]);
+    state.removeNodes();
+    expect(state.sketch.shapes[0]).toMatchObject({ type: "path", closed: true });
+    state.undo();
+    expect(state.sketch.shapes[0]!.type).toBe("rect");
+  });
+});
+
+describe("line and fill switches", () => {
+  it("brings the same colour back", () => {
+    const state = new EditorState({ ...emptySketch(), shapes: [{ ...rect("a"), stroke: "#228be6" }] });
+    state.select(["a"]);
+    state.setColorOn("stroke", false);
+    expect(state.sketch.shapes[0]!.stroke).toBeNull();
+    state.setColorOn("stroke", true);
+    expect(state.sketch.shapes[0]!.stroke).toBe("#228be6");
+    state.setColorOn("fill", true);
+    expect(state.sketch.shapes[0]!.fill).toBe("#a5d8ff");
   });
 });

@@ -25,7 +25,7 @@ export interface Swatch {
 export function createSwatch(
   row: HTMLElement,
   label: string,
-  onPick: (value: string | null) => void
+  onPick: (value: string) => void
 ): Swatch & { close(): boolean } {
   const wrap = row.createDiv({ cls: "odd-sketch-swatch-wrap" });
   const button = wrap.createEl("button", { cls: "odd-sketch-swatch", attr: { "aria-label": `${label} colour` } });
@@ -41,7 +41,7 @@ export function createSwatch(
     wrap.ownerDocument.removeEventListener("pointerdown", outside, true);
     return true;
   };
-  const pick = (value: string | null) => {
+  const pick = (value: string) => {
     close();
     onPick(value);
   };
@@ -49,8 +49,6 @@ export function createSwatch(
   button.onclick = () => {
     if (close()) return;
     popover = wrap.createDiv({ cls: "odd-sketch-palette" });
-    const none = popover.createEl("button", { cls: "odd-sketch-swatch is-none", attr: { "aria-label": "None" } });
-    none.onclick = () => pick(null);
     for (const color of PALETTE) {
       const b = popover.createEl("button", { cls: "odd-sketch-swatch", attr: { "aria-label": color } });
       b.style.setProperty("--swatch", color);

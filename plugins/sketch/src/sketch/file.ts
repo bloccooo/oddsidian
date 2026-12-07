@@ -7,11 +7,15 @@ import {
   type Shape,
   type Sketch,
   TEXT_LINE_HEIGHT,
+  anchorOf,
   canvasHeight,
   newId,
   round,
+  rotationOf,
+  styleFields,
   validRatio
 } from "./model";
+import { type PathNode, pathData } from "./path";
 
 export interface SvgNode {
   tag: string;
@@ -43,16 +47,35 @@ export function pathOf(shape: Extract<Shape, { type: "line" | "arrow" | "pen" }>
   return `${line} M ${wing(1)} L ${round(bx)} ${round(by)} L ${wing(-1)}`;
 }
 
+/** The `transform` of a turned box or text. */
+export function turnOf(shape: Shape): Record<string, string> {
+  const degrees = rotationOf(shape);
+  if (!degrees || (shape.type !== "rect" && shape.type !== "ellipse" && shape.type !== "text")) return {};
+  const [x, y] = anchorOf(shape);
+  return { transform: `rotate(${degrees} ${round(x)} ${round(y)})` };
+}
+
 /** The outline or area of a shape (not text), without colours: also used to catch clicks. */
 export function geometryOf(shape: Exclude<Shape, { type: "text" }>): SvgNode {
   switch (shape.type) {
     case "rect":
-      return { tag: "rect", attrs: { x: shape.x, y: shape.y, width: shape.w, height: shape.h } };
+      return {
+        tag: "rect",
+        attrs: { x: shape.x, y: shape.y, width: shape.w, height: shape.h, ...turnOf(shape) }
+      };
     case "ellipse":
       return {
         tag: "ellipse",
-        attrs: { cx: shape.x + shape.w / 2, cy: shape.y + shape.h / 2, rx: shape.w / 2, ry: shape.h / 2 }
+        attrs: {
+          cx: shape.x + shape.w / 2,
+          cy: shape.y + shape.h / 2,
+          rx: shape.w / 2,
+          ry: shape.h / 2,
+          ...turnOf(shape)
+        }
       };
+    case "path":
+      return { tag: "path", attrs: { d: pathData(shape.nodes, shape.closed) } };
     default:
       return { tag: "path", attrs: { d: pathOf(shape) } };
   }
@@ -68,6 +91,7 @@ export function nodeOf(shape: Shape): SvgNode {
         "font-size": shape.size,
         fill: shape.stroke ?? "none",
         "xml:space": "preserve",
+        ...turnOf(shape),
         ...opacity
       },
       children: shape.text.split("\n").map((line, i) => ({
@@ -79,7 +103,7 @@ export function nodeOf(shape: Shape): SvgNode {
     };
   }
   const node = geometryOf(shape);
-  const filled = shape.type === "rect" || shape.type === "ellipse" || shape.type === "pen";
+  const filled = styleFields(shape.type).fill;
   return {
     ...node,
     attrs: {
@@ -160,6 +184,13 @@ const num = (v: unknown): v is number => typeof v === "number" && Number.isFinit
 const point = (v: unknown): v is Point => Array.isArray(v) && v.length === 2 && v.every(num);
 const color = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 
+function parseNode(v: unknown): PathNode | null {
+  if (!v || typeof v !== "object") return null;
+  const n = v as Record<string, unknown>;
+  if (!point(n.p)) return null;
+  return { p: n.p, ...(point(n.in) ? { in: n.in } : {}), ...(point(n.out) ? { out: n.out } : {}) };
+}
+
 function parseShape(v: unknown): Shape | null {
   if (!v || typeof v !== "object") return null;
   const r = v as Record<string, unknown>;
@@ -172,11 +203,12 @@ function parseShape(v: unknown): Shape | null {
     size: num(r.size) ? r.size : DEFAULT_STYLE.size,
     ...(r.hidden === true ? { hidden: true } : {})
   };
+  const turned = num(r.rotation) && r.rotation ? { rotation: r.rotation } : {};
   switch (r.type) {
     case "rect":
     case "ellipse":
       if (!num(r.x) || !num(r.y) || !num(r.w) || !num(r.h)) return null;
-      return { ...style, type: r.type, x: r.x, y: r.y, w: r.w, h: r.h };
+      return { ...style, ...turned, type: r.type, x: r.x, y: r.y, w: r.w, h: r.h };
     case "line":
     case "arrow":
       if (!point(r.a) || !point(r.b)) return null;
@@ -185,9 +217,13 @@ function parseShape(v: unknown): Shape | null {
       const points = Array.isArray(r.points) ? r.points.filter(point) : [];
       return points.length ? { ...style, type: "pen", points } : null;
     }
+    case "path": {
+      const nodes = Array.isArray(r.nodes) ? r.nodes.map(parseNode).filter((n): n is PathNode => n !== null) : [];
+      return nodes.length > 1 ? { ...style, type: "path", nodes, closed: r.closed === true } : null;
+    }
     case "text":
       if (!num(r.x) || !num(r.y) || typeof r.text !== "string" || !r.text.trim()) return null;
-      return { ...style, type: "text", x: r.x, y: r.y, text: r.text };
+      return { ...style, ...turned, type: "text", x: r.x, y: r.y, text: r.text };
     default:
       return null;
   }

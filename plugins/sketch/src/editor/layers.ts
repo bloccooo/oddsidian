@@ -26,7 +26,7 @@ export function buildLayers(parent: HTMLElement, state: EditorState): () => void
 
       row.onclick = (e) => {
         if (eye.contains(e.target as Node) || bin.contains(e.target as Node) || shape.hidden) return;
-        state.tool = "select";
+        state.setTool("select");
         if (e.shiftKey || e.metaKey || e.ctrlKey) state.toggleSelected(shape.id);
         else state.select([shape.id]);
       };

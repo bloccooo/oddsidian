@@ -1,44 +1,67 @@
-// The canvas: draws the sketch and the selection, and turns the pointer into shapes, moves,
-// resizes and text.
+// The canvas: draws the sketch and turns the pointer into shapes, moves, resizes, rotations,
+// paths, point edits and text.
 import { simplify } from "@oddsidian/shared/simplify";
-import { FONT, backgroundOf, geometryOf, nodeOf } from "../sketch/file";
+import { backgroundOf, geometryOf, nodeOf, turnOf } from "../sketch/file";
 import {
   type Bounds,
   CANVAS_WIDTH,
   DEFAULT_STYLE,
+  type PathShape,
   type Point,
   type Shape,
+  type Side,
   type TextShape,
   TEXT_LINE_HEIGHT,
   boundsOf,
   boxBetween,
   canvasHeight,
   intersects,
+  localBounds,
   newId,
-  resize,
+  resizeByHandle,
+  rotate,
+  rotationOf,
   round,
   snapAngle,
   squareCorner,
   translate,
   unionBounds
 } from "../sketch/model";
+import {
+  type HandleSide,
+  distance,
+  insertNode,
+  mirror,
+  moveHandle,
+  moveNodes,
+  nearestOnPath,
+  toggleSmooth
+} from "../sketch/path";
 import { appendNode, measureText, svgEl } from "./dom";
+import { renderOverlay } from "./overlay";
 import type { EditorState } from "./state";
+import { TextInput } from "./text-input";
 
-/** A resize handle: -1 left/top, 0 middle, 1 right/bottom. */
-type Side = -1 | 0 | 1;
-type Handle = { kind: "box"; sx: Side; sy: Side } | { kind: "end"; end: "a" | "b" };
+type DragBase = { pointer: number; from: Point; moved: boolean };
 
-type Drag = { pointer: number; from: Point; moved: boolean } & (
-  | { kind: "draw"; shape: Shape; points: Point[] }
-  | { kind: "move"; shapes: Shape[]; ids: Set<string> }
-  | { kind: "resize"; shape: Shape; bounds: Bounds; handle: Handle }
-  | { kind: "marquee"; keep: Set<string> }
-);
+type Drag = DragBase &
+  (
+    | { kind: "draw"; shape: Shape; points: Point[] }
+    | { kind: "move"; shapes: Shape[]; ids: Set<string> }
+    | { kind: "resize"; shape: Shape; sx: Side; sy: Side }
+    | { kind: "end"; shape: Shape; end: "a" | "b" }
+    | { kind: "rotate"; shapes: Shape[]; ids: Set<string>; pivot: Point }
+    | { kind: "marquee"; keep: Set<string> }
+    /** Pulling the curve handles of the point just placed with the pen. */
+    | { kind: "bend"; index: number; closing: boolean }
+    | { kind: "nodes"; path: PathShape; which: Set<number> }
+    | { kind: "handle"; path: PathShape; index: number; side: HandleSide }
+  );
 
-/** Screen pixels of the handles and of the margin that catches clicks on thin lines. */
-const HANDLE = 8;
+/** Screen pixels of the margin that catches clicks on thin lines. */
 const GRAB = 12;
+
+const angleTo = (from: Point, to: Point) => (Math.atan2(to[1] - from[1], to[0] - from[0]) * 180) / Math.PI;
 
 export class Board {
   private readonly svg: SVGSVGElement;
@@ -51,7 +74,8 @@ export class Board {
   private scale = 1;
   private drag: Drag | null = null;
   private marquee: Bounds | null = null;
-  private textInput: { el: HTMLTextAreaElement; shape: TextShape; isNew: boolean } | null = null;
+  private hover: Point | null = null;
+  private textInput: TextInput | null = null;
 
   constructor(
     private readonly area: HTMLElement,
@@ -92,21 +116,35 @@ export class Board {
     this.sheet.replaceChildren();
     appendNode(this.sheet, backgroundOf(height));
     this.renderShapes();
-    this.renderOverlay();
-    this.placeTextInput();
+    this.drawOverlay();
+    this.textInput?.place(this.svg, this.scale);
+  }
+
+  private drawOverlay() {
+    if (this.textInput) this.overlay.replaceChildren();
+    else {
+      const { scale, marquee, hover } = this;
+      renderOverlay(this.overlay, this.state, { scale, marquee, hover });
+    }
   }
 
   private renderShapes() {
     this.shapesG.replaceChildren();
-    const live = this.drag?.kind === "draw" ? [this.drag.shape] : [];
+    const { draft, style } = this.state;
+    const live: Shape[] = this.drag?.kind === "draw" ? [this.drag.shape] : [];
+    if (draft) {
+      const stroke = style.stroke ?? DEFAULT_STYLE.stroke;
+      live.push({ ...style, stroke, id: "draft", type: "path", nodes: draft, closed: false });
+    }
     for (const shape of [...this.state.sketch.shapes, ...live]) {
       if (shape.hidden || shape.id === this.textInput?.shape.id) continue;
       const g = svgEl(this.shapesG, "g", { "data-id": shape.id, class: "odd-sketch-shape" });
       appendNode(g, nodeOf(shape));
       // Something wider (or, for text, the whole box) to click on.
       if (shape.type === "text") {
-        const b = boundsOf(shape, measureText);
-        svgEl(g, "rect", { x: b.x, y: b.y, width: b.w, height: b.h, fill: "transparent", "pointer-events": "all" });
+        const { x, y, w, h } = localBounds(shape, measureText);
+        const box = { x, y, width: w, height: h, fill: "transparent", "pointer-events": "all" };
+        svgEl(g, "rect", { ...box, ...turnOf(shape) });
       } else {
         const hit = appendNode(g, geometryOf(shape));
         const filled = "fill" in shape && shape.fill && shape.type !== "line" && shape.type !== "arrow";
@@ -116,62 +154,6 @@ export class Board {
         hit.setAttribute("pointer-events", filled ? "all" : "stroke");
       }
     }
-  }
-
-  private renderOverlay() {
-    this.overlay.replaceChildren();
-    const selected = this.state.selected().filter((s) => !s.hidden);
-    const px = 1 / this.scale;
-    const outline = (b: Bounds, cls: string) =>
-      svgEl(this.overlay, "rect", {
-        class: cls,
-        x: b.x,
-        y: b.y,
-        width: b.w,
-        height: b.h,
-        "stroke-width": px
-      });
-    if (this.marquee) outline(this.marquee, "odd-sketch-marquee");
-    if (!selected.length || this.textInput) return;
-
-    const single = selected.length === 1 ? selected[0]! : null;
-    if (single?.type === "line" || single?.type === "arrow") {
-      this.handleDot(single.a, "a");
-      this.handleDot(single.b, "b");
-      return;
-    }
-    const bounds = unionBounds(selected.map((s) => boundsOf(s, measureText)))!;
-    outline(bounds, "odd-sketch-outline");
-    if (!single || single.type === "text") return;
-    const sides: Side[] = [-1, 0, 1];
-    for (const sx of sides) {
-      for (const sy of sides) {
-        if (!sx && !sy) continue;
-        const size = HANDLE * px;
-        const el = svgEl(this.overlay, "rect", {
-          class: "odd-sketch-handle",
-          x: bounds.x + ((sx + 1) / 2) * bounds.w - size / 2,
-          y: bounds.y + ((sy + 1) / 2) * bounds.h - size / 2,
-          width: size,
-          height: size,
-          "stroke-width": px,
-          "data-sx": sx,
-          "data-sy": sy
-        });
-        el.style.cursor = !sx ? "ns-resize" : !sy ? "ew-resize" : sx === sy ? "nwse-resize" : "nesw-resize";
-      }
-    }
-  }
-
-  private handleDot([x, y]: Point, end: "a" | "b") {
-    svgEl(this.overlay, "circle", {
-      class: "odd-sketch-handle",
-      cx: x,
-      cy: y,
-      r: (HANDLE / 2 + 1) / this.scale,
-      "stroke-width": 1 / this.scale,
-      "data-end": end
-    });
   }
 
   // ------------------------------------------------------------ pointer
@@ -184,14 +166,6 @@ export class Board {
   private shapeAt(target: EventTarget | null): Shape | null {
     const id = (target as Element | null)?.closest("[data-id]")?.getAttribute("data-id");
     return this.state.sketch.shapes.find((s) => s.id === id) ?? null;
-  }
-
-  private handleAt(target: EventTarget | null): Handle | null {
-    const el = target as SVGElement | null;
-    if (!el?.classList.contains("odd-sketch-handle")) return null;
-    const end = el.dataset.end;
-    if (end === "a" || end === "b") return { kind: "end", end };
-    return { kind: "box", sx: Number(el.dataset.sx) as Side, sy: Number(el.dataset.sy) as Side };
   }
 
   private down(e: PointerEvent) {
@@ -207,22 +181,89 @@ export class Board {
     const base = { pointer: e.pointerId, from, moved: false };
     const { state } = this;
 
-    const handle = this.handleAt(e.target);
-    const selected = state.selected();
-    if (handle && selected.length === 1) {
-      const shape = selected[0]!;
-      this.drag = { ...base, kind: "resize", shape, bounds: boundsOf(shape, measureText), handle };
-    } else if (state.tool === "select") {
-      this.grab(e, base);
-    } else if (state.tool === "text") {
-      const under = this.shapeAt(e.target);
-      this.openText(under?.type === "text" ? under : this.newText(from), under?.type !== "text");
-      return;
-    } else {
-      this.drag = { ...base, kind: "draw", shape: this.newShape(from), points: [from] };
+    if (!(state.editing && this.grabPoint(e, base)) && !this.grabHandle(e, base)) {
+      if (state.tool === "select") this.grab(e, base);
+      else if (state.tool === "path") this.penDown(e, base);
+      else if (state.tool === "text") {
+        const under = this.shapeAt(e.target);
+        this.openText(under?.type === "text" ? under : this.newText(from), under?.type !== "text");
+        return;
+      } else this.drag = { ...base, kind: "draw", shape: this.newShape(from), points: [from] };
     }
     this.svg.setPointerCapture(e.pointerId);
     this.render();
+  }
+
+  /** The resize, end and rotate handles of the selection. */
+  private grabHandle(e: PointerEvent, base: DragBase): boolean {
+    const el = e.target as SVGElement;
+    const { state } = this;
+    const selected = state.selected();
+    const { rotate: turning, end, sx, sy } = el.dataset;
+    if (turning !== undefined) {
+      const b = unionBounds(selected.map((s) => boundsOf(s, measureText)));
+      if (!b) return false;
+      const pivot: Point = [b.x + b.w / 2, b.y + b.h / 2];
+      const ids = new Set(state.selection);
+      this.drag = { ...base, kind: "rotate", shapes: state.sketch.shapes, ids, pivot };
+      return true;
+    }
+    const shape = selected.length === 1 ? selected[0]! : null;
+    if (!shape || !el.classList.contains("odd-sketch-handle")) return false;
+    if (end === "a" || end === "b") this.drag = { ...base, kind: "end", shape, end };
+    else this.drag = { ...base, kind: "resize", shape, sx: Number(sx) as Side, sy: Number(sy) as Side };
+    return true;
+  }
+
+  /** Point editing: a point, a curve handle, or the line itself (adds a point). */
+  private grabPoint(e: PointerEvent, base: DragBase): boolean {
+    const { state } = this;
+    const path = state.editedPath();
+    if (!path) return false;
+    const { node, handle, index } = (e.target as SVGElement).dataset;
+    if (handle === "in" || handle === "out") {
+      this.drag = { ...base, kind: "handle", path, index: Number(index), side: handle };
+      return true;
+    }
+    if (node !== undefined) {
+      const i = Number(node);
+      if (e.shiftKey) {
+        if (!state.nodes.delete(i)) state.nodes.add(i);
+      } else if (!state.nodes.has(i)) state.nodes = new Set([i]);
+      this.drag = { ...base, kind: "nodes", path, which: new Set(state.nodes) };
+      return true;
+    }
+    const near = nearestOnPath(path.nodes, path.closed, base.from);
+    if (near && near.distance * this.scale < GRAB / 2) {
+      const next = { ...path, nodes: insertNode(path.nodes, path.closed, near.segment, near.t) };
+      state.nodes = new Set([near.segment + 1]);
+      state.previewShapes(state.replaced(next));
+      this.drag = { ...base, kind: "nodes", path: next, which: new Set(state.nodes) };
+      return true;
+    }
+    // Elsewhere on the same shape unpicks; outside it ends point editing.
+    if (this.shapeAt(e.target)?.id === path.id) {
+      state.nodes.clear();
+      return true;
+    }
+    state.stopEditing();
+    return false;
+  }
+
+  /** Pen tool: place a point (dragging curves it), or close the path on its first point. */
+  private penDown(e: PointerEvent, base: DragBase) {
+    const { state } = this;
+    const draft = state.draft ?? [];
+    const first = draft[0];
+    if (draft.length > 1 && first && distance(first.p, base.from) * this.scale < GRAB) {
+      this.drag = { ...base, from: first.p, kind: "bend", index: 0, closing: true };
+      return;
+    }
+    const last = draft[draft.length - 1];
+    const at = e.shiftKey && last ? snapAngle(last.p, base.from) : base.from;
+    this.drag = { ...base, from: at, kind: "bend", index: draft.length, closing: false };
+    this.hover = null;
+    state.addDraftNode({ p: at });
   }
 
   /** Select tool: pick what's under the pointer and move it, or draw a selection box. */
@@ -245,64 +286,83 @@ export class Board {
 
   private move(e: PointerEvent) {
     const d = this.drag;
-    if (!d || e.pointerId !== d.pointer) return;
+    if (!d) {
+      if (!this.state.draft) return;
+      this.hover = this.pointOf(e);
+      this.drawOverlay();
+      return;
+    }
+    if (e.pointerId !== d.pointer) return;
     const to = this.pointOf(e);
     // A click with a shaky hand isn't a move.
-    if (!d.moved && Math.hypot(to[0] - d.from[0], to[1] - d.from[1]) * this.scale < 3 && d.kind !== "draw") return;
+    if (!d.moved && distance(d.from, to) * this.scale < 3 && d.kind !== "draw") return;
     d.moved = true;
+    const { state } = this;
+    const preview = (shape: Shape) => state.previewShapes(state.replaced(shape));
 
-    if (d.kind === "draw") {
-      if (d.shape.type === "pen") {
-        const events = e.getCoalescedEvents?.() ?? [];
-        for (const ev of events.length ? events : [e]) d.points.push(this.pointOf(ev));
-        d.shape = { ...d.shape, points: d.points };
-      } else if (d.shape.type === "line" || d.shape.type === "arrow") {
-        d.shape = { ...d.shape, b: e.shiftKey ? snapAngle(d.from, to) : to };
-      } else if (d.shape.type === "rect" || d.shape.type === "ellipse") {
-        d.shape = { ...d.shape, ...boxBetween(d.from, e.shiftKey ? squareCorner(d.from, to) : to) };
+    switch (d.kind) {
+      case "draw":
+        if (d.shape.type === "pen") {
+          const events = e.getCoalescedEvents?.() ?? [];
+          for (const ev of events.length ? events : [e]) d.points.push(this.pointOf(ev));
+          d.shape = { ...d.shape, points: d.points };
+        } else if (d.shape.type === "line" || d.shape.type === "arrow") {
+          d.shape = { ...d.shape, b: e.shiftKey ? snapAngle(d.from, to) : to };
+        } else if (d.shape.type === "rect" || d.shape.type === "ellipse") {
+          d.shape = { ...d.shape, ...boxBetween(d.from, e.shiftKey ? squareCorner(d.from, to) : to) };
+        }
+        this.renderShapes();
+        break;
+      case "move": {
+        const dx = to[0] - d.from[0];
+        const dy = to[1] - d.from[1];
+        state.previewShapes(d.shapes.map((s) => (d.ids.has(s.id) ? translate(s, dx, dy) : s)));
+        break;
       }
-      this.renderShapes();
-    } else if (d.kind === "move") {
-      const dx = to[0] - d.from[0];
-      const dy = to[1] - d.from[1];
-      this.state.previewShapes(d.shapes.map((s) => (d.ids.has(s.id) ? translate(s, dx, dy) : s)));
-    } else if (d.kind === "resize") {
-      const next = this.resized(d, to, e.shiftKey);
-      this.state.previewShapes(this.state.sketch.shapes.map((s) => (s.id === next.id ? next : s)));
-    } else {
-      this.marquee = boxBetween(d.from, to);
-      const inside = this.state.sketch.shapes
-        .filter((s) => !s.hidden && intersects(this.marquee!, boundsOf(s, measureText)))
-        .map((s) => s.id);
-      this.state.select([...d.keep, ...inside]);
+      case "resize":
+        preview(resizeByHandle(d.shape, d.sx, d.sy, to, e.shiftKey));
+        break;
+      case "end": {
+        if (d.shape.type !== "line" && d.shape.type !== "arrow") break;
+        const other = d.end === "a" ? d.shape.b : d.shape.a;
+        preview({ ...d.shape, [d.end]: e.shiftKey ? snapAngle(other, to) : to });
+        break;
+      }
+      case "rotate": {
+        let by = angleTo(d.pivot, to) - angleTo(d.pivot, d.from);
+        if (e.shiftKey) {
+          // Steps of 15°, counted from upright when a single turned shape remembers its angle.
+          const only = d.ids.size === 1 ? d.shapes.find((s) => d.ids.has(s.id)) : undefined;
+          const start = only ? rotationOf(only) : 0;
+          by = Math.round((start + by) / 15) * 15 - start;
+        }
+        state.previewShapes(d.shapes.map((s) => (d.ids.has(s.id) ? rotate(s, by, d.pivot) : s)));
+        break;
+      }
+      case "bend": {
+        const node = state.draft?.[d.index];
+        if (node) state.setDraftNode(d.index, { p: node.p, in: mirror(to, node.p), out: to });
+        break;
+      }
+      case "nodes": {
+        const dx = to[0] - d.from[0];
+        const dy = to[1] - d.from[1];
+        preview({ ...d.path, nodes: moveNodes(d.path.nodes, d.which, dx, dy) });
+        break;
+      }
+      case "handle": {
+        const nodes = d.path.nodes.map((n, i) => (i === d.index ? moveHandle(n, d.side, to, e.altKey) : n));
+        preview({ ...d.path, nodes });
+        break;
+      }
+      case "marquee": {
+        this.marquee = boxBetween(d.from, to);
+        const inside = state.sketch.shapes
+          .filter((s) => !s.hidden && intersects(this.marquee!, boundsOf(s, measureText)))
+          .map((s) => s.id);
+        state.select([...d.keep, ...inside]);
+      }
     }
-  }
-
-  private resized(d: Extract<Drag, { kind: "resize" }>, to: Point, shift: boolean): Shape {
-    const { shape, bounds, handle } = d;
-    if (handle.kind === "end") {
-      if (shape.type !== "line" && shape.type !== "arrow") return shape;
-      const other = handle.end === "a" ? shape.b : shape.a;
-      return { ...shape, [handle.end]: shift ? snapAngle(other, to) : to };
-    }
-    // The opposite side stays put.
-    let a: Point = [bounds.x, bounds.y];
-    let b: Point = [bounds.x + bounds.w, bounds.y + bounds.h];
-    if (handle.sx === -1) a = [to[0], a[1]];
-    if (handle.sx === 1) b = [to[0], b[1]];
-    if (handle.sy === -1) a = [a[0], to[1]];
-    if (handle.sy === 1) b = [b[0], to[1]];
-    let box = boxBetween(a, b);
-    if (shift && handle.sx && handle.sy && bounds.w && bounds.h) {
-      // Shift on a corner keeps the proportions.
-      const k = Math.max(box.w / bounds.w, box.h / bounds.h);
-      const corner: Point = [
-        handle.sx === 1 ? bounds.x : bounds.x + bounds.w,
-        handle.sy === 1 ? bounds.y : bounds.y + bounds.h
-      ];
-      box = boxBetween(corner, [corner[0] + handle.sx * bounds.w * k, corner[1] + handle.sy * bounds.h * k]);
-    }
-    return resize(shape, bounds, box);
   }
 
   private up(e: PointerEvent) {
@@ -312,7 +372,10 @@ export class Board {
     this.marquee = null;
     if (d.kind === "draw") this.finishDraw(d);
     else if (d.kind === "marquee") this.render();
-    else this.state.commit();
+    else if (d.kind === "bend") {
+      if (d.closing) this.state.finishPath(true);
+      else this.render();
+    } else this.state.commit();
   }
 
   private finishDraw(d: Extract<Drag, { kind: "draw" }>) {
@@ -368,42 +431,74 @@ export class Board {
   }
 
   private doubleClick(e: MouseEvent) {
-    const shape = this.shapeAt(this.svg.ownerDocument.elementFromPoint(e.clientX, e.clientY));
-    if (shape?.type === "text" && this.state.tool === "select") this.openText(shape, false);
+    const { state } = this;
+    // The two clicks placed the same point twice: finishing counts it once.
+    if (state.draft) {
+      state.finishPath(false, 4 / this.scale);
+      return;
+    }
+    if (state.tool !== "select") return;
+    const target = this.svg.ownerDocument.elementFromPoint(e.clientX, e.clientY) as SVGElement | null;
+    const path = state.editedPath();
+    if (path) {
+      const node = target?.dataset.node;
+      if (node === undefined) return;
+      const nodes = toggleSmooth(path.nodes, path.closed, Number(node));
+      state.commitShapes(state.replaced({ ...path, nodes }));
+      return;
+    }
+    // A handle of the selection can sit right over the shape.
+    const onHandle = target?.classList.contains("odd-sketch-handle") && state.selection.size === 1;
+    const shape = this.shapeAt(target) ?? (onHandle ? state.selected()[0]! : null);
+    if (shape) this.edit(shape);
+  }
+
+  /** Double-click or Enter on a shape: type in a text, or edit the points. */
+  private edit(shape: Shape): boolean {
+    if (shape.type !== "text") return this.state.editPoints(shape.id);
+    this.openText(shape, false);
+    return true;
+  }
+
+  /** Keys for the path being drawn and for point editing; true if the key was used. */
+  keydown(e: KeyboardEvent): boolean {
+    if (e.metaKey || e.ctrlKey || e.altKey) return false;
+    const { state } = this;
+    const erase = e.key === "Backspace" || e.key === "Delete";
+    if (state.draft) {
+      if (e.key === "Enter") state.finishPath();
+      else if (erase) state.popDraft();
+      else return false;
+      return true;
+    }
+    if (state.editing) {
+      const arrows: Record<string, Point> = {
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1]
+      };
+      const arrow = arrows[e.key];
+      const by = e.shiftKey ? 20 : 2;
+      if (e.key === "Enter") state.stopEditing();
+      else if (erase) state.removeNodes();
+      else if (arrow) state.nudgeNodes(arrow[0] * by, arrow[1] * by);
+      else return false;
+      return true;
+    }
+    const selected = state.selected();
+    return e.key === "Enter" && selected.length === 1 && this.edit(selected[0]!);
   }
 
   private openText(shape: TextShape, isNew: boolean) {
-    const el = this.holder.createEl("textarea", { cls: "odd-sketch-text", attr: { wrap: "off", rows: "1" } });
-    el.value = shape.text;
-    this.textInput = { el, shape, isNew };
-    el.addEventListener("input", () => this.placeTextInput());
-    el.addEventListener("keydown", (e) => {
-      if (e.isComposing) return;
-      if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        this.commitText();
-      }
-    });
+    this.textInput = new TextInput(
+      this.holder,
+      shape,
+      isNew,
+      () => this.textInput?.place(this.svg, this.scale),
+      () => this.commitText()
+    );
     this.render();
-    window.setTimeout(() => el.focus(), 0);
-  }
-
-  private placeTextInput() {
-    const input = this.textInput;
-    if (!input) return;
-    const { el, shape } = input;
-    const size = shape.size * this.scale;
-    const lines = el.value.split("\n");
-    const width = Math.max(...lines.map((l) => measureText(l, size)), size * 4);
-    const board = this.svg.getBoundingClientRect();
-    const holder = this.holder.getBoundingClientRect();
-    el.style.left = `${board.left - holder.left + shape.x * this.scale}px`;
-    el.style.top = `${board.top - holder.top + shape.y * this.scale}px`;
-    el.style.width = `${width + size}px`;
-    el.style.height = `${lines.length * size * TEXT_LINE_HEIGHT}px`;
-    el.style.font = `${size}px/${TEXT_LINE_HEIGHT} ${FONT}`;
-    el.style.color = shape.stroke ?? "#1e1e1e";
   }
 
   /** Keeps what's being typed. Empty text removes the shape. */
@@ -411,8 +506,7 @@ export class Board {
     const input = this.textInput;
     if (!input) return false;
     this.textInput = null;
-    const text = input.el.value.replace(/\s+$/, "");
-    input.el.remove();
+    const text = input.take();
     const { state } = this;
     const { shape, isNew } = input;
     if (isNew) {

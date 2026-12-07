@@ -106,6 +106,8 @@
   touch-action: none;
   user-select: none;
   cursor: crosshair;
+  /* The rotate knob of a shape at the top edge stays reachable. */
+  overflow: visible;
 }
 
 .odd-sketch-board[data-tool="select"] {
@@ -141,8 +143,29 @@
   stroke: var(--interactive-accent);
 }
 
-circle.odd-sketch-handle {
+circle.odd-sketch-handle,
+.odd-sketch-knob,
+.odd-sketch-rotate-zone,
+.odd-sketch-node,
+.odd-sketch-bend {
   cursor: grab;
+}
+
+.odd-sketch-knob,
+.odd-sketch-node,
+.odd-sketch-bend {
+  fill: #ffffff;
+  stroke: var(--interactive-accent);
+}
+
+.odd-sketch-node.is-picked,
+.odd-sketch-bend {
+  fill: var(--interactive-accent);
+}
+
+.odd-sketch-rotate-zone {
+  fill: transparent;
+  stroke: none;
 }
 
 .odd-sketch-holder textarea.odd-sketch-text {

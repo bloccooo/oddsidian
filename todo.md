@@ -1,10 +1,18 @@
 # To do (share site, picked up 2026-11-30)
 
-## Try Odd Sketch (0.1.0, built 2026-12-07, never run in Obsidian)
+## Try Odd Sketch
 
 Plan and scope: [SKETCH.md](SKETCH.md).
 
-- [ ] 0.1.4: commit + push, cembro → Update all. Scan: bottom row, Enter and Space capture, corners
+- [ ] 0.2.0: commit + push, cembro → Update all, reload.
+- [ ] Pen (P): corners, drag for curves, close on the first point, Enter / double-click to leave
+      open, ⌫ takes back a point.
+- [ ] Double-click a path, drawing, rectangle, circle: drag points and handles (⌥), click the line
+      to add, double-click a point (corner / curve), ⌫, Esc.
+- [ ] Rotate each kind (knob and corners, Shift), several at once; resize a turned rectangle; edit
+      turned text. Insert, then edit again: angles kept.
+- [ ] Stroke / fill checkboxes: off and on brings the colour back.
+- [ ] Scan: bottom row, Enter and Space capture, corners
       start at the edges, Auto / icons / eraser (sizes, ⌘Z), the erasing is in the inserted picture.
       The Setup guide button opens the GitHub page (works once pushed).
 - [ ] In cembro: Odd Manager → Update all, tick **odd-sketch** in the team plugins table, reload.

@@ -2,9 +2,10 @@
 import { setIcon } from "obsidian";
 import type { EditorState, Tool } from "./state";
 
-export const TOOLS: { tool: Tool; icon: string; label: string; key: string }[] = [
+export const TOOLS: { tool: Tool; icon: string; label: string; key: string; shift?: boolean }[] = [
   { tool: "select", icon: "mouse-pointer-2", label: "Select", key: "v" },
-  { tool: "pen", icon: "pencil", label: "Pencil", key: "p" },
+  { tool: "pen", icon: "pencil", label: "Pencil", key: "p", shift: true },
+  { tool: "path", icon: "pen-tool", label: "Pen", key: "p" },
   { tool: "line", icon: "minus", label: "Line", key: "l" },
   { tool: "arrow", icon: "move-up-right", label: "Arrow", key: "a" },
   { tool: "rect", icon: "square", label: "Rectangle", key: "r" },
@@ -23,7 +24,9 @@ export function buildToolStrip(parent: HTMLElement, state: EditorState): () => v
   const strip = parent.createDiv({ cls: "odd-sketch-tools" });
   const buttons = TOOLS.map((t) => ({
     tool: t.tool,
-    el: iconButton(strip, t.icon, `${t.label} (${t.key.toUpperCase()})`, () => state.setTool(t.tool))
+    el: iconButton(strip, t.icon, `${t.label} (${t.shift ? "⇧" : ""}${t.key.toUpperCase()})`, () =>
+      state.setTool(t.tool)
+    )
   }));
   strip.createDiv({ cls: "odd-sketch-divider" });
   const undo = iconButton(strip, "undo-2", "Undo (⌘Z)", () => state.undo());

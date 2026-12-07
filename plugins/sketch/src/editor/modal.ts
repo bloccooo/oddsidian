@@ -97,7 +97,7 @@ export class SketchModal extends Modal {
 
   /** The × button, a click outside and Cancel all come here: ask before losing a drawing. */
   override close() {
-    this.board?.commitText();
+    this.finishPending();
     if (this.closing || !this.state.dirty) {
       super.close();
       return;
@@ -152,10 +152,18 @@ export class SketchModal extends Modal {
     };
   }
 
+  /** Keeps the text being typed and the path being drawn. */
+  private finishPending() {
+    this.board?.commitText();
+    this.state.finishPath();
+  }
+
   private escape() {
     if (this.inspector?.closePopovers()) return;
     if (this.board?.commitText()) return;
     if (this.board?.cancel()) return;
+    if (this.state.finishPath()) return;
+    if (this.state.stopEditing()) return;
     if (this.state.selection.size) this.state.select([]);
     else this.close();
   }
@@ -168,7 +176,11 @@ export class SketchModal extends Modal {
       void this.save();
       return;
     }
-    if ((e.target as HTMLElement).closest("textarea, input:not([type=range]), select")) return;
+    if ((e.target as HTMLElement).closest("textarea, input:not([type=range]):not([type=checkbox]), select")) return;
+    if (this.board?.keydown(e)) {
+      e.preventDefault();
+      return;
+    }
     const { state } = this;
     const nudge: Record<string, [number, number]> = {
       arrowleft: [-1, 0],
@@ -180,7 +192,7 @@ export class SketchModal extends Modal {
     else if (mod && key === "y") state.redo();
     else if (mod && key === "d") state.duplicate();
     else if (mod && key === "a") {
-      state.tool = "select";
+      state.setTool("select");
       state.select(state.sketch.shapes.filter((s) => !s.hidden).map((s) => s.id));
     } else if (mod && key === "]") state.step(1);
     else if (mod && key === "[") state.step(-1);
@@ -189,7 +201,7 @@ export class SketchModal extends Modal {
       const by = e.shiftKey ? 20 : 2;
       state.nudge(nudge[key][0] * by, nudge[key][1] * by);
     } else {
-      const tool = !mod && !e.altKey ? TOOLS.find((t) => t.key === key) : undefined;
+      const tool = !mod && !e.altKey ? TOOLS.find((t) => t.key === key && Boolean(t.shift) === e.shiftKey) : undefined;
       if (!tool) return;
       state.setTool(tool.tool);
     }
@@ -198,7 +210,7 @@ export class SketchModal extends Modal {
 
   private async save() {
     if (this.saving) return;
-    this.board?.commitText();
+    this.finishPending();
     if (!this.state.sketch.shapes.some((s) => !s.hidden)) {
       new Notice("Draw something first (or Cancel).");
       return;

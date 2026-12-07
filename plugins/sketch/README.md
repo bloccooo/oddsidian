@@ -11,10 +11,18 @@ A white board with a thin grey border, **16:9** unless you change it (presets or
 **Insert** (⌘Enter) saves it to the vault's attachment folder and embeds it; it spans the note's
 width (Odd Images can still resize it).
 
-- Tools: **V** select, **P** pencil, **L** line, **A** arrow, **R** rectangle, **O** circle,
-  **T** text (Enter places it, Shift+Enter new line, double-click to change it).
-- Side panel: stroke, fill, width or text size, opacity; below, the list of shapes (drag to
-  reorder, hide, delete).
+- Tools: **V** select, **P** pen, **⇧P** pencil (freehand), **L** line, **A** arrow,
+  **R** rectangle, **O** circle, **T** text (Enter places it, Shift+Enter new line, double-click to
+  change it).
+- Pen: click for a corner, drag for a curve. Click the first point to close the shape; Enter, Esc
+  or double-click leaves it open. ⌫ takes back the last point.
+- Points: double-click (or Enter on) a path, drawing, rectangle or circle. Drag points and curve
+  handles (⌥ moves one handle alone), click the line to add a point, double-click a point to switch
+  corner / curve, ⌫ deletes. Esc or Enter ends. A rectangle or circle becomes a path once changed.
+- Rotate: the knob above the selection, or drag just outside a corner (Shift: 15° steps).
+  Rectangles, circles and text keep their angle; for the others the points move.
+- Side panel: stroke and fill (the checkbox switches each on or off), width or text size, opacity;
+  below, the list of shapes (drag to reorder, hide, delete).
 - Shift: straight lines, squares and circles, keep proportions. Arrows nudge, ⌘D duplicates,
   ⌘[ ⌘] reorder, ⌘Z / ⇧⌘Z.
 - **Edit again**: pencil button on the picture in a note, or in the file's tab.
@@ -37,7 +45,7 @@ corners aren't. On a Mac the camera needs a one-time setup: [CAMERA-MAC.md](CAME
 
 ## How it works / fragile bits
 
-- Pure, tested: `src/sketch/` (shapes, file format), `src/editor/state.ts` (undo, selection),
+- Pure, tested: `src/sketch/` (shapes, paths, file format), `src/editor/state.ts` (undo, selection),
   `src/scan/warp.ts` and `levels.ts` (straightening, shadows, levels), `src/note/text.ts`.
 - **Live camera doesn't work on macOS**: Obsidian is signed with the microphone permission but not
   `com.apple.security.device.camera`, so the camera starts and no frames arrive (seen with installer
