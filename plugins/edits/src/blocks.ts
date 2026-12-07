@@ -68,7 +68,7 @@ export const BLOCKS: BlockItem[] = [
     keywords: "wikilink page note mention @",
     action: { type: "link" }
   },
-  { id: "figma", title: "Figma preview", icon: "figma", keywords: "design embed", action: { type: "figma" } },
+  { id: "figma", title: "Figma preview", icon: "view", keywords: "design embed", action: { type: "figma" } },
   {
     id: "gallery",
     title: "Gallery",

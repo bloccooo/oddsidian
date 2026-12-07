@@ -541,6 +541,75 @@ button.odd-sketch-edit.is-visible {
   outline: 2px solid var(--interactive-accent);
 }
 
+.odd-sketch-stage.is-cropping {
+  overflow: hidden;
+}
+
+/* What's outside the rectangle is dimmed by its huge shadow. */
+.odd-sketch-crop {
+  position: absolute;
+  border: 1px solid var(--interactive-accent);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+  cursor: move;
+  touch-action: none;
+}
+
+.odd-sketch-grip {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+  background: #ffffff;
+  border: 1px solid var(--interactive-accent);
+  border-radius: 2px;
+}
+
+.odd-sketch-grip.is-n,
+.odd-sketch-grip.is-nw,
+.odd-sketch-grip.is-ne {
+  top: 0;
+}
+
+.odd-sketch-grip.is-s,
+.odd-sketch-grip.is-sw,
+.odd-sketch-grip.is-se {
+  top: 100%;
+}
+
+.odd-sketch-grip.is-w,
+.odd-sketch-grip.is-nw,
+.odd-sketch-grip.is-sw {
+  left: 0;
+}
+
+.odd-sketch-grip.is-e,
+.odd-sketch-grip.is-ne,
+.odd-sketch-grip.is-se {
+  left: 100%;
+}
+
+.odd-sketch-grip.is-n,
+.odd-sketch-grip.is-s {
+  left: 50%;
+  cursor: ns-resize;
+}
+
+.odd-sketch-grip.is-e,
+.odd-sketch-grip.is-w {
+  top: 50%;
+  cursor: ew-resize;
+}
+
+.odd-sketch-grip.is-nw,
+.odd-sketch-grip.is-se {
+  cursor: nwse-resize;
+}
+
+.odd-sketch-grip.is-ne,
+.odd-sketch-grip.is-sw {
+  cursor: nesw-resize;
+}
+
 .odd-sketch-options {
   display: flex;
   align-items: center;

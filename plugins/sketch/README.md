@@ -38,7 +38,8 @@ its own shapes when it saves.
 2. **Corners.** They start around the whole photo; drag them onto the sheet.
 3. **Adjust.** Levels start from an automatic guess (**Auto** redoes it); drag black, middle and
    white on the histogram. Icons: remove shadows, black and white, rotate, and a white brush to
-   erase marks (three sizes, ⌘Z).
+   erase marks (three sizes, ⌘Z). **Crop** trims the result
+   without losing the other changes (Enter confirms).
 
 Saved as `.webp`; the photo isn't kept. The chosen camera is remembered on this computer, the
 corners aren't. On a Mac the camera needs a one-time setup: [CAMERA-MAC.md](CAMERA-MAC.md).

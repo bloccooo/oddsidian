@@ -1,7 +1,7 @@
 {
   "id": "odd-sketch",
   "name": "Odd Sketch",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "minAppVersion": "1.15.1",
   "description": "Put an idea in a note quickly: draw a small sketch you can edit later, or scan a sheet of paper from a photo or the camera.",
   "author": "blocco",

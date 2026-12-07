@@ -32,7 +32,7 @@ Keeping the UI minimal:
 2. Drag the four corners onto the paper (crop + straighten). They start around the whole photo and
    are **not** remembered.
 3. Rough automatic levels, then fine-tune **black, midpoint, white** on a histogram.
-   Remove shadows, black and white, rotate, white brush to erase. No presets.
+   Remove shadows, black and white, rotate, crop, white brush to erase. No presets.
 4. Inserted as `.webp`. The raw photo isn't kept.
 
 ## Getting to it

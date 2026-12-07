@@ -4,6 +4,8 @@
 
 Plan and scope: [SKETCH.md](SKETCH.md).
 
+- [ ] 0.2.1 (+ odd-edits 0.1.13): crop on the Adjust step (handles, Enter, then rotate and erase),
+      the inserted picture matches; `/` menu → Figma preview shows its icon.
 - [ ] 0.2.0: commit + push, cembro → Update all, reload.
 - [ ] Pen (P): corners, drag for curves, close on the first point, Enter / double-click to leave
       open, ⌫ takes back a point.

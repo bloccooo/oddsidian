@@ -5,6 +5,7 @@ import { AdjustStep, type Edits, newEdits } from "./adjust";
 import { toWebp } from "./canvas";
 import { showCapture } from "./capture";
 import { CornerPicker } from "./corners";
+import { WHOLE } from "./crop";
 import type { Pixels, Quad } from "./warp";
 
 type Step = "camera" | "corners" | "adjust";
@@ -119,8 +120,9 @@ export class ScanModal extends Modal {
     this.cleanup = () => picker.destroy();
     footer.createEl("button", { text: "Retake" }).onclick = () => this.showCamera();
     this.main(footer, "Next", () => {
-      // The erased spots no longer line up once the corners move.
-      if (JSON.stringify(picker.quad) !== JSON.stringify(this.quad)) this.edits.strokes = [];
+      // The crop and the erased spots no longer line up once the corners move.
+      if (JSON.stringify(picker.quad) !== JSON.stringify(this.quad))
+        Object.assign(this.edits, { crop: WHOLE, strokes: [] });
       this.quad = [...picker.quad];
       this.showAdjust();
     });
@@ -136,6 +138,8 @@ export class ScanModal extends Modal {
     footer.createEl("button", { text: "Retake" }).onclick = () => this.showCamera();
     footer.createEl("button", { text: "Corners" }).onclick = () => this.showCorners();
     this.main(footer, "Insert", () => void this.insert(adjust));
+    // While cropping, Enter first confirms the crop.
+    this.primary = () => (adjust.cropping ? adjust.setCropping(false) : void this.insert(adjust));
   }
 
   private async insert(adjust: AdjustStep) {

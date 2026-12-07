@@ -1,10 +1,11 @@
-// Last step: levels, shadows, black and white, rotation, and a white brush to erase.
+// Last step: levels, shadows, black and white, rotation, cropping and a white brush to erase.
 import { setIcon } from "obsidian";
 import { toCanvas } from "./canvas";
+import { CropBox, type Rect, WHOLE, cropPixels, cutCanvas, rotateRect } from "./crop";
 import { BRUSH_SIZES, type Stroke, paintStrokes, pointOnPicture, rotateStrokes } from "./eraser";
 import { type Levels, applyLevels, autoLevels, histogram, removeShadows } from "./levels";
 import { LevelsBar } from "./levels-bar";
-import { type Pixels, type Quad, outputSize, rotate, warp } from "./warp";
+import { type Pixels, type Point, type Quad, outputSize, rotate, warp } from "./warp";
 
 /** Longest side of the picture that follows the controls. */
 const PREVIEW_SIDE = 1100;
@@ -14,10 +15,13 @@ export interface Edits {
   turns: number;
   shadows: boolean;
   mono: boolean;
+  /** The part kept, of the turned picture. */
+  crop: Rect;
+  /** On the turned picture, before cropping. */
   strokes: Stroke[];
 }
 
-export const newEdits = (): Edits => ({ turns: 0, shadows: true, mono: false, strokes: [] });
+export const newEdits = (): Edits => ({ turns: 0, shadows: true, mono: false, crop: WHOLE, strokes: [] });
 
 export class AdjustStep {
   private levels: Levels = { black: 0, white: 255, mid: 0.5 };
@@ -25,12 +29,20 @@ export class AdjustStep {
   private flat!: Pixels;
   private frame = 0;
   private erasing = false;
+  /** While true the whole picture shows, with the crop rectangle over it. */
+  cropping = false;
+  /** The whole picture with levels and erasing; the preview shows a part of it. */
+  private readonly full = document.createElement("canvas");
+  private readonly cropBox: CropBox;
+  private setCropButton!: (on: boolean) => void;
+  private setEraserButton!: (on: boolean) => void;
   private size = BRUSH_SIZES[1]!.size;
   private drawing: Stroke | null = null;
   private readonly preview: HTMLCanvasElement;
   private readonly brush: HTMLElement;
   private readonly bar: LevelsBar;
   private undoButton!: HTMLButtonElement;
+  private sizes!: HTMLElement;
 
   constructor(
     stage: HTMLElement,
@@ -44,6 +56,7 @@ export class AdjustStep {
     this.preview = stage.createEl("canvas");
     this.brush = stage.createDiv({ cls: "odd-sketch-brush" });
     this.brush.hide();
+    this.cropBox = new CropBox(stage, this.preview, (rect) => (this.edits.crop = rect));
     this.button(controls, "", "Automatic levels", () => this.rebuild()).setText("Auto");
     this.bar = new LevelsBar(controls, (levels) => {
       this.levels = levels;
@@ -56,6 +69,7 @@ export class AdjustStep {
 
   destroy() {
     window.cancelAnimationFrame(this.frame);
+    this.cropBox.destroy();
   }
 
   undo() {
@@ -66,9 +80,33 @@ export class AdjustStep {
 
   /** The finished picture, with its longest side at most `maxSide`. */
   render(maxSide: number): HTMLCanvasElement {
-    const canvas = toCanvas(applyLevels(this.process(maxSide), this.levels, this.edits.mono));
-    paintStrokes(canvas, this.edits.strokes);
-    return canvas;
+    const { crop, mono, strokes } = this.edits;
+    // Work larger when cropping, so what's kept still gets `maxSide`.
+    const whole = this.process(Math.round(maxSide / Math.max(crop.width, crop.height)));
+    const canvas = toCanvas(applyLevels(whole, this.levels, mono));
+    paintStrokes(canvas, strokes);
+    return cutCanvas(canvas, crop);
+  }
+
+  setCropping(on: boolean) {
+    this.cropping = on;
+    this.setCropButton(on);
+    if (on) this.setErasing(false);
+    // Levels stay as they are; the histogram (and Auto) look at what's kept.
+    else this.bar.show(this.levels, histogram(this.kept()));
+    this.show();
+  }
+
+  private setErasing(on: boolean) {
+    this.erasing = on;
+    this.setEraserButton(on);
+    this.sizes.toggle(on);
+    this.preview.toggleClass("is-erasing", on);
+    if (!on) this.brush.hide();
+  }
+
+  private kept(): Pixels {
+    return cropPixels(this.flat, this.edits.crop);
   }
 
   private button(parent: HTMLElement, icon: string, label: string, action: () => void): HTMLButtonElement {
@@ -84,17 +122,19 @@ export class AdjustStep {
     return el;
   }
 
+  /** An on / off icon button. Returns how to show it on or off from elsewhere. */
   private toggle(parent: HTMLElement, icon: string, label: string, on: boolean, action: (on: boolean) => void) {
     const el = this.button(parent, icon, label, () => {
-      on = !on;
-      show();
+      show(!on);
       action(on);
     });
-    const show = () => {
+    const show = (value: boolean) => {
+      on = value;
       el.toggleClass("is-active", on);
       el.setAttribute("aria-pressed", String(on));
     };
-    show();
+    show(on);
+    return show;
   }
 
   private addButtons(controls: HTMLElement) {
@@ -110,18 +150,17 @@ export class AdjustStep {
     this.button(group, "rotate-cw", "Rotate", () => {
       this.edits.turns = (this.edits.turns + 1) % 4;
       this.edits.strokes = rotateStrokes(this.edits.strokes);
+      this.edits.crop = rotateRect(this.edits.crop);
       this.rebuild();
     });
+    this.setCropButton = this.toggle(group, "crop", "Crop", false, (on) => this.setCropping(on));
     group.createDiv({ cls: "odd-sketch-separator" });
 
-    let sizes!: HTMLElement;
-    this.toggle(group, "eraser", "Erase with a white brush", false, (on) => {
-      this.erasing = on;
-      sizes.toggle(on);
-      this.preview.toggleClass("is-erasing", on);
-      if (!on) this.brush.hide();
+    this.setEraserButton = this.toggle(group, "eraser", "Erase with a white brush", false, (on) => {
+      if (on && this.cropping) this.setCropping(false);
+      this.setErasing(on);
     });
-    sizes = group.createDiv({ cls: "odd-sketch-options" });
+    const sizes = (this.sizes = group.createDiv({ cls: "odd-sketch-options" }));
     const dots = BRUSH_SIZES.map((b, i) => {
       const dot = this.button(sizes, "circle", `${b.name} brush`, () => {
         this.size = b.size;
@@ -138,12 +177,16 @@ export class AdjustStep {
 
   private listen() {
     const el = this.preview;
-    const at = (e: PointerEvent) =>
-      pointOnPicture([e.clientX, e.clientY], el.getBoundingClientRect(), { width: el.width, height: el.height });
+    const at = (e: PointerEvent) => {
+      const shown = pointOnPicture([e.clientX, e.clientY], el.getBoundingClientRect(), el);
+      const { x, y, width, height } = this.edits.crop;
+      const whole: Point = [x + shown.at[0] * width, y + shown.at[1] * height];
+      return { at: whole, scale: shown.scale };
+    };
     /** The ring showing what the brush will cover. */
     const follow = (e: PointerEvent) => {
       if (!this.erasing) return;
-      const side = this.size * Math.max(el.width, el.height) * at(e).scale;
+      const side = this.size * Math.max(this.full.width, this.full.height) * at(e).scale;
       const stage = el.parentElement!.getBoundingClientRect();
       this.brush.setCssStyles({
         width: `${side}px`,
@@ -160,7 +203,8 @@ export class AdjustStep {
       this.drawing = { size: this.size, points: [at(e).at] };
       this.edits.strokes.push(this.drawing);
       this.undoButton.disabled = false;
-      paintStrokes(el, [this.drawing]);
+      paintStrokes(this.full, [this.drawing]);
+      this.show();
     });
     el.addEventListener("pointermove", (e) => {
       follow(e);
@@ -169,7 +213,8 @@ export class AdjustStep {
       const next = at(e).at;
       this.drawing.points.push(next);
       // Only the new bit: redrawing the whole picture would lag behind the pointer.
-      paintStrokes(el, [{ size: this.drawing.size, points: [last, next] }]);
+      paintStrokes(this.full, [{ size: this.drawing.size, points: [last, next] }]);
+      this.show();
     });
     const release = () => (this.drawing = null);
     el.addEventListener("pointerup", release);
@@ -180,17 +225,26 @@ export class AdjustStep {
   /** After straightening, rotating or toggling shadows: new base picture, new automatic levels. */
   private rebuild() {
     this.flat = this.process(PREVIEW_SIDE);
-    this.levels = autoLevels(this.flat);
-    this.bar.show(this.levels, histogram(this.flat));
+    const kept = this.kept();
+    this.levels = autoLevels(kept);
+    this.bar.show(this.levels, histogram(kept));
     this.redraw();
   }
 
   private redraw() {
     window.cancelAnimationFrame(this.frame);
     this.frame = window.requestAnimationFrame(() => {
-      toCanvas(applyLevels(this.flat, this.levels, this.edits.mono), this.preview);
-      paintStrokes(this.preview, this.edits.strokes);
+      toCanvas(applyLevels(this.flat, this.levels, this.edits.mono), this.full);
+      paintStrokes(this.full, this.edits.strokes);
+      this.show();
     });
+  }
+
+  private show() {
+    // Nothing to show before the first redraw.
+    if (!this.full.width) return;
+    cutCanvas(this.full, this.cropping ? WHOLE : this.edits.crop, this.preview);
+    this.cropBox.show(this.cropping ? this.edits.crop : null);
   }
 
   /** Straightened, turned and (if asked) shadow-free. */
