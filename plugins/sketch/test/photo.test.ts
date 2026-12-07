@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NoPicture, cameraProblem } from "../src/scan/camera";
+import { NoPicture, SetupNeeded, cameraProblem } from "../src/scan/camera";
 import { pictureIn } from "../src/scan/photo";
 
 describe("scanning from a photo", () => {
@@ -11,8 +11,9 @@ describe("scanning from a photo", () => {
     expect(pictureIn(undefined)).toBeNull();
   });
 
-  it("points Mac users to a photo when the camera sends nothing", () => {
-    expect(cameraProblem(new NoPicture("FaceTime"), true)).toContain("Choose a photo");
+  it("says what is missing on a Mac", () => {
+    expect(cameraProblem(new SetupNeeded("helper"))).toContain("Odd Sketch Camera isn't set up");
+    expect(cameraProblem(new SetupNeeded("ffmpeg"))).toContain("ffmpeg");
     expect(cameraProblem(new NoPicture("Webcam"))).toContain("Webcam");
   });
 });

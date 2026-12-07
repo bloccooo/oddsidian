@@ -68,13 +68,18 @@ export function lookup({ black, white, mid }: Levels): Uint8ClampedArray {
   return table;
 }
 
-export function applyLevels(p: Pixels, levels: Levels): Pixels {
+/** With `mono`, in black and white (shades of grey). */
+export function applyLevels(p: Pixels, levels: Levels, mono = false): Pixels {
   const table = lookup(levels);
   const out = createPixels(p.width, p.height);
   for (let i = 0; i < p.data.length; i += 4) {
-    out.data[i] = table[p.data[i]!]!;
-    out.data[i + 1] = table[p.data[i + 1]!]!;
-    out.data[i + 2] = table[p.data[i + 2]!]!;
+    let r = table[p.data[i]!]!;
+    let g = table[p.data[i + 1]!]!;
+    let b = table[p.data[i + 2]!]!;
+    if (mono) r = g = b = Math.round(luminance(r, g, b));
+    out.data[i] = r;
+    out.data[i + 1] = g;
+    out.data[i + 2] = b;
     out.data[i + 3] = 255;
   }
   return out;

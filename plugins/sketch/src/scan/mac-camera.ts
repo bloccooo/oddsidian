@@ -2,7 +2,7 @@
 // permission; the helper is opened as its own app, so it gets one, and streams the picture into a
 // named pipe that we read.
 import { type ChildProcess, execFile, spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
@@ -21,6 +21,16 @@ export function helperState(app = helperPath()): "ready" | "old" | "missing" {
   } catch {
     return "missing";
   }
+}
+
+/** Where the helper looks for ffmpeg (same list as in helper/build.sh). */
+const FFMPEG = ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"];
+
+/** What's still missing before the helper can run, or null. */
+export function missingSetup(app?: string, ffmpeg = FFMPEG): "helper" | "update" | "ffmpeg" | null {
+  const state = helperState(app);
+  if (state !== "ready") return state === "old" ? "update" : "helper";
+  return ffmpeg.some((f) => existsSync(f)) ? null : "ffmpeg";
 }
 
 /** The camera's name as ffmpeg knows it: without the "(05ac:8514)" Obsidian adds. */

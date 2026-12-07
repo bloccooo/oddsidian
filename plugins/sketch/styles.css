@@ -37,6 +37,11 @@
   min-height: var(--input-height);
 }
 
+/* Without a title, still leave the × button its own strip. */
+.modal.odd-sketch-modal.is-untitled .modal-content {
+  padding-top: var(--size-4-6);
+}
+
 .odd-sketch-title {
   font-weight: var(--font-semibold);
 }
@@ -446,9 +451,23 @@ button.odd-sketch-edit.is-visible {
 .odd-sketch-adjust {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   flex-wrap: wrap;
-  gap: var(--size-4-4);
+  gap: var(--size-4-3);
+}
+
+.odd-sketch-stage > canvas.is-erasing {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* The brush's outline: visible on white paper and on dark ink. */
+.odd-sketch-brush {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  border: 1px solid #000000;
+  box-shadow: 0 0 0 1px #ffffff;
 }
 
 .odd-sketch-levels {
@@ -505,8 +524,20 @@ button.odd-sketch-edit.is-visible {
   gap: var(--size-4-2);
 }
 
-.odd-sketch-options label {
-  display: flex;
-  align-items: center;
-  gap: var(--size-2-2);
+.odd-sketch-separator {
+  width: 1px;
+  height: 20px;
+  background: var(--background-modifier-border);
+}
+
+.odd-sketch-modal button.odd-sketch-dot-0 svg {
+  width: 8px;
+}
+
+.odd-sketch-modal button.odd-sketch-dot-1 svg {
+  width: 13px;
+}
+
+.odd-sketch-modal button.odd-sketch-dot-2 svg {
+  width: 18px;
 }

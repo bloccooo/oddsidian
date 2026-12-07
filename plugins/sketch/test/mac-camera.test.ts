@@ -2,7 +2,7 @@ import { Buffer } from "node:buffer";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { JpegSplitter } from "../src/scan/frames";
-import { HELPER_VERSION, ffmpegName } from "../src/scan/mac-camera";
+import { HELPER_VERSION, ffmpegName, missingSetup } from "../src/scan/mac-camera";
 
 describe("the Mac camera helper", () => {
   it("cuts the stream into pictures, wherever the pieces break", () => {
@@ -23,6 +23,10 @@ describe("the Mac camera helper", () => {
     expect(ffmpegName("FaceTime HD Camera (3A71:F4B5)")).toBe("FaceTime HD Camera");
     expect(ffmpegName("Phone Camera")).toBe("Phone Camera");
     expect(ffmpegName("")).toBe("default");
+  });
+
+  it("notices a Mac without the helper", () => {
+    expect(missingSetup("/nowhere/Odd Sketch Camera.app")).toBe("helper");
   });
 
   it("expects the version the build script writes", () => {

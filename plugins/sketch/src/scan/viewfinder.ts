@@ -1,8 +1,8 @@
 // What shows the live picture in the scan window: Obsidian's own camera, or the Mac helper app.
 import { Platform } from "obsidian";
-import { HelperFailed, listCameras, openCamera, showStream, stopCamera } from "./camera";
+import { HelperFailed, SetupNeeded, listCameras, openCamera, showStream, stopCamera } from "./camera";
 import { grabFrame } from "./canvas";
-import { ffmpegName, helperState, startHelper } from "./mac-camera";
+import { ffmpegName, missingSetup, startHelper } from "./mac-camera";
 import { readPhoto } from "./photo";
 import type { Pixels } from "./warp";
 
@@ -18,13 +18,9 @@ export interface Viewfinder {
   stop(): void;
 }
 
+/** On a Mac only the helper can get a picture: Obsidian itself has no camera permission there. */
 export function createViewfinder(stage: HTMLElement): Viewfinder {
-  if (Platform.isMacOS) {
-    const state = helperState();
-    if (state === "ready") return helperViewfinder(stage);
-    if (state === "old") console.info("[odd-sketch] Odd Sketch Camera is outdated: run plugins/sketch/helper/build.sh");
-  }
-  return browserViewfinder(stage);
+  return Platform.isMacOS ? helperViewfinder(stage) : browserViewfinder(stage);
 }
 
 function browserViewfinder(stage: HTMLElement): Viewfinder {
@@ -104,6 +100,9 @@ function helperViewfinder(stage: HTMLElement): Viewfinder {
       stop();
       const mine = run;
       canvas.getContext("2d")!.clearRect(0, 0, canvas.width, canvas.height);
+      // Checked on every try, so "Try again" works right after setting up.
+      const missing = missingSetup();
+      if (missing) throw new SetupNeeded(missing);
       const cameras = await listCameras();
       const label = cameras.find((c) => c.id === deviceId)?.name ?? "";
       if (mine !== run) return null;

@@ -25,11 +25,12 @@ Keeping the UI minimal:
 
 ## Scan paper
 
-1. A photo (drop, paste, choose) or the live camera (camera picker, Space captures). On a Mac the live
-   camera needs the helper app: see the plugin's README.
-2. Drag the four corners onto the paper (crop + straighten). Corners are **not** remembered.
+1. The live camera (camera picker, Enter or Space captures) or a file (drop, paste, **Use file**).
+   On a Mac the live camera needs the helper app: [setup guide](plugins/sketch/CAMERA-MAC.md).
+2. Drag the four corners onto the paper (crop + straighten). They start around the whole photo and
+   are **not** remembered.
 3. Rough automatic levels, then fine-tune **black, midpoint, white** on a histogram.
-   **Remove shadows** on / off. Rotate. No presets.
+   Remove shadows, black and white, rotate, white brush to erase. No presets.
 4. Inserted as `.webp`. The raw photo isn't kept.
 
 ## Getting to it
@@ -57,7 +58,8 @@ First round, 2026-12-07 (odd-sketch 0.1.0, odd-edits 0.1.12):
 - [x] Scan: found why the Mac camera shows nothing (Obsidian lacks the camera permission).
       0.1.2 scans from a photo instead.
 - [x] Mac helper test: its own camera permission, one photo taken from Obsidian.
-- [ ] Scan from a photo, and the live picture through the helper: to try on the MacBook.
+- [x] Scans work on the MacBook through the helper.
+- [ ] 0.1.4: new capture and adjust layout, white brush, setup guide: to try.
 - [ ] Later, if the helper proves useful: ship it prebuilt (no ffmpeg) to the team.
 
 Next, if wanted after trying: tune the automatic levels and shadow removal on real photos,

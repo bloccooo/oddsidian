@@ -21,8 +21,7 @@ export function grabFrame(video: HTMLVideoElement): Pixels {
   return out;
 }
 
-export async function toWebp(p: Pixels, quality = 0.85): Promise<ArrayBuffer> {
-  const canvas = toCanvas(p);
+export async function toWebp(canvas: HTMLCanvasElement, quality = 0.85): Promise<ArrayBuffer> {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", quality));
   if (!blob) throw new Error("couldn't encode the picture");
   return blob.arrayBuffer();

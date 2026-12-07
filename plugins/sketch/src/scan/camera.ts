@@ -19,6 +19,19 @@ export class HelperFailed extends Error {
   }
 }
 
+/** Something is missing on this Mac before the camera can be used. */
+export class SetupNeeded extends Error {
+  constructor(readonly missing: "helper" | "update" | "ffmpeg") {
+    super(`camera setup needed: ${missing}`);
+  }
+}
+
+const SETUP = {
+  helper: "Odd Sketch Camera isn't set up on this Mac. The camera needs it.",
+  update: "Odd Sketch Camera on this Mac is out of date.",
+  ffmpeg: "Odd Sketch Camera needs ffmpeg, which isn't installed on this Mac."
+};
+
 export interface CameraOptions {
   /** "" = the computer's default camera. */
   deviceId: string;
@@ -120,15 +133,12 @@ export async function listCameras(): Promise<{ id: string; name: string }[]> {
     .map((d, i) => ({ id: d.deviceId, name: d.label || `Camera ${i + 1}` }));
 }
 
-export function cameraProblem(e: unknown, mac = false): string {
+export function cameraProblem(e: unknown): string {
+  if (e instanceof SetupNeeded) return `${SETUP[e.missing]} Follow the setup guide, or use a file.`;
   if (e instanceof HelperFailed) {
-    return "No picture from the camera. Check that “Odd Sketch Camera” is allowed in System Settings → Privacy & Security → Camera, pick another camera, or use a photo.";
+    return "No picture from the camera. Check that “Odd Sketch Camera” is allowed in System Settings → Privacy & Security → Camera, pick another camera, or use a file.";
   }
   if (e instanceof NoPicture) {
-    // Obsidian for Mac is signed without the camera permission: the camera starts, nothing arrives.
-    if (mac && e.camera) {
-      return "Obsidian on Mac can't receive the camera picture yet. Take a photo of your paper with your phone or Photo Booth, then drop it here, paste it, or use “Choose a photo…”.";
-    }
     const from = e.camera ? ` from “${e.camera}”` : " from the camera";
     return `No picture${from}. Pick another camera below, or close other apps using it and try again.`;
   }

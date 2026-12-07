@@ -4,9 +4,9 @@
 
 Plan and scope: [SKETCH.md](SKETCH.md).
 
-- [ ] 0.1.3: commit + push, cembro → Update all.
-- [ ] Mac live camera: `sh plugins/sketch/helper/build.sh`, then Scan paper: live picture, camera
-      picker, Capture, light off afterwards and on closing.
+- [ ] 0.1.4: commit + push, cembro → Update all. Scan: bottom row, Enter and Space capture, corners
+      start at the edges, Auto / icons / eraser (sizes, ⌘Z), the erasing is in the inserted picture.
+      The Setup guide button opens the GitHub page (works once pushed).
 - [ ] In cembro: Odd Manager → Update all, tick **odd-sketch** in the team plugins table, reload.
 - [ ] Right-click in a note → New sketch (also `/sketch`): each tool, Shift, text (Enter,
       double-click to change it), resize handles, selection box.
@@ -14,9 +14,7 @@ Plan and scope: [SKETCH.md](SKETCH.md).
       panel; change the ratio (preset and custom); undo / redo; Esc and × ask before discarding.
 - [ ] Insert: spans the note's width, in light and dark theme. Pencil button on it → edit → Save:
       the note's picture updates. Same button in the picture's own tab.
-- [ ] Scan paper from a photo: drop (iPhone HEIC too), paste, Choose a photo; corners + magnifier,
-      Remove shadows, black / middle / white, Rotate, Corners (back), Insert. Are the automatic
-      levels close on a real photo?
+- [ ] Scan paper from a file: drop (iPhone HEIC too), paste, Use file.
 
 ## Odd Agent: stopped, deprecated (2026-12-04)
 

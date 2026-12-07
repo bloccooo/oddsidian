@@ -74,6 +74,9 @@ class SketchSettingTab extends PluginSettingTab {
       ["New sketch", "Right-click in a note → New sketch, or type / and pick Sketch."],
       ["Scan paper", "Right-click in a note → Scan paper."]
     ]);
-    settingsFootnote(el, "The / menu needs Odd Edits. On a Mac, scan from a photo: drop, paste or choose it.");
+    settingsFootnote(
+      el,
+      "The / menu needs Odd Edits. On a Mac the camera needs a one-time setup: Scan paper shows the guide."
+    );
   }
 }

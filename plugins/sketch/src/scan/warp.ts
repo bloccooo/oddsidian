@@ -17,8 +17,8 @@ export function createPixels(width: number, height: number): Pixels {
   return { data: new Uint8ClampedArray(width * height * 4), width, height };
 }
 
-/** Where the corner handles start: a little inside the photo. */
-export function startQuad(width: number, height: number, inset = 0.15): Quad {
+/** Where the corner handles start: the whole photo. */
+export function startQuad(width: number, height: number, inset = 0): Quad {
   const x = width * inset;
   const y = height * inset;
   return [

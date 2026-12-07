@@ -25,10 +25,15 @@ its own shapes when it saves.
 
 ## Scan paper
 
-Drop, paste or **Choose a photo…** (HEIC too, on a Mac), or Capture (Space) from the camera → drag the four corners onto the sheet → adjust. Levels start from an automatic
-guess; drag **black**, **middle** and **white** on the histogram. **Remove shadows** evens out the
-light. Saved as `.webp`; the photo isn't kept. The chosen camera is remembered on this computer,
-the corners aren't.
+1. **Camera or file.** **Capture** (Enter or Space) from the camera, or **Use file**, drop or paste
+   a picture (HEIC too, on a Mac).
+2. **Corners.** They start around the whole photo; drag them onto the sheet.
+3. **Adjust.** Levels start from an automatic guess (**Auto** redoes it); drag black, middle and
+   white on the histogram. Icons: remove shadows, black and white, rotate, and a white brush to
+   erase marks (three sizes, ⌘Z).
+
+Saved as `.webp`; the photo isn't kept. The chosen camera is remembered on this computer, the
+corners aren't. On a Mac the camera needs a one-time setup: [CAMERA-MAC.md](CAMERA-MAC.md).
 
 ## How it works / fragile bits
 
@@ -39,10 +44,9 @@ the corners aren't.
   1.8.10 on macOS 26.1). Only Obsidian can fix it
   ([forum report](https://forum.obsidian.md/t/macos-continuity-camera-is-detected-by-getusermedia-but-delivers-zero-video-frames-in-obsidian/116834)).
   Check with `codesign -d --entitlements - /Applications/Obsidian.app`.
-- **Mac helper** (dev setup for now): `sh plugins/sketch/helper/build.sh` makes
-  `~/Applications/Odd Sketch Camera.app` (needs ffmpeg). If it's there, Scan paper uses it on a Mac.
-  It must be opened with `open`, so it gets its own camera permission; it streams MJPEG into a
-  named pipe and quits when the pipe is removed. Change the script → raise `CFBundleVersion` and
-  `HELPER_VERSION`; after rebuilding the Mac may ask for the camera again
-  (`tccutil reset Camera studio.blocco.odd-sketch-camera` if it doesn't).
+- **Mac helper**: `helper/build.sh` makes `~/Applications/Odd Sketch Camera.app` (needs ffmpeg).
+  On a Mac, Scan paper only uses the helper (not Obsidian's camera): revisit if Obsidian gets the
+  permission. It must be opened with `open`, so it gets its own camera permission; it streams MJPEG
+  into a named pipe and quits when the pipe is removed. The user guide downloads the script from
+  `main`, so changing it → raise `CFBundleVersion` and `HELPER_VERSION` in the same commit.
 - The pencil button on embedded sketches relies on Obsidian's `.internal-embed` HTML.
