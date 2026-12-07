@@ -4,7 +4,8 @@
 
 Plan and scope: [SKETCH.md](SKETCH.md).
 
-- [ ] Commit + push (CI releases odd-sketch 0.1.0 and odd-edits 0.1.12).
+- [ ] 0.1.1 (palette + camera): commit + push, cembro → Update all. Open Scan paper: a picture,
+      or a message naming the camera? The console lines start with `[odd-sketch]`.
 - [ ] In cembro: Odd Manager → Update all, tick **odd-sketch** in the team plugins table, reload.
 - [ ] Right-click in a note → New sketch (also `/sketch`): each tool, Shift, text (Enter,
       double-click to change it), resize handles, selection box.

@@ -2,7 +2,7 @@
 import { loadLocal } from "@oddsidian/shared/obsidian";
 import { type App, Modal, Notice, Scope } from "obsidian";
 import { confirmDiscard } from "../confirm";
-import { cameraProblem, listCameras, startCamera, stopCamera } from "./camera";
+import { cameraProblem, listCameras, openCamera, showStream, stopCamera } from "./camera";
 import { grabFrame, toCanvas, toWebp } from "./canvas";
 import { CornerPicker } from "./corners";
 import { type Levels, applyLevels, autoLevels, histogram, removeShadows } from "./levels";
@@ -115,8 +115,14 @@ export class ScanModal extends Modal {
     const { stage, footer } = this.page("camera", "Hold your paper in front of the camera");
     const video = stage.createEl("video", { attr: { autoplay: "", playsinline: "" } });
     video.muted = true;
-    const problem = stage.createDiv({ cls: "odd-sketch-problem" });
-    problem.hide();
+    const status = stage.createDiv({ cls: "odd-sketch-problem" });
+    const message = status.createDiv();
+    const retry = status.createEl("button", { text: "Try again" });
+    const say = (text: string, failed = false) => {
+      message.setText(text);
+      retry.toggle(failed);
+      status.toggle(Boolean(text));
+    };
 
     const select = footer.createEl("select", { cls: "dropdown", attr: { "aria-label": "Camera" } });
     const capture = this.main(footer, "Capture (Space)", () => {
@@ -126,36 +132,53 @@ export class ScanModal extends Modal {
       this.showCorners();
     });
 
-    const start = async (deviceId: string) => {
+    /** The camera list, filled even when the current camera shows nothing, so another can be picked. */
+    const fill = async (current: string) => {
+      const cameras = await listCameras();
+      select.empty();
+      for (const c of cameras) select.createEl("option", { value: c.id, text: c.name });
+      if (cameras.some((c) => c.id === current)) select.value = current;
+      select.toggle(cameras.length > 0);
+    };
+
+    let chosen = loadLocal(this.app, CAMERA_KEY, "");
+    const start = async () => {
       const run = ++this.cameraRun;
+      const wanted = () => run === this.cameraRun;
       stopCamera(this.stream);
       this.stream = null;
+      video.srcObject = null;
       capture.disabled = true;
-      problem.hide();
+      say("Starting the camera…");
       try {
-        const stream = await startCamera(deviceId);
-        if (run !== this.cameraRun) return stopCamera(stream);
-        this.stream = stream;
-        video.srcObject = stream;
-        await video.play();
-        const cameras = await listCameras();
-        select.empty();
-        for (const c of cameras) select.createEl("option", { value: c.id, text: c.name });
-        select.value = stream.getVideoTracks()[0]?.getSettings().deviceId ?? deviceId;
+        await fill(chosen);
+        const stream = await openCamera({
+          deviceId: chosen,
+          wanted,
+          show: (s) => {
+            this.stream = s;
+            return showStream(video, s);
+          }
+        });
+        if (!stream || !wanted()) return stopCamera(stream);
+        say("");
         capture.disabled = false;
+        await fill(stream.getVideoTracks()[0]?.getSettings().deviceId ?? chosen);
       } catch (e) {
-        if (run !== this.cameraRun) return;
+        if (!wanted()) return;
         console.warn("[odd-sketch] camera", e);
-        problem.setText(cameraProblem(e));
-        problem.show();
+        say(cameraProblem(e), true);
+        await fill(chosen);
       }
     };
     select.addEventListener("change", () => {
-      this.app.saveLocalStorage(CAMERA_KEY, select.value);
+      chosen = select.value;
+      this.app.saveLocalStorage(CAMERA_KEY, chosen);
       this.modalEl.focus();
-      void start(select.value);
+      void start();
     });
-    void start(loadLocal(this.app, CAMERA_KEY, ""));
+    retry.onclick = () => void start();
+    void start();
   }
 
   // ------------------------------------------------------------ 2. corners

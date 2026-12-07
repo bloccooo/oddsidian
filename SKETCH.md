@@ -52,7 +52,9 @@ First round, 2026-12-07 (odd-sketch 0.1.0, odd-edits 0.1.12):
 - [x] Scan: levels and shadow removal (tested)
 - [x] `/` menu entries in Odd Edits
 - [x] README entries, format, lint, tests, build
-- [ ] Tried in Obsidian (nothing on screen has been seen running yet: todo.md "Try Odd Sketch")
+- [x] Tried in Obsidian: works well. Fixed in 0.1.1: colour palette cut off at the window's edge.
+- [ ] Scan: the camera showed no picture. 0.1.1 adds time limits, a second try and a message:
+      to check on the MacBook.
 
 Next, if wanted after trying: tune the automatic levels and shadow removal on real photos,
 automatic corner detection.
