@@ -48,11 +48,27 @@ person just dropped or pasted (same byte size, within 15 s) or that Odd Explorer
 Encoder: the browser's `canvas.toBlob("image/webp")`, no extra download. Obsidian on iPhone/iPad
 (Safari) can't make WebP; pictures are then saved unchanged.
 
+## Where added files go
+
+Files added to a note (pictures and anything else: Obsidian's own paste/drop, Odd Images, Odd
+Sketch…) go to the **closest folder named like the attachment folder** (_Settings → Files and
+links → Default location for new attachments_, "Media" in cembro) in the note's folder or
+above it. None found: the one at the vault root, created if needed (Obsidian's normal
+behaviour). Taken names get " 1", " 2"… like Obsidian.
+
+Only when that setting is a single folder at the root ("Media"); "same folder as the note",
+"./sub" or "A/B" settings are left to Obsidian. Turning Odd Images off puts Obsidian's own
+behaviour back.
+
 ## How it works / fragile bits
 
 - `src/convert/rules.ts`: which files, target size, animation detection (GIF frames, APNG
   `acTL`, WebP `VP8X`/`ANIM`). Tested.
 - `src/resize/links.ts`: finding picture links in a line and writing the width. Tested.
+- `src/attachments/folder.ts`: picking the closest Media folder and a free name. Tested.
+  `nearest.ts` wraps `app.fileManager.getAvailablePathForAttachment` (public) and the private
+  `app.vault.getAvailablePathForAttachments` (guarded), and reads the private
+  `vault.getConfig("attachmentFolderPath")`.
 - Private APIs (guarded): `editor.cm` (CodeMirror view: drop position, and which link a
   live-preview picture comes from), the plugin registry (`filesAdded()` is called by other
   Odd plugins through `announceFilesAdded`). The resize handle reads Obsidian's HTML classes

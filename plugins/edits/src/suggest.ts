@@ -12,6 +12,7 @@ import {
 } from "obsidian";
 import { inCode, linkTo, runBlock } from "./actions";
 import { type BlockItem, searchBlocks } from "./blocks";
+import { emojiPanelAvailable } from "./emoji";
 import type EditsPlugin from "./main";
 import { mentionTrigger, slashTrigger } from "./triggers";
 
@@ -29,8 +30,10 @@ export class SlashSuggest extends EditorSuggest<BlockItem> {
   }
 
   getSuggestions(ctx: EditorSuggestContext): BlockItem[] {
-    return searchBlocks(ctx.query).filter(
-      ({ action }) => action.type !== "plugin" || pluginMethod(this.app, action.method) !== null
+    return searchBlocks(ctx.query).filter(({ action }) =>
+      action.type === "plugin"
+        ? pluginMethod(this.app, action.method) !== null
+        : action.type !== "emoji" || emojiPanelAvailable()
     );
   }
 

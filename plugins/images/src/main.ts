@@ -6,6 +6,7 @@ import {
   settingsSection,
   toggleSetting
 } from "@oddsidian/shared/obsidian";
+import { useNearestMediaFolder } from "./attachments/nearest";
 import { AutoConvert } from "./convert/controller";
 import { DragResize } from "./resize/controller";
 
@@ -35,6 +36,8 @@ export default class ImagesPlugin extends Plugin {
     this.convert = new AutoConvert(this);
     this.convert.load();
     new DragResize(this).load();
+    // Added files go to the closest "Media" folder above the note (see attachments/nearest.ts).
+    this.register(useNearestMediaFolder(this.app));
   }
 
   /**
@@ -125,6 +128,12 @@ class ImagesSettingTab extends PluginSettingTab {
           "transparency kept, much smaller files. Animated pictures, SVGs and files named like “photo.raw.jpg” " +
           "are left as they are. For pictures already in the vault: the ⋯ menu of a gallery or of a picture's " +
           "tab → Make pictures smaller."
+      ],
+      [
+        "Where added files go",
+        "Pictures and other files you add to a note go to the closest “Media” folder above that note. " +
+          "If there's none, they go to the “Media” folder at the top of the vault. To give a project its own, " +
+          "make a folder called “Media” inside it."
       ]
     ]);
   }

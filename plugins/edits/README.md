@@ -13,6 +13,9 @@ Type `/` at the start of a line (or after a space) and pick a block; keep typing
 - **Image**: pick a picture from the vault, embedded as `![[picture.png]]`.
 - Table, divider: replace the line if it's empty, otherwise go below it.
 - Footnote: adds `[^1]` and its definition at the end of the note; the cursor jumps there.
+- **Emoji**: opens the computer's own emoji picker at the cursor (macOS, Windows; hidden on
+  phones, tablets and Linux, where the keyboard has its own). Electron's `app.showEmojiPanel`
+  through `electron.remote` (guarded).
 - Link to a file, **Figma preview** (`![[x.figma]]`, rendered by Odd Files), **Gallery**
   (a ` ```gallery ` block, rendered by Odd Gallery; the picker lists folders with pictures).
 - **Sketch**, **Scan paper**: open Odd Sketch (only listed when it's on).

@@ -2,6 +2,7 @@
 import { syntaxTree } from "@codemirror/language";
 import type { EditorView } from "@codemirror/view";
 import { pluginMethod } from "@oddsidian/shared/obsidian";
+import { openEmojiPanel } from "./emoji";
 import { type App, type Editor, FuzzySuggestModal, Notice, TFile, TFolder } from "obsidian";
 import type { BlockItem } from "./blocks";
 import { convertBlock } from "./convert";
@@ -118,6 +119,8 @@ export function runBlock(app: App, editor: Editor, sourcePath: string, item: Blo
       return insertGallery(app, editor, at);
     case "image":
       return insertImage(app, editor, sourcePath, at);
+    case "emoji":
+      return openEmojiPanel(editor);
     case "plugin":
       return pluginMethod<() => void>(app, a.method)?.();
   }

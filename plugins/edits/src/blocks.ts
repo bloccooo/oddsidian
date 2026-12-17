@@ -10,6 +10,8 @@ export type BlockAction =
   | { type: "gallery" }
   | { type: "image" }
   | { type: "link" }
+  /** The computer's emoji picker; only shown where there is one (emoji.ts). */
+  | { type: "emoji" }
   /** A method of another Odd plugin; the block only shows when that plugin is on. */
   | { type: "plugin"; method: "oddNewSketch" | "oddScanPaper" };
 
@@ -67,6 +69,13 @@ export const BLOCKS: BlockItem[] = [
     icon: "link",
     keywords: "wikilink page note mention @",
     action: { type: "link" }
+  },
+  {
+    id: "emoji",
+    title: "Emoji",
+    icon: "smile",
+    keywords: "",
+    action: { type: "emoji" }
   },
   { id: "figma", title: "Figma preview", icon: "view", keywords: "design embed", action: { type: "figma" } },
   {
