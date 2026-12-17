@@ -37,7 +37,7 @@ import {
   setCell
 } from "@oddsidian/shared/table";
 import { type EditStart, type Editing, editDate, editLongText, editText } from "./cell-editors";
-import { type CellRange, copyText, isManyCells, parseTsv, pasteCells, rangeBetween } from "./clipboard";
+import { type CellRange, clearCells, copyText, isManyCells, parseTsv, pasteCells, rangeBetween } from "./clipboard";
 import { type RememberedTags, openColumnPopover } from "./column-popover";
 import { type MenuHost, columnMenu, groupMenu, rowMenu, selectionMenu } from "./menus";
 import { type CellRef, cellKey, neighbour } from "./navigation";
@@ -115,6 +115,8 @@ export class TableView extends TextFileView implements HoverParent {
     this.scope.register(["Mod"], "v", () => this.onPasteKey());
     this.scope.register([], "Escape", () => this.onEscapeKey());
     this.scope.register([], "Enter", (e) => this.onEnterKey(e));
+    this.scope.register([], "Backspace", (e) => this.onClearKey(e));
+    this.scope.register([], "Delete", (e) => this.onClearKey(e));
   }
 
   override getViewType() {
@@ -949,6 +951,14 @@ export class TableView extends TextFileView implements HoverParent {
     const s = this.selection;
     if (e.defaultPrevented || this.typing() || this.editing || !s) return true;
     this.goTo(s.anchor);
+    return false;
+  }
+
+  /** Backspace / Delete on selected cells empties them. */
+  private onClearKey(e: KeyboardEvent) {
+    const range = this.selectedRange();
+    if (e.defaultPrevented || this.typing() || this.editing || !range) return true;
+    this.change(() => clearCells(this.table, range));
     return false;
   }
 

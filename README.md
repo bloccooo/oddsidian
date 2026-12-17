@@ -79,7 +79,7 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
   straighten it and clean it up.
 - **Tables**: _New… → Table_ at the top of the file list. Click a cell to select it, again (or Enter) to edit,
   click a column's name for its type and tags, its ⋯ for sort, filter, group…, drag the ⋮⋮ handle to
-  move rows. Shift+click selects cells: ⌘C / ⌘V copy and paste them (also to and from spreadsheets).
+  move rows. Shift+click selects cells: ⌘C / ⌘V copy and paste them (also to and from spreadsheets), Backspace / Delete empties them.
   Sort / Filter / Group at the top are shared with the team.
 
 - **Activity**: a tab with what the team did, newest first: mentions for you pinned on top, then
