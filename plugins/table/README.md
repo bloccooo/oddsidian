@@ -45,8 +45,9 @@ level checklist…). Never meant for big data.
   Above 1, its text wraps and the row grows to show up to that many lines (long text keeps its
   line breaks), cut off with … after that. Rows can also be made taller by hand: drag the bottom
   edge of the row number (double-click it: back to normal); every text cell in it then shows as
-  many lines as fit. Text that needs more room still makes a row taller than that. Cells sit at the top of tall rows.
-- **Rows**: numbered on the left like a spreadsheet. On hover the number becomes a handle: drag to
+  many lines as fit. Text that needs more room still makes a row taller than that. Either way, the other text cells in a taller row that are cut off
+  use the extra lines too. Cells sit at the top of tall rows.
+- **Rows**: numbered on the left like a spreadsheet; the numbers stay in view when scrolling sideways. On hover the number becomes a handle: drag to
   move, click for _Insert above/below_, _Duplicate_, _Delete_ (right-click a row works too). _New row_ at the bottom; when grouped,
   each group has its own, and the new row starts in that group.
 - **Sort / Filter / Group** (toolbar): saved in the file, so the **whole team sees the same

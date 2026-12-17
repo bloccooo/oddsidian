@@ -395,6 +395,7 @@ export class TableView extends TextFileView implements HoverParent {
     this.scroller = el.createDiv({ cls: "odd-table-scroller" });
     this.renderTable(this.scroller, arranged);
     this.renderEmptyHint(this.scroller, arranged);
+    this.fitRows();
     this.decorateComments();
     this.paintSelection();
     this.scroller.scrollTop = top;
@@ -742,9 +743,11 @@ export class TableView extends TextFileView implements HoverParent {
     });
   }
 
-  private renderCell(td: HTMLElement, row: Row, col: Column) {
+  /** `rowLines`: lines the row has room for (it's taller because of another column; see `fitRows`). */
+  private renderCell(td: HTMLElement, row: Row, col: Column, rowLines = 1) {
     td.empty();
     td.removeClass("is-editing");
+    td.toggleClass("is-fitted", rowLines > 1);
     const v = row.cells[col.id];
     switch (col.type) {
       case "text":
@@ -752,7 +755,7 @@ export class TableView extends TextFileView implements HoverParent {
         if (typeof v !== "string") return;
         // A row dragged taller shows as many lines as fit, in every text column.
         const fit = row.height ? Math.floor((row.height - TEXT_PADDING) / TEXT_LINE) : 1;
-        const lines = Math.max(linesOf(col), fit);
+        const lines = Math.max(linesOf(col), fit, rowLines);
         let div = td.createDiv({ cls: "odd-table-text" });
         // Several lines: the text wraps (long text keeps its line breaks) and is cut off after `lines`.
         if (lines > 1) {
@@ -1075,7 +1078,41 @@ export class TableView extends TextFileView implements HoverParent {
     const row = findRow(this.table, rowId);
     const col = findColumn(this.table, colId);
     const td = this.cellEls.get(cellKey(rowId, colId));
-    if (row && col && td) this.renderCell(td, row, col);
+    if (!row || !col || !td) return;
+    this.renderCell(td, row, col);
+    // The row may now be taller or shorter: the other text cells follow (redrawing drops 💬 badges).
+    this.fitRows([rowId]);
+    this.decorateComments();
+  }
+
+  /**
+   * A row made taller by a column showing several lines: the other text cells in it that are cut
+   * off use the extra lines too. Measured after drawing (only the browser knows how tall a row
+   * came out). Cells go back to their own lines first, so a row can also get shorter again.
+   */
+  private fitRows(rowIds: Iterable<string> = [...this.rowEls.keys()]) {
+    if (!this.table.columns.some((c) => linesOf(c) > 1)) return;
+    const texts = this.table.columns.filter((c) => c.type === "text" || c.type === "longtext");
+    for (const id of rowIds) {
+      const row = findRow(this.table, id);
+      const tr = this.rowEls.get(id);
+      if (!row || !tr) continue;
+      const cells = texts
+        .map((col) => ({ col, td: this.cellEls.get(cellKey(id, col.id)) }))
+        .filter((c): c is { col: Column; td: HTMLTableCellElement } => !!c.td && !c.td.hasClass("is-editing"));
+      for (const { col, td } of cells) if (td.hasClass("is-fitted")) this.renderCell(td, row, col);
+      const height = tr.offsetHeight; // 0 while the tab is hidden: fitted when shown (onResize)
+      const fit = Math.floor((height - TEXT_PADDING) / TEXT_LINE);
+      if (fit <= 1) continue;
+      for (const { col, td } of cells) if (isCutOff(td)) this.renderCell(td, row, col, fit);
+    }
+  }
+
+  override onResize() {
+    super.onResize();
+    if (this.error || !this.table.columns.some((c) => linesOf(c) > 1)) return;
+    this.fitRows();
+    this.decorateComments();
   }
 
   private goTo(target: CellRef | null) {
@@ -1141,4 +1178,12 @@ export class TableView extends TextFileView implements HoverParent {
 function hasViewType(app: App, type: string): boolean {
   const registry = (app as unknown as { viewRegistry?: { viewByType?: Record<string, unknown> } }).viewRegistry;
   return !!registry?.viewByType?.[type];
+}
+
+/** Is a text cell's text cut off (ellipsis on one line, or more lines than shown)? */
+function isCutOff(td: HTMLElement): boolean {
+  const lines = td.querySelector<HTMLElement>(".odd-table-lines");
+  if (lines) return lines.scrollHeight > lines.clientHeight + 1;
+  const text = td.querySelector<HTMLElement>(".odd-table-text");
+  return !!text && text.scrollWidth > text.clientWidth + 1;
 }

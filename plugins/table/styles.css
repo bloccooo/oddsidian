@@ -219,8 +219,25 @@ body.odd-table-resizing-row {
   cursor: grab;
   user-select: none;
 }
+/* Row numbers stay put when scrolling sideways (and the corner above them, both ways). */
 .odd-table td.odd-table-handle {
-  position: relative;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: var(--background-primary);
+}
+.odd-table thead th.odd-table-corner {
+  left: 0;
+  z-index: 3;
+}
+/* Group titles and "New row" too. */
+.odd-table .odd-table-group-inner {
+  position: sticky;
+  left: 0;
+}
+.odd-table .odd-table-new-row-inner {
+  position: sticky;
+  left: calc(40px + var(--size-2-2));
 }
 .odd-table-rownum {
   display: block;
@@ -241,7 +258,9 @@ body.odd-table-resizing-row {
   display: none;
 }
 .odd-table td.odd-table-handle:hover {
-  background-color: var(--background-modifier-hover);
+  /* The hover colour is see-through: lay it over a solid background so cells don't show under it. */
+  background:
+    linear-gradient(var(--background-modifier-hover), var(--background-modifier-hover)), var(--background-primary);
 }
 .odd-table-row.is-dragging {
   opacity: 0.4;
