@@ -10,6 +10,7 @@ import {
   deleteColumn,
   duplicateRow,
   emptyTable,
+  lossyRows,
   moveColumn,
   moveRow,
   newTable,
@@ -145,6 +146,42 @@ describe("edits", () => {
     expect(convertValue("maybe", text, box)).toBe(false);
     expect(convertValue("2026-03-04", text, date)).toBe("2026-03-04");
     expect(convertValue("not a date", text, date)).toBeUndefined();
+  });
+
+  it("counts the rows a type change would damage", () => {
+    const t = sample();
+    const name = t.columns.find((c) => c.id === "cname")!;
+    const tag = t.columns.find((c) => c.id === "ctag")!;
+    expect(lossyRows(t, { ...name, type: "longtext" })).toBe(0);
+    expect(lossyRows(t, { ...name, type: "checkbox" })).toBe(2);
+    expect(lossyRows(t, { ...tag, type: "text" })).toBe(0);
+    // Back to tags with the old list: same tags again.
+    t.rows[0]!.cells.ctag = "Todo, Doing";
+    t.rows[1]!.cells.ctag = "Doing";
+    t.columns[t.columns.indexOf(tag)] = { ...tag, type: "text", options: [] };
+    expect(lossyRows(t, tag)).toBe(0);
+    expect(lossyRows(t, { ...tag, single: true })).toBe(1);
+    t.rows[0]!.cells.ctag = "yes";
+    expect(lossyRows(t, { ...tag, type: "checkbox", options: [] })).toBe(1); // "Doing" → ticked
+    // Nothing changes in the table itself.
+    expect(t.rows[0]!.cells.ctag).toBe("yes");
+  });
+
+  it("keeps max lines on text columns and row heights", () => {
+    const t = sample();
+    const name = t.columns.find((c) => c.id === "cname")!;
+    updateColumn(t, { ...name, lines: 3 });
+    t.rows[0]!.height = 80.4;
+    const back = parseTable(serializeTable(t));
+    expect(back.columns[0]!.lines).toBe(3);
+    expect(back.rows[0]!.height).toBe(80);
+    expect(back.rows[1]!.height).toBeUndefined();
+    expect(duplicateRow(back, "r1")!.height).toBe(80);
+    // Only text columns, and only above 1.
+    updateColumn(back, { ...back.columns[0]!, type: "checkbox" });
+    expect(back.columns[0]!.lines).toBeUndefined();
+    updateColumn(back, { ...back.columns[0]!, type: "text", lines: 1 });
+    expect(serializeTable(back)).not.toContain('"lines"');
   });
 
   it("serializes an empty table", () => {

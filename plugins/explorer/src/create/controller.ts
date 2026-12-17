@@ -7,9 +7,13 @@ import { TextFileModal } from "./modal";
 import { CurrentPlace } from "./place";
 import { uniqueFilePath } from "./names";
 
+/** Marks Obsidian's own New note button, hidden while ours (which has Note first) is there. */
+const HIDDEN_ATTR = "data-odd-hidden";
+
 /**
- * The "New…" button at the top of the file list, next to New note / New folder: a menu with
- * canvas, text/code file, and whatever other plugins add (Figma link…, see NewFileKind).
+ * The "New…" button, first at the top of the file list: a menu with note, canvas, text/code
+ * file, and whatever other plugins add (Table, Figma link…, see NewFileKind). It replaces
+ * Obsidian's New note button, which is hidden (⌘N and the command still work).
  */
 export class NewFileMenu {
   private buttons = new Set<HTMLElement>();
@@ -30,6 +34,7 @@ export class NewFileMenu {
     this.place.unload();
     for (const b of this.buttons) b.remove();
     this.buttons.clear();
+    for (const el of Array.from(document.querySelectorAll(`[${HIDDEN_ATTR}]`))) el.removeAttribute(HIDDEN_ATTR);
   }
 
   // ---- the button (private DOM; fails silently)
@@ -40,16 +45,22 @@ export class NewFileMenu {
       if (!bar || bar.querySelector(".odd-new-file-menu")) continue;
       const b = createDiv({ cls: "clickable-icon nav-action-button odd-new-file-menu" });
       setIcon(b, "file-plus-2");
-      b.setAttribute("aria-label", "New canvas, code file…");
+      b.setAttribute("aria-label", "New note, table, canvas…");
       b.onclick = (e) => this.showMenu(e);
-      // Right after Obsidian's first two buttons: New note, New folder.
-      bar.insertBefore(b, bar.children[2] ?? null);
+      newNoteButton(bar)?.setAttribute(HIDDEN_ATTR, "");
+      bar.insertBefore(b, bar.firstChild);
       this.buttons.add(b);
     }
   }
 
   private showMenu(e: MouseEvent) {
     const menu = new Menu();
+    menu.addItem((item) =>
+      item
+        .setTitle("Note")
+        .setIcon("square-pen")
+        .onClick(() => this.newNote())
+    );
     for (const kind of this.kinds()) {
       menu.addItem((item) =>
         item
@@ -94,6 +105,15 @@ export class NewFileMenu {
     return !!internal.getEnabledPluginById("canvas");
   }
 
+  /** Obsidian's own New note (same name, template and title editing), in our place. */
+  private newNote() {
+    const commands = (this.plugin.app as unknown as { commands?: { executeCommandById?: (id: string) => boolean } })
+      .commands;
+    this.place.arm();
+    if (commands?.executeCommandById?.("file-explorer:new-file")) return;
+    void this.create(this.targetFolder(), "Untitled", "md", "");
+  }
+
   private newTextFile(folder: TFolder) {
     new TextFileModal(this.plugin.app, (name, ext) => {
       void this.create(folder, name, ext, "").then((ok) => {
@@ -127,4 +147,12 @@ export class NewFileMenu {
       return false;
     }
   }
+}
+
+/** Obsidian's New note button: by its English label, else the first of Obsidian's own buttons. */
+function newNoteButton(bar: Element): HTMLElement | null {
+  const own = Array.from(bar.querySelectorAll<HTMLElement>(".nav-action-button")).filter(
+    (b) => !Array.from(b.classList).some((c) => c.startsWith("odd-"))
+  );
+  return own.find((b) => b.getAttribute("aria-label") === "New note") ?? (own.length >= 4 ? own[0]! : null);
 }

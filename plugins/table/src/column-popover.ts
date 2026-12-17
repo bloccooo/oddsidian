@@ -8,7 +8,10 @@ import {
   TAG_COLORS,
   type Table,
   type TagOption,
+  MAX_LINES,
   findColumn,
+  linesOf,
+  lossyRows,
   newOptionId,
   nextTagColor,
   updateColumn
@@ -16,11 +19,19 @@ import {
 import { Popover } from "./popover";
 import { TYPE_ICONS, TYPE_LABELS, confirmDialog } from "./ui";
 
+/** A tags column's list, kept when the column is changed to another type. */
+export interface RememberedTags {
+  options: TagOption[];
+  single: boolean;
+}
+
 export interface ColumnHost {
   app: App;
   table: Table;
   /** Applies an edit to the table (undoable, saved, redrawn). */
   edit(fn: () => void): void;
+  /** Tag lists of columns that were tags before (by column id), to get them back. */
+  rememberedTags: Map<string, RememberedTags>;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -35,8 +46,13 @@ export function openColumnPopover(host: ColumnHost, anchor: HTMLElement, colId: 
     cls: "odd-table-colpop",
     kind: "column",
     minWidth: 260,
-    onClose: () => saveName()
+    onClose: () => {
+      saveName();
+      saveLines();
+    }
   });
+  /** The Max lines box, if shown: saved when the panel closes too (a click outside skips its change event). */
+  let saveLines = () => {};
 
   // ---------- name ----------
   const name = pop.el.createEl("input", {
@@ -61,6 +77,7 @@ export function openColumnPopover(host: ColumnHost, anchor: HTMLElement, colId: 
   // ---------- type ----------
   pop.el.createDiv({ cls: "odd-table-colpop-label", text: "Type" });
   const types = pop.el.createDiv({ cls: "odd-table-colpop-types" });
+  const linesEl = pop.el.createDiv({ cls: "odd-table-colpop-lines" });
   const tagsEl = pop.el.createDiv({ cls: "odd-table-colpop-tags" });
 
   const drawTypes = () => {
@@ -79,9 +96,69 @@ export function openColumnPopover(host: ColumnHost, anchor: HTMLElement, colId: 
     const c = col();
     if (!c || c.type === type) return;
     saveName();
-    host.edit(() => updateColumn(host.table, { ...col()!, type }));
-    drawTypes();
-    drawTags();
+    const cur = col()!;
+    // Back to tags: the list it had before, so "A, B" texts become the same tags again.
+    const kept = type === "tags" ? host.rememberedTags.get(colId) : undefined;
+    const draft = {
+      ...cur,
+      type,
+      ...(kept ? { options: kept.options.map((o) => ({ ...o })), single: kept.single } : {})
+    };
+    const apply = () => {
+      if (cur.type === "tags") {
+        host.rememberedTags.set(colId, { options: cur.options.map((o) => ({ ...o })), single: cur.single });
+      }
+      host.edit(() => updateColumn(host.table, draft));
+      drawTypes();
+      drawLines();
+      drawTags();
+    };
+    const lost = lossyRows(host.table, draft);
+    if (!lost) return apply();
+    confirmDialog(host.app, {
+      title: `Change to ${TYPE_LABELS[type].toLowerCase()}?`,
+      text:
+        `${plural(lost, "row")} ${lost === 1 ? "has a value" : "have values"} in “${cur.name || "Untitled"}” that ` +
+        `can't be kept as ${TYPE_LABELS[type].toLowerCase()}: ${lost === 1 ? "it" : "they"} will be changed or emptied. ` +
+        "You can undo it afterwards.",
+      confirm: "Change type",
+      onConfirm: apply
+    });
+  };
+
+  // ---------- max lines (text, long text) ----------
+  const drawLines = () => {
+    linesEl.empty();
+    saveLines = () => {};
+    const c = col();
+    if (c?.type !== "text" && c?.type !== "longtext") return;
+    const row = linesEl.createDiv({ cls: "odd-table-colpop-toggle" });
+    row.createSpan({ text: "Max lines", attr: { "aria-label": "Rows grow to show this many lines of text" } });
+    const field = row.createEl("input", {
+      type: "number",
+      cls: "odd-table-colpop-number",
+      attr: { min: "1", max: String(MAX_LINES), step: "1" }
+    });
+    field.value = String(linesOf(c));
+    const save = () => {
+      const cur = col();
+      const n = Math.round(Number(field.value));
+      if (!cur || !Number.isFinite(n) || n < 1) {
+        field.value = String(linesOf(cur ?? c));
+        return;
+      }
+      const lines = Math.min(MAX_LINES, n);
+      field.value = String(lines);
+      if (lines !== linesOf(cur)) host.edit(() => updateColumn(host.table, { ...cur, lines }));
+    };
+    saveLines = save;
+    field.addEventListener("change", save);
+    field.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.isComposing) {
+        e.preventDefault();
+        save();
+      }
+    });
   };
 
   // ---------- tags ----------
@@ -252,6 +329,7 @@ export function openColumnPopover(host: ColumnHost, anchor: HTMLElement, colId: 
   };
 
   drawTypes();
+  drawLines();
   drawTags();
   name.focus();
   name.select();

@@ -77,9 +77,10 @@ Each has a short README in its folder (`plugins/<name>/README.md`).
 - **Sketch**: right-click in a note (or type `/`) → **Sketch** for a small drawing board you can
   edit again later, or **Scan paper** to take a photo of a sheet (or use the camera; on a Mac that needs a small helper app, see the plugin's README),
   straighten it and clean it up.
-- **Tables**: _New… → Table_ at the top of the file list. Click a cell to edit, click a column header for
-  its options (type, tags, sort, group…), drag the ⋮⋮ handle to move rows. Sort / Filter / Group
-  at the top are shared with the team.
+- **Tables**: _New… → Table_ at the top of the file list. Click a cell to select it, again (or Enter) to edit,
+  click a column's name for its type and tags, its ⋯ for sort, filter, group…, drag the ⋮⋮ handle to
+  move rows. Shift+click selects cells: ⌘C / ⌘V copy and paste them (also to and from spreadsheets).
+  Sort / Filter / Group at the top are shared with the team.
 
 - **Activity**: a tab with what the team did, newest first: mentions for you pinned on top, then
   comments, plugin and settings updates, and file changes summed up per person and work session.

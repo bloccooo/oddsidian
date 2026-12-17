@@ -1,7 +1,7 @@
 // Editing a cell in place: text, long text (in a panel over the cell) and date. Tags have their
 // own picker (tag-picker.ts); a checkbox just flips.
 import { type App, Platform, setIcon } from "obsidian";
-import type { CellValue, Column, Row } from "@oddsidian/shared/table";
+import { type CellValue, type Column, type Row, linesOf } from "@oddsidian/shared/table";
 import { type Move, cellKey, moveOf } from "./navigation";
 import { Popover } from "./popover";
 import { LinkSuggest } from "./suggest";
@@ -45,13 +45,26 @@ function moveKey(host: CellHost, e: KeyboardEvent, row: Row, col: Column, finish
 
 const textOf = (row: Row, col: Column) => (typeof row.cells[col.id] === "string" ? (row.cells[col.id] as string) : "");
 
-export function editText(host: CellHost, td: HTMLElement, row: Row, col: Column) {
+/** `selectAll`: the text starts selected (opened from the keyboard); else the cursor is at the end. */
+export function editText(host: CellHost, td: HTMLElement, row: Row, col: Column, selectAll = false) {
   const key = cellKey(row.id, col.id);
   const original = textOf(row, col);
   td.empty();
   td.addClass("is-editing");
-  const input = td.createEl("input", { type: "text", cls: "odd-table-input" });
+  // A column showing several lines: a box that wraps and grows, so the row doesn't jump while typing.
+  const wraps = linesOf(col) > 1;
+  const input = wraps
+    ? td.createEl("textarea", { cls: "odd-table-input odd-table-input-wrap", attr: { rows: "1" } })
+    : td.createEl("input", { type: "text", cls: "odd-table-input" });
   input.value = original;
+  if (input instanceof HTMLTextAreaElement) {
+    const grow = () => {
+      input.style.height = "auto";
+      input.style.height = `${input.scrollHeight}px`;
+    };
+    input.addEventListener("input", grow);
+    window.setTimeout(grow, 0);
+  }
   const suggest = new LinkSuggest(host.app, input, () => host.sourcePath());
   let done = false;
   const finish = (commit: boolean) => {
@@ -64,7 +77,7 @@ export function editText(host: CellHost, td: HTMLElement, row: Row, col: Column)
     else host.settle(() => host.redrawCell(row.id, col.id));
   };
   host.editing({ key, finish });
-  input.addEventListener("keydown", (e) => {
+  (input as HTMLElement).addEventListener("keydown", (e) => {
     if (e.isComposing || moveKey(host, e, row, col, finish)) return;
     if (e.key === "Escape") {
       e.preventDefault();
@@ -74,10 +87,11 @@ export function editText(host: CellHost, td: HTMLElement, row: Row, col: Column)
   });
   input.addEventListener("blur", () => finish(true));
   input.focus();
-  input.setSelectionRange(input.value.length, input.value.length);
+  if (selectAll) input.select();
+  else input.setSelectionRange(input.value.length, input.value.length);
 }
 
-export function editLongText(host: CellHost, td: HTMLElement, row: Row, col: Column) {
+export function editLongText(host: CellHost, td: HTMLElement, row: Row, col: Column, selectAll = false) {
   const key = cellKey(row.id, col.id);
   const original = textOf(row, col);
   td.addClass("is-editing");
@@ -126,7 +140,8 @@ export function editLongText(host: CellHost, td: HTMLElement, row: Row, col: Col
   grow();
   pop.place();
   ta.focus();
-  ta.setSelectionRange(ta.value.length, ta.value.length);
+  if (selectAll) ta.select();
+  else ta.setSelectionRange(ta.value.length, ta.value.length);
 }
 
 export function editDate(host: CellHost, td: HTMLElement, row: Row, col: Column) {

@@ -62,7 +62,8 @@ export class CurrentPlace {
     return toFolder(last) ?? toFolder(app.workspace.getActiveFile()) ?? app.vault.getRoot();
   }
 
-  private arm() {
+  /** The next New note / New folder goes in `folder()` (for 1.5 s). */
+  arm() {
     this.forButton = true;
     window.setTimeout(() => (this.forButton = false), 1500);
   }

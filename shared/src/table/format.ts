@@ -37,6 +37,8 @@ export interface Column {
   options: TagOption[];
   /** Tags columns only: at most one tag per row. */
   single: boolean;
+  /** Text and long text only: lines shown before the text is cut off (rows grow to fit). 1 if absent. */
+  lines?: number;
 }
 
 /** text / longtext / date ("YYYY-MM-DD"): string. checkbox: true. tags: option ids. */
@@ -45,6 +47,8 @@ export type CellValue = string | boolean | string[];
 export interface Row {
   id: string;
   cells: Record<string, CellValue>;
+  /** Made taller by hand (pixels). Text that needs more room still makes it taller. */
+  height?: number;
 }
 
 export type FilterOp =
@@ -87,6 +91,34 @@ export interface Table {
 }
 
 export class TableFormatError extends Error {}
+
+/** Most lines a text column can show, and the tallest a row can be dragged (pixels). */
+export const MAX_LINES = 50;
+export const MAX_ROW_HEIGHT = 1000;
+
+/** Lines shown in a column's cells: 1 unless a text / long text column says more. */
+export function linesOf(col: Pick<Column, "type" | "lines">): number {
+  if (col.type !== "text" && col.type !== "longtext") return 1;
+  const n = Math.round(col.lines ?? 1);
+  return Number.isFinite(n) ? Math.max(1, Math.min(MAX_LINES, n)) : 1;
+}
+
+/** A column as stored: tag settings only on tags columns, `lines` only on text columns above 1. */
+function cleanColumn(col: Column): Column {
+  const clean: Column = {
+    ...col,
+    options: col.type === "tags" ? col.options.map((o) => ({ ...o })) : [],
+    single: col.type === "tags" && col.single
+  };
+  const lines = linesOf(col);
+  if (lines > 1) clean.lines = lines;
+  else delete clean.lines;
+  return clean;
+}
+
+function rowHeight(h: unknown): number | undefined {
+  return typeof h === "number" && Number.isFinite(h) && h > 0 ? Math.min(MAX_ROW_HEIGHT, Math.round(h)) : undefined;
+}
 
 // ---------- ids ----------
 
@@ -186,13 +218,14 @@ function readColumn(o: Record<string, unknown>): Column {
       });
     }
   }
-  return {
+  return cleanColumn({
     id: o.column as string,
     name: typeof o.name === "string" ? o.name : "",
     type,
     options,
-    single: type === "tags" && o.single === true
-  };
+    single: type === "tags" && o.single === true,
+    lines: typeof o.lines === "number" ? o.lines : undefined
+  });
 }
 
 function readView(o: unknown): ViewState {
@@ -258,6 +291,8 @@ export function parseTable(text: string): Table {
     if (seenRows.has(id)) id = randomId("r", seenRows);
     seenRows.add(id);
     const row: Row = { id, cells: {} };
+    const height = rowHeight(o.height);
+    if (height) row.height = height;
     for (const col of t.columns) setCell(row, col, o[col.id] as CellValue);
     t.rows.push(row);
   }
@@ -273,6 +308,7 @@ export function serializeTable(t: Table): string {
       if (c.single) o.single = true;
       o.options = c.options.map((x) => ({ id: x.id, name: x.name, color: x.color }));
     }
+    if (linesOf(c) > 1) o.lines = linesOf(c);
     lines.push(JSON.stringify(o));
   }
   for (const r of t.rows) {
@@ -281,6 +317,8 @@ export function serializeTable(t: Table): string {
       const v = r.cells[c.id];
       if (!isEmptyValue(v)) o[c.id] = v;
     }
+    const height = rowHeight(r.height);
+    if (height) o.height = height;
     lines.push(JSON.stringify(o));
   }
   const widths: Record<string, number> = {};
@@ -313,7 +351,9 @@ export function duplicateRow(t: Table, id: string): Row | undefined {
   const i = t.rows.findIndex((r) => r.id === id);
   const src = t.rows[i];
   if (!src) return undefined;
-  return addRow(t, i + 1, structuredClone(src.cells));
+  const row = addRow(t, i + 1, structuredClone(src.cells));
+  if (src.height) row.height = src.height;
+  return row;
 }
 
 export function deleteRow(t: Table, id: string) {
@@ -341,11 +381,7 @@ export function moveColumn(t: Table, id: string, targetId: string, after: boolea
 }
 
 export function insertColumn(t: Table, col: Column, index: number) {
-  const clean: Column = {
-    ...col,
-    options: col.type === "tags" ? col.options.map((o) => ({ ...o })) : [],
-    single: col.type === "tags" && col.single
-  };
+  const clean = cleanColumn(col);
   t.columns.splice(Math.max(0, Math.min(index, t.columns.length)), 0, clean);
 }
 
@@ -418,11 +454,7 @@ export function updateColumn(t: Table, draft: Column) {
   const i = t.columns.findIndex((c) => c.id === draft.id);
   const old = t.columns[i];
   if (!old) return;
-  const next: Column = {
-    ...draft,
-    options: draft.type === "tags" ? draft.options.map((o) => ({ ...o })) : [],
-    single: draft.type === "tags" && draft.single
-  };
+  const next = cleanColumn(draft);
   for (const r of t.rows) {
     const v = r.cells[old.id];
     if (v === undefined) continue;
@@ -430,6 +462,27 @@ export function updateColumn(t: Table, draft: Column) {
   }
   t.columns[i] = next;
   cleanView(t);
+}
+
+/**
+ * How many rows would lose (part of) their value if the column became `draft`: the value read
+ * back as text after the change isn't what it was ("maybe" → unticked, "Fri" → no date, two
+ * tags → one). Spacing and capitals don't count ("yes" → ticked is fine).
+ */
+export function lossyRows(t: Table, draft: Column): number {
+  const old = findColumn(t, draft.id);
+  if (!old) return 0;
+  const next: Column = { ...draft, options: draft.options.map((o) => ({ ...o })) };
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+  let n = 0;
+  for (const r of t.rows) {
+    const v = r.cells[old.id];
+    if (v === undefined || isEmptyValue(v)) continue;
+    const converted = old.type === next.type && next.type !== "tags" ? v : convertValue(v, old, next);
+    const kept = converted === undefined ? undefined : normalizeValue(converted, next);
+    if (norm(valueToText(kept, next)) !== norm(valueToText(v, old))) n++;
+  }
+  return n;
 }
 
 /** Drops view settings that point at columns, options or operators that no longer exist. */

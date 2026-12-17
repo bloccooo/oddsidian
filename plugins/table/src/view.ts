@@ -25,6 +25,7 @@ import {
   findColumn,
   findRow,
   insertColumn,
+  linesOf,
   makeColumn,
   moveColumn,
   moveRow,
@@ -35,11 +36,13 @@ import {
   setCell
 } from "@oddsidian/shared/table";
 import { type Editing, editDate, editLongText, editText } from "./cell-editors";
-import { openColumnPopover } from "./column-popover";
+import { type CellRange, copyText, isManyCells, parseTsv, pasteCells, rangeBetween } from "./clipboard";
+import { type RememberedTags, openColumnPopover } from "./column-popover";
 import { type MenuHost, columnMenu, groupMenu, rowMenu } from "./menus";
 import { type CellRef, cellKey, neighbour } from "./navigation";
 import { closePopover, justClosed } from "./popover";
 import { type Arranged, type RowGroup, arrange } from "./query";
+import { openReplacePopover } from "./replace-popover";
 import { openFilterPopover, openSortPopover } from "./rules-popovers";
 import { TagPicker, type TagPickerHost } from "./tag-picker";
 import { TYPE_ICONS, TYPE_LABELS, createPill, formatDate } from "./ui";
@@ -49,6 +52,11 @@ export const TABLE_EXTENSION = "table";
 
 const DEFAULT_WIDTHS: Record<ColumnType, number> = { text: 220, longtext: 260, checkbox: 100, tags: 200, date: 140 };
 const MIN_WIDTH = 60;
+/** A row's usual height (matches the CSS); dragging it to this or less goes back to normal. */
+const ROW_HEIGHT = 34;
+/** Wrapped text: line height and the space above and below it, plus the row's border (matches the CSS). */
+const TEXT_LINE = 20;
+const TEXT_PADDING = 14;
 /** Undo steps kept (each is a copy of the whole table). */
 const MAX_UNDO = 200;
 /** A mouse-up this soon after resizing a column is the end of the drag, not a click on the header. */
@@ -90,12 +98,22 @@ export class TableView extends TextFileView implements HoverParent {
   private stale = false;
   /** Undo steps were dropped because the file changed on disk: say so on the next ⌘Z. */
   private historyLost = false;
+  /** Selected cells: from the cell last clicked (`anchor`) to the one Shift+clicked (`focus`). */
+  private selection: { anchor: CellRef; focus: CellRef } | null = null;
+  /** A tags column's list, kept when its type is changed, for when it's changed back (this session). */
+  readonly rememberedTags = new Map<string, RememberedTags>();
+  /** Called after every redraw (the plugin's status bar count). */
+  onRedraw: (() => void) | null = null;
 
   constructor(leaf: WorkspaceLeaf) {
     super(leaf);
     this.scope = new Scope(this.app.scope);
     this.scope.register(["Mod"], "z", (e) => this.onUndoKey(e, false));
     this.scope.register(["Mod", "Shift"], "z", (e) => this.onUndoKey(e, true));
+    this.scope.register(["Mod"], "c", () => this.onCopyKey());
+    this.scope.register(["Mod"], "v", () => this.onPasteKey());
+    this.scope.register([], "Escape", () => this.onEscapeKey());
+    this.scope.register([], "Enter", (e) => this.onEnterKey(e));
   }
 
   override getViewType() {
@@ -118,6 +136,12 @@ export class TableView extends TextFileView implements HoverParent {
     this.contentEl.addClass("odd-table-view");
     this.registerDomEvent(this.contentEl, "click", (e) => this.onLinkClick(e));
     this.registerDomEvent(this.contentEl, "mouseover", (e) => this.onLinkHover(e));
+    // Several cells copied, pasted while typing in a cell: fill the cells instead.
+    this.registerDomEvent(this.contentEl, "paste", (e) => this.onPasteInCell(e), true);
+    // A click outside the cells forgets the selection.
+    this.registerDomEvent(this.contentEl, "mousedown", (e) => {
+      if (!(e.target as HTMLElement).closest("td.odd-table-cell")) this.select(null);
+    });
   }
 
   override async onClose() {
@@ -146,6 +170,8 @@ export class TableView extends TextFileView implements HoverParent {
       this.collapsed.clear();
       this.scroller = null;
       this.pendingData = null;
+      this.selection = null;
+      this.rememberedTags.clear();
     } else if (!this.error && data === serializeTable(this.table)) {
       return;
     } else if (this.editing) {
@@ -361,6 +387,7 @@ export class TableView extends TextFileView implements HoverParent {
     if (this.error) {
       this.scroller = null;
       this.renderError(el, this.error);
+      this.onRedraw?.();
       return;
     }
     const arranged = arrange(this.table);
@@ -369,8 +396,17 @@ export class TableView extends TextFileView implements HoverParent {
     this.renderTable(this.scroller, arranged);
     this.renderEmptyHint(this.scroller, arranged);
     this.decorateComments();
+    this.paintSelection();
     this.scroller.scrollTop = top;
     this.scroller.scrollLeft = left;
+    this.onRedraw?.();
+  }
+
+  /** "12 rows · 4 columns" (all rows, filtered or not), for the status bar. */
+  summary(): string {
+    if (this.error) return "";
+    const n = (k: number, word: string) => `${k} ${word}${k === 1 ? "" : "s"}`;
+    return `${n(this.table.rows.length, "row")} · ${n(this.table.columns.length, "column")}`;
   }
 
   private renderError(el: HTMLElement, message: string) {
@@ -498,25 +534,23 @@ export class TableView extends TextFileView implements HoverParent {
     const th = tr.createEl("th", { cls: "odd-table-th" });
     th.dataset.col = col.id;
     const inner = th.createDiv({ cls: "odd-table-th-inner" });
-    const icon = inner.createSpan({
-      cls: "odd-table-th-icon",
-      attr: { "aria-label": `${TYPE_LABELS[col.type]}: click to change the column` }
-    });
+    const icon = inner.createSpan({ cls: "odd-table-th-icon", attr: { "aria-label": TYPE_LABELS[col.type] } });
     setIcon(icon, TYPE_ICONS[col.type]);
-    icon.addEventListener("click", (e) => {
-      e.stopPropagation();
-      openColumnPopover(this, icon, col.id);
-    });
     inner.createSpan({ cls: "odd-table-th-name", text: col.name || "Untitled" });
     const sort = this.table.view.sort.find((s) => s.col === col.id);
     if (sort) setIcon(inner.createSpan({ cls: "odd-table-th-sort" }), sort.desc ? "arrow-down" : "arrow-up");
-    const more = inner.createSpan({ cls: "odd-table-th-more", attr: { "aria-label": "Column options" } });
+    const more = inner.createSpan({
+      cls: "odd-table-th-more",
+      attr: { "aria-label": "Sort, filter, insert, delete…" }
+    });
     setIcon(more, "more-horizontal");
 
+    // The header (name or icon): name, type and tags. The ⋯ button: sort, filter, group, insert, delete.
     th.addEventListener("click", (e) => {
-      if ((e.target as HTMLElement).closest(".odd-table-resizer") || Date.now() - this.resizedAt < AFTER_RESIZE_MS)
-        return;
-      columnMenu(this.host, col, th);
+      const target = e.target as HTMLElement;
+      if (target.closest(".odd-table-resizer") || Date.now() - this.resizedAt < AFTER_RESIZE_MS) return;
+      if (target.closest(".odd-table-th-more")) columnMenu(this.host, col, more);
+      else openColumnPopover(this, icon, col.id);
     });
     th.addEventListener("contextmenu", (e) => {
       e.preventDefault();
@@ -589,6 +623,36 @@ export class TableView extends TextFileView implements HoverParent {
     doc.addEventListener("mouseup", up);
   }
 
+  private startRowResize(e: MouseEvent, rowId: string, tr: HTMLElement, handle: HTMLElement) {
+    e.preventDefault();
+    e.stopPropagation();
+    const doc = tr.ownerDocument;
+    const startY = e.clientY;
+    const start = tr.getBoundingClientRect().height;
+    let height = start;
+    handle.draggable = false;
+    doc.body.addClass("odd-table-resizing-row");
+    const move = (ev: MouseEvent) => {
+      height = Math.max(ROW_HEIGHT, Math.round(start + ev.clientY - startY));
+      tr.style.height = `${height}px`;
+    };
+    const up = () => {
+      doc.removeEventListener("mousemove", move);
+      doc.removeEventListener("mouseup", up);
+      doc.body.removeClass("odd-table-resizing-row");
+      handle.draggable = true;
+      if (Math.abs(height - start) < 2) return;
+      this.change(() => {
+        const r = findRow(this.table, rowId);
+        if (!r) return;
+        if (height <= ROW_HEIGHT) delete r.height;
+        else r.height = height;
+      });
+    };
+    doc.addEventListener("mousemove", move);
+    doc.addEventListener("mouseup", up);
+  }
+
   private clearDropMarks() {
     this.contentEl
       .querySelectorAll(".is-drop-before, .is-drop-after")
@@ -597,6 +661,8 @@ export class TableView extends TextFileView implements HoverParent {
 
   private renderRow(body: HTMLElement, row: Row, g: RowGroup) {
     const tr = body.createEl("tr", { cls: "odd-table-row" });
+    // Made taller by hand: a minimum, text with several lines can still make it taller.
+    if (row.height) tr.style.height = `${row.height}px`;
     this.rowEls.set(row.id, tr);
     this.order.push(row.id);
     // Row number like a spreadsheet; on hover it turns into the drag handle (click: row menu).
@@ -607,6 +673,19 @@ export class TableView extends TextFileView implements HoverParent {
     handle.createSpan({ cls: "odd-table-rownum", text: String(this.order.length) });
     setIcon(handle.createSpan({ cls: "odd-table-grip" }), "grip-vertical");
     handle.addEventListener("click", () => rowMenu(this.host, row.id, g, handle));
+    const sizer = handle.createDiv({
+      cls: "odd-table-row-resizer",
+      attr: { "aria-label": "Drag to make the row taller\nDouble-click: back to normal" }
+    });
+    sizer.addEventListener("mousedown", (e) => this.startRowResize(e, row.id, tr, handle));
+    sizer.addEventListener("click", (e) => e.stopPropagation());
+    sizer.addEventListener("dblclick", (e) => {
+      e.stopPropagation();
+      this.change(() => {
+        const r = findRow(this.table, row.id);
+        if (r) delete r.height;
+      });
+    });
     tr.addEventListener("contextmenu", (e) => {
       if ((e.target as HTMLElement).closest("input, textarea, a")) return;
       e.preventDefault();
@@ -620,6 +699,8 @@ export class TableView extends TextFileView implements HoverParent {
       this.cellEls.set(cellKey(row.id, col.id), td);
       this.renderCell(td, row, col);
       td.addEventListener("click", (e) => this.onCellClick(e, td, row.id, col.id));
+      // Shift+click selects: don't let the browser select the text in between.
+      td.addEventListener("mousedown", (e) => e.shiftKey && e.preventDefault());
     }
     tr.createEl("td", { cls: "odd-table-filler" });
 
@@ -669,15 +750,30 @@ export class TableView extends TextFileView implements HoverParent {
       case "text":
       case "longtext": {
         if (typeof v !== "string") return;
-        const div = td.createDiv({ cls: "odd-table-text" });
-        this.renderInline(div, parseInline(col.type === "longtext" ? v.replace(/\s*\n\s*/g, " ") : v));
+        // A row dragged taller shows as many lines as fit, in every text column.
+        const fit = row.height ? Math.floor((row.height - TEXT_PADDING) / TEXT_LINE) : 1;
+        const lines = Math.max(linesOf(col), fit);
+        let div = td.createDiv({ cls: "odd-table-text" });
+        // Several lines: the text wraps (long text keeps its line breaks) and is cut off after `lines`.
+        if (lines > 1) {
+          div.addClass("is-wrapping");
+          div = div.createDiv({ cls: "odd-table-lines" });
+          div.style.setProperty("--odd-table-lines", String(lines));
+        }
+        this.renderInline(div, parseInline(col.type === "longtext" && lines === 1 ? v.replace(/\s*\n\s*/g, " ") : v));
         return;
       }
       case "checkbox": {
-        const box = td.createEl("input", { type: "checkbox" });
+        const box = td.createDiv({ cls: "odd-table-check" }).createEl("input", { type: "checkbox" });
         box.checked = v === true;
         box.addEventListener("click", (e) => {
           e.stopPropagation();
+          if (e.shiftKey) {
+            e.preventDefault(); // selecting, not ticking
+            this.select({ row: row.id, col: col.id }, true);
+            return;
+          }
+          this.select({ row: row.id, col: col.id });
           this.setValue(row.id, col.id, box.checked);
         });
         return;
@@ -745,6 +841,10 @@ export class TableView extends TextFileView implements HoverParent {
 
   // ---------- columns and rows ----------
 
+  private headerOf(colId: string): HTMLElement | null {
+    return this.contentEl.querySelector<HTMLElement>(`th[data-col="${CSS.escape(colId)}"]`);
+  }
+
   /** The column panel, opened from the column's type icon. */
   private editColumn(colId: string) {
     const icon = this.contentEl.querySelector<HTMLElement>(`th[data-col="${CSS.escape(colId)}"] .odd-table-th-icon`);
@@ -803,21 +903,152 @@ export class TableView extends TextFileView implements HoverParent {
   }
 
   private onCellClick(e: MouseEvent, td: HTMLElement, rowId: string, colId: string) {
+    if (e.shiftKey) {
+      this.finishEditing(true);
+      this.select({ row: rowId, col: colId }, true);
+      return;
+    }
     if ((e.target as HTMLElement).closest("a, input, textarea") || td.hasClass("is-editing")) return;
-    this.startEdit(rowId, colId);
+    // Like a spreadsheet: the first click selects the cell (⌘C / ⌘V), a second one (or a
+    // double-click) edits it, with the cursor at the end.
+    const s = this.selection;
+    const only = (c: CellRef) => c.row === rowId && c.col === colId;
+    if (s && only(s.anchor) && only(s.focus)) this.startEdit(rowId, colId);
+    else this.select({ row: rowId, col: colId });
   }
 
-  private startEdit(rowId: string, colId: string) {
+  /** Enter on a selected cell edits it, its text all selected (typing replaces it). */
+  private onEnterKey(e: KeyboardEvent) {
+    const s = this.selection;
+    if (e.defaultPrevented || this.typing() || this.editing || !s) return true;
+    this.goTo(s.anchor);
+    return false;
+  }
+
+  // ---------- selecting, copying, pasting ----------
+
+  /** Selects one cell, or (`extend`, Shift+click) every cell from the last one clicked to it. */
+  private select(cell: CellRef | null, extend = false) {
+    if (!cell) this.selection = null;
+    else if (extend && this.selection) this.selection = { anchor: this.selection.anchor, focus: cell };
+    else this.selection = { anchor: cell, focus: cell };
+    this.paintSelection();
+  }
+
+  private selectedRange(): CellRange | null {
+    const s = this.selection;
+    if (!s) return null;
+    const range = rangeBetween(this.order, this.table.columns, s.anchor, s.focus);
+    return range.rows.length && range.cols.length ? range : null;
+  }
+
+  private paintSelection() {
+    for (const el of Array.from(this.contentEl.querySelectorAll(".is-selected, .is-selection-anchor, .is-current"))) {
+      el.removeClass("is-selected", "is-selection-anchor", "is-current");
+    }
+    const range = this.selectedRange();
+    if (!range || !this.selection) return;
+    // The clicked cell's row is lightly tinted, to keep your place along a wide table.
+    this.rowEls.get(this.selection.anchor.row)?.addClass("is-current");
+    const many = range.rows.length * range.cols.length > 1;
+    for (const r of range.rows) {
+      for (const c of range.cols) {
+        const td = this.cellEls.get(cellKey(r, c));
+        if (!td) continue;
+        if (many) td.addClass("is-selected");
+        if (r === this.selection.anchor.row && c === this.selection.anchor.col) td.addClass("is-selection-anchor");
+      }
+    }
+  }
+
+  /** In a text field, ⌘C copies its text, as usual. */
+  private typing(): boolean {
+    const active = this.contentEl.ownerDocument.activeElement;
+    return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
+  }
+
+  private onCopyKey() {
+    const range = this.selectedRange();
+    if (this.typing() || !range) return true;
+    const text = copyText(this.table, range);
+    void navigator.clipboard.writeText(text).then(
+      () => {
+        const n = range.rows.length * range.cols.length;
+        if (n > 1) new Notice(`Copied ${n} cells.`);
+      },
+      () => new Notice("Couldn't copy the cells. Try again.")
+    );
+    return false;
+  }
+
+  private onPasteKey() {
+    const s = this.selection;
+    if (this.typing() || !s) return true;
+    void navigator.clipboard.readText().then(
+      (text) => this.paste(text),
+      () => new Notice("Couldn't read what was copied. Try again.")
+    );
+    return false;
+  }
+
+  private onPasteInCell(e: ClipboardEvent) {
+    const target = e.target as HTMLElement | null;
+    const td = target?.closest<HTMLElement>("td.odd-table-cell.is-editing");
+    const text = e.clipboardData?.getData("text/plain") ?? "";
+    if (!td || !isManyCells(text)) return;
+    const rowId = [...this.rowEls].find(([, tr]) => tr.contains(td))?.[0];
+    const colId = td.dataset.col;
+    if (!rowId || !colId) return;
+    e.preventDefault();
+    this.finishEditing(false);
+    this.selection = { anchor: { row: rowId, col: colId }, focus: { row: rowId, col: colId } };
+    this.paste(text);
+  }
+
+  private onEscapeKey() {
+    if (this.typing() || !this.selection) return true;
+    this.select(null);
+    return false;
+  }
+
+  /** Pastes at the selection's top-left cell (a single copied cell fills the whole selection). */
+  private paste(text: string) {
+    const range = this.selectedRange();
+    if (!range || this.error) return;
+    this.finishEditing(true);
+    const order = [...this.order];
+    const start = { row: range.rows[0]!, col: range.cols[0]! };
+    let result: ReturnType<typeof pasteCells> | null = null;
+    this.change(() => (result = pasteCells(this.table, order, start, parseTsv(text), range)));
+    const res = result as ReturnType<typeof pasteCells> | null;
+    if (!res?.range.rows.length) return;
+    const last = { row: res.range.rows.at(-1)!, col: res.range.cols.at(-1)! };
+    this.selection = { anchor: start, focus: last };
+    this.paintSelection();
+    const added = res.range.rows.filter((id) => !order.includes(id)).length;
+    const notes: string[] = [];
+    if (added) notes.push(`Added ${added} ${added === 1 ? "row" : "rows"}.`);
+    if (res.droppedCols) {
+      notes.push(
+        `${res.droppedCols} copied ${res.droppedCols === 1 ? "column didn't" : "columns didn't"} fit and ${res.droppedCols === 1 ? "was" : "were"} left out.`
+      );
+    }
+    if (notes.length) new Notice(notes.join(" "));
+  }
+
+  /** Opens a cell's editor. `selectAll`: its text starts selected (from the keyboard), else the cursor goes at the end. */
+  private startEdit(rowId: string, colId: string, selectAll = false) {
     this.finishEditing(true); // may redraw the table, so look the cell up afterwards
     const row = findRow(this.table, rowId);
     const col = findColumn(this.table, colId);
     const td = this.cellEls.get(cellKey(rowId, colId));
     if (!row || !col || !td) return;
+    this.select({ row: rowId, col: colId }); // also when moving with Enter / Tab
     switch (col.type) {
       case "text":
-        return editText(this.host, td, row, col);
+        return editText(this.host, td, row, col, selectAll);
       case "longtext":
-        return editLongText(this.host, td, row, col);
+        return editLongText(this.host, td, row, col, selectAll);
       case "tags":
         return void new TagPicker(this.host, td, row, col);
       case "date":
@@ -850,7 +1081,7 @@ export class TableView extends TextFileView implements HoverParent {
   private goTo(target: CellRef | null) {
     if (!target) return;
     this.cellEls.get(cellKey(target.row, target.col))?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    this.startEdit(target.row, target.col);
+    this.startEdit(target.row, target.col, true);
   }
 
   /** What the menus, the Sort / Filter panels and the cell editors work with (see their `*Host` types). */
@@ -871,6 +1102,21 @@ export class TableView extends TextFileView implements HoverParent {
       editColumn: (colId) => this.editColumn(colId),
       newColumn: (index) => this.newColumn(index),
       insertRow: (index, g) => this.insertRow(index, g),
+      openReplace: (col, anchor) =>
+        openReplacePopover(
+          {
+            get app() {
+              return view.app;
+            },
+            get table() {
+              return view.table;
+            },
+            change: (fn) => this.change(fn),
+            filteredRows: () => arrange(this.table).groups.flatMap((g) => g.rows.map((r) => r.id))
+          },
+          anchor.isConnected ? anchor : (this.headerOf(col.id) ?? anchor),
+          col
+        ),
       openFilters: () => {
         const tool = this.contentEl.querySelector<HTMLElement>('.odd-table-tool[data-kind="filter"]');
         if (tool) openFilterPopover(this.host, tool);

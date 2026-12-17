@@ -15,11 +15,13 @@ _Settings → Odd Explorer_ (shared with the team).
 
 ## New files
 
-The **page-with-a-plus** button at the top of the file list (after New note and New folder)
-opens a menu: **Canvas**, **Text or code file…** (asks for a name and an extension: `py`,
-`json`, `gd`…), and what other plugins add: **Figma link** (Odd Files), **Table** (Odd Tables).
+The **page-with-a-plus** button, first at the top of the file list, opens a menu: **Note**,
+**Canvas**, what other plugins add (**Table** from Odd Tables, **Figma link** from Odd Files), and
+**Text or code file…** (asks for a name and an extension: `py`, `json`, `gd`…). It takes the place
+of Obsidian's **New note** button, which is hidden (⌘N / Ctrl+N and the command still work; the
+menu's Note runs that same command).
 
-New files (from this menu, and from Obsidian's own **New note** / **New folder** buttons and
+New files (from this menu, and from Obsidian's own **New folder** button and New note / New folder
 commands, so ⌘N / Ctrl+N too) go next to what you last clicked in the file list or last opened:
 inside a selected folder, or in the same folder as a selected file. Notes created by clicking a
 link still follow Obsidian's _Default location for new notes_ setting.
@@ -104,7 +106,7 @@ properties block at all: _Settings → Editor → Properties in document → Hid
 
 Showing hidden files uses a private Obsidian function (`vault.onChange`) and wraps the vault adapter's delete methods (`remove`, `rmdir`, `trashSystem`, `trashLocal`) so deleted hidden files leave the list at once; placing new files (a short-lived
 swap of `fileManager.getNewFileParent` and the private `fileManager.createNewFolder` on button clicks and the core New note / New folder
-commands, via `app.commands.executeCommand`), hiding left bar icons, placing the bottom left bar buttons (`.side-dock-settings`) and hiding the
+commands, via `app.commands.executeCommand`), hiding left bar icons and Obsidian's New note button (`app.commands.executeCommandById` runs it from the menu), placing the bottom left bar buttons (`.side-dock-settings`) and hiding the
 auto-reveal button reads Obsidian's left bar and file list internals; the click handling,
 Enter-to-rename (the file list's private `startRenameFile`), icon placement, paste target and badges read the file list's internal HTML (`data-path`,
 `.nav-folder.is-collapsed`; badges are re-applied with a MutationObserver). They're guarded and fail

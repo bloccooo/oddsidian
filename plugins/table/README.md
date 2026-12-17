@@ -8,25 +8,44 @@ level checklist…). Never meant for big data.
 
 - **New table**: Odd Explorer's _New…_ menu, or the
   _New table_ command. It starts with a Name and a Tags column and three empty rows.
-- **Cells**: click to edit.
+- **Cells**: like a spreadsheet, a click **selects** a cell (⌘/Ctrl+C copies it, ⌘/Ctrl+V
+  replaces it); a **second click** or a double-click edits it, the cursor at the end; **Enter**
+  edits it with its text all selected (typing replaces it).
   - _Text_: one line. `**bold**`, `*italic*`, `[[links]]` (typing `[[` suggests files) and
     URLs. Escape cancels.
-  - _Long text_: shows one line in the table; clicking opens a small editor over the cell.
+  - _Long text_: shows one line in the table (or more, see _Taller rows_); editing opens a small editor over the cell.
     ⌘/Ctrl+Enter, Escape or a click outside saves.
   - _Checkbox_: click to tick.
-  - _Tags_: a list of coloured options set per column (like Notion's multi-select). Type to
-    search, or type a new name to add it. _One tag per row_ in the column settings makes it a
+  - _Tags_: a list of coloured options set per column (like Notion's multi-select). Editing
+    opens the list: type to search, or type a new name to add it. _One tag per row_ in the column settings makes it a
     single choice.
   - _Date_: a calendar; the × clears it.
   - **Moving while typing**: Enter saves and edits the cell below (Shift+Enter: above), Tab the
-    next cell to the right (Shift+Tab: left), wrapping to the next row; checkboxes are skipped.
-- **Columns**: **+** adds a Text column at once. Click a column's **type icon** for a small panel:
+    next cell to the right (Shift+Tab: left), wrapping to the next row; checkboxes are skipped. The next cell opens with its text selected.
+- **Selecting, copying, pasting**: click a cell, then Shift+click another: every cell between
+  them is selected (a line or a block). ⌘/Ctrl+C copies them as text with tabs between cells (it
+  pastes into spreadsheets too); ⌘/Ctrl+V pastes from the selected cell, going down and right. A
+  paste adds rows at the end if it needs more, never columns (what doesn't fit is left out). One
+  copied cell fills the whole selection. Pasting several cells while typing in a cell works too.
+  Escape clears the selection.
+- **Columns**: **+** adds a Text column at once. Click a column's **name or type icon** for a small panel:
   name, type, and for tags the options: type them separated by `,` or `;` (or press +),
   double-click one to rename, × deletes it (asks first if rows use it), the coloured dot changes
   its colour (new ones get one automatically). _One tag per row_ asks first if rows have several.
-  Click the rest of the header (or its ⋯) for sort, filter, group, insert, delete. Drag a header
+  Its **⋯** (or a right-click) is for sort, filter, group, insert, delete, and for text columns
+  **Find and replace…**: type what to find and what to put instead (plain text: `$` or `*` mean
+  themselves), see how many matches there are, **Replace all** (one ⌘/Ctrl+Z undoes it). Only rows
+  that pass the filters are changed; _Match capitals_ makes "Cat" and "cat" different. Drag a header
   to move it, drag its right edge to resize (double-click the edge to reset). Changing a type
-  converts the values (tags ↔ text "A, B", text "yes" → ticked…).
+  converts the values (tags ↔ text "A, B", text "yes" → ticked…); if some values can't be kept
+  it asks first. A tags column changed to another type and back gets its tag list back (until the
+  table is closed). Deleting a column with something in it asks first.
+- **Bottom right**: the number of rows and columns (instead of Obsidian's word count).
+- **Taller rows**: a text or long text column's panel has **Max lines** (a number, 1 by default).
+  Above 1, its text wraps and the row grows to show up to that many lines (long text keeps its
+  line breaks), cut off with … after that. Rows can also be made taller by hand: drag the bottom
+  edge of the row number (double-click it: back to normal); every text cell in it then shows as
+  many lines as fit. Text that needs more room still makes a row taller than that. Cells sit at the top of tall rows.
 - **Rows**: numbered on the left like a spreadsheet. On hover the number becomes a handle: drag to
   move, click for _Insert above/below_, _Duplicate_, _Delete_ (right-click a row works too). _New row_ at the bottom; when grouped,
   each group has its own, and the new row starts in that group.
@@ -55,6 +74,9 @@ One JSON object per line, so git merges teammates' edits to different rows or co
 {"row":"r8f2k1","c4f1a2":"Fix [[Player controller]] jitter","c9k2m0":["o1x8"]}
 {"view":{"sort":[],"filter":[],"group":null,"widths":{"c4f1a2":320}}}
 ```
+
+A text column showing several lines has `"lines":3`; a row made taller by hand has `"height":80`
+(pixels) on its own line, so teammates' row heights merge like any other row edit.
 
 Line order = column order and row order. Rows and columns have stable random ids; empty cells
 are left out; tags are stored as option ids (renaming an option touches one line). A file with

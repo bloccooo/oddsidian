@@ -9,11 +9,12 @@ import {
   duplicateRow,
   findColumn,
   findRow,
+  isEmptyValue,
   plainText
 } from "@oddsidian/shared/table";
 import { pluginMethod } from "@oddsidian/shared/obsidian";
 import { type RowGroup, defaultOp } from "./query";
-import { TYPE_ICONS, formatDate } from "./ui";
+import { TYPE_ICONS, confirmDialog, formatDate } from "./ui";
 
 /** Longest text quoted above a comment on a cell. */
 const QUOTE_CHARS = 120;
@@ -34,6 +35,8 @@ export interface MenuHost {
   insertRow(index: number, g: RowGroup): void;
   /** Opens the toolbar's Filter panel. */
   openFilters(): void;
+  /** Find and replace in a text column, in a panel under `anchor`. */
+  openReplace(col: Column, anchor: HTMLElement): void;
 }
 
 const below = (menu: Menu, el: HTMLElement, gap = 0) => {
@@ -49,6 +52,9 @@ export function columnMenu(host: MenuHost, col: Column, th: HTMLElement) {
   const view = () => host.table.view;
 
   item("Edit column…", "pencil", () => host.editColumn(col.id));
+  if (col.type === "text" || col.type === "longtext") {
+    item("Find and replace…", "replace", () => host.openReplace(col, th));
+  }
   menu.addSeparator();
   item("Sort ascending", "arrow-up", () => host.change(() => (view().sort = [{ col: col.id, desc: false }])));
   item("Sort descending", "arrow-down", () => host.change(() => (view().sort = [{ col: col.id, desc: true }])));
@@ -69,12 +75,26 @@ export function columnMenu(host: MenuHost, col: Column, th: HTMLElement) {
       .setTitle("Delete column")
       .setIcon("trash-2")
       .setWarning(true)
-      .onClick(() => {
-        host.change(() => deleteColumn(host.table, col.id));
-        new Notice(`Column “${col.name || "Untitled"}” deleted. ${undoKey()} to undo.`);
-      })
+      .onClick(() => deleteColumnAsking(host, col))
   );
   below(menu, th);
+}
+
+/** Deletes a column; asks first if some rows have something in it. */
+function deleteColumnAsking(host: MenuHost, col: Column) {
+  const name = col.name || "Untitled";
+  const doIt = () => {
+    host.change(() => deleteColumn(host.table, col.id));
+    new Notice(`Column “${name}” deleted. ${undoKey()} to undo.`);
+  };
+  const used = host.table.rows.filter((r) => !isEmptyValue(r.cells[col.id])).length;
+  if (!used) return doIt();
+  confirmDialog(host.app, {
+    title: "Delete column?",
+    text: `“${name}” has something in ${used} ${used === 1 ? "row" : "rows"}. It will be deleted with the column.`,
+    confirm: "Delete",
+    onConfirm: doIt
+  });
 }
 
 /** The row menu: at the mouse (right-click, with `colId` the cell clicked) or under `anchor`. */

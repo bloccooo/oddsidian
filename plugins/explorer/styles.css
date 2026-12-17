@@ -237,3 +237,8 @@ body.odd-minimal-properties .metadata-container:not(:hover):not(:focus-within) .
   background: var(--color-orange);
   box-shadow: 0 0 0 1.5px var(--background-secondary);
 }
+
+/* Obsidian's New note button: hidden, our New… menu (Note first) takes its place. */
+.nav-buttons-container [data-odd-hidden] {
+  display: none;
+}

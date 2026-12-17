@@ -16,8 +16,19 @@ import { type Table, newTable, parseTable, serializeTable } from "@oddsidian/sha
 import { TABLE_EXTENSION, TABLE_VIEW_TYPE, TableView } from "./view";
 
 export default class TablePlugin extends Plugin {
+  /** Bottom right: "12 rows · 4 columns" while a table is the active tab. */
+  private status: HTMLElement | null = null;
+
   override async onload() {
-    this.registerView(TABLE_VIEW_TYPE, (leaf) => new TableView(leaf));
+    this.registerView(TABLE_VIEW_TYPE, (leaf) => {
+      const view = new TableView(leaf);
+      view.onRedraw = () => this.updateStatus();
+      return view;
+    });
+    this.status = this.addStatusBarItem();
+    this.status.addClass("odd-table-status");
+    this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.updateStatus()));
+    this.app.workspace.onLayoutReady(() => this.updateStatus());
     try {
       this.registerExtensions([TABLE_EXTENSION], TABLE_VIEW_TYPE);
     } catch {
@@ -36,6 +47,19 @@ export default class TablePlugin extends Plugin {
     for (const ev of ["create", "delete", "rename"] as const) {
       this.registerEvent(this.app.vault.on(ev as "create", () => this.refreshLinksSoon()));
     }
+  }
+
+  override onunload() {
+    document.body.removeClass("odd-table-active");
+  }
+
+  /** Our count instead of Obsidian's word count (which means nothing for a table: hidden by CSS). */
+  private updateStatus() {
+    const view = this.app.workspace.getActiveViewOfType(TableView);
+    const text = view?.summary() ?? "";
+    this.status?.setText(text);
+    this.status?.toggle(!!text);
+    document.body.toggleClass("odd-table-active", !!view);
   }
 
   private readonly refreshLinksSoon = debounce(
@@ -151,7 +175,7 @@ class TableSettingTab extends PluginSettingTab {
     );
     settingsHowItWorks(el, [
       ["New table", "The New… button at the top of the file list → Table."],
-      ["Column types", "Text, long text, checkbox, tags and date. Click a column's icon to change it."],
+      ["Column types", "Text, long text, checkbox, tags and date. Click a column's name to change it."],
       ["Sort, filter and group", "Saved in the file, so the whole team sees the same view."]
     ]);
     settingsFootnote(el, "Works with Odd Comments, to comment on a cell (right-click it).");
