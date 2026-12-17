@@ -5,6 +5,8 @@ body {
   --odd-git-unpushed: var(--color-blue);
   --odd-git-incoming: var(--color-purple);
   --odd-git-conflicted: var(--color-orange);
+  /* Folders holding changes not synced yet: their name and the ● when collapsed */
+  --odd-git-folder: var(--color-green);
   /* Conflict mode: the top bar, frame, banners and resolver header */
   --odd-conflict-accent: var(--color-orange);
 }

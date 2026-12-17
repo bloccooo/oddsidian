@@ -1,4 +1,4 @@
-import { BADGE_ORDER, type ExplorerBadge, type ExplorerDecorations } from "@oddsidian/shared";
+import { BADGE_ORDER, type ExplorerBadge, type ExplorerDecorations, parentFolders } from "@oddsidian/shared";
 import type { RepoState } from "./git/repo";
 import { FILE_STATE_LABEL, type FileSyncState, localUnsynced } from "./file-state";
 
@@ -14,13 +14,13 @@ const FOLDER_MARK: ExplorerBadge = {
   key: "git",
   kind: "text",
   text: "●",
-  color: "var(--odd-git-changed)",
+  color: "var(--odd-git-folder)",
   tooltip: "Changes not synced inside"
 };
 
 /**
- * Unsynced files (coloured name + A/M/↑/! mark, ● on collapsed folders) and teammates' changes
- * to get (↓). Drawn by Odd Explorer; without it, nothing shows in the file list.
+ * Unsynced files (coloured name + A/M/↑/! mark), the folders holding them (coloured name, ● when
+ * collapsed) and teammates' changes to get (↓). Drawn by Odd Explorer; without it, nothing shows in the file list.
  */
 export function gitDecorations(state: RepoState | null): ExplorerDecorations {
   const badges = new Map<string, ExplorerBadge[]>();
@@ -30,6 +30,7 @@ export function gitDecorations(state: RepoState | null): ExplorerDecorations {
     for (const [path, s] of local) {
       const color = `var(--odd-git-${s})`;
       nameColors.set(path, color);
+      for (const folder of parentFolders(path)) nameColors.set(folder, "var(--odd-git-folder)");
       badges.set(path, [
         { key: `git-${s}`, kind: "text", text: MARK[s] ?? "●", color, tooltip: label(s), rollup: FOLDER_MARK }
       ]);

@@ -133,8 +133,10 @@ export class ExplorerBadges {
   private renderCss() {
     const rules: string[] = [];
     for (const [path, color] of this.merged.nameColors) {
+      const p = cssString(path);
       rules.push(
-        `.nav-file-title[data-path=${cssString(path)}] .nav-file-title-content { color: ${safeColor(color)}; }`
+        `.nav-file-title[data-path=${p}] .nav-file-title-content, ` +
+          `.nav-folder-title[data-path=${p}] .nav-folder-title-content { color: ${safeColor(color)}; }`
       );
     }
     const css = rules.join("\n");

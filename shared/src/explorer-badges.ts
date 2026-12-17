@@ -43,7 +43,7 @@ export interface ExplorerDecorations {
   order: number;
   /** Vault path → badges after its name (files and folders). */
   badges: Map<string, ExplorerBadge[]>;
-  /** Vault path → CSS colour of the file name (files only). */
+  /** Vault path → CSS colour of the file or folder name. */
   nameColors?: Map<string, string>;
 }
 
