@@ -1,4 +1,5 @@
-// Sort, filter and group: which rows the view shows, in which order. Pure, unit-tested.
+// Sort, filter and group: which rows the view shows, in which order (tags in the order of
+// the column's list, which can be reordered). Pure, unit-tested.
 import { plainText } from "@oddsidian/shared/table";
 import {
   type CellValue,
@@ -10,6 +11,7 @@ import {
   type SortRule,
   type Table,
   type TagColor,
+  type TagOption,
   findColumn,
   isEmptyValue
 } from "@oddsidian/shared/table";
@@ -212,4 +214,15 @@ export function arrange(t: Table): Arranged {
   // group anyway, so the table still has a "New row" button.
   if (!groups.length) groups = [ensure("", `No ${col.name || "value"}`, undefined)];
   return { ...base, groups };
+}
+
+/** The tags with `id` moved next to `targetId` (before it, or after it when `after`). */
+export function moveOption(opts: TagOption[], id: string, targetId: string, after: boolean): TagOption[] {
+  const item = opts.find((o) => o.id === id);
+  if (!item || id === targetId) return opts;
+  const rest = opts.filter((o) => o.id !== id);
+  const j = rest.findIndex((o) => o.id === targetId);
+  if (j < 0) return opts;
+  rest.splice(after ? j + 1 : j, 0, item);
+  return rest;
 }

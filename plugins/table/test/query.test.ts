@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseTable } from "@oddsidian/shared/table";
-import { arrange, filterRows, sortRows } from "../src/query";
+import { arrange, filterRows, moveOption, sortRows } from "../src/query";
 
 const t = () =>
   parseTable(
@@ -28,6 +28,17 @@ describe("sort", () => {
     const table = t();
     expect(ids(sortRows(table, table.rows, [{ col: "s", desc: false }]))).toEqual(["r2", "r1", "r3"]);
     expect(ids(sortRows(table, table.rows, [{ col: "w", desc: false }]))).toEqual(["r3", "r1", "r2"]);
+  });
+
+  it("sorts tags in their new order after one is moved", () => {
+    const table = t();
+    const s = table.columns.find((c) => c.id === "s")!;
+    s.options = moveOption(s.options, "a", "b", true); // Doing, Todo, Later
+    expect(s.options.map((o) => o.id)).toEqual(["b", "a", "c"]);
+    expect(ids(sortRows(table, table.rows, [{ col: "s", desc: false }]))).toEqual(["r1", "r2", "r3"]);
+    s.options = moveOption(s.options, "c", "b", false); // Later, Doing, Todo
+    expect(s.options.map((o) => o.id)).toEqual(["c", "b", "a"]);
+    expect(moveOption(s.options, "c", "c", true)).toBe(s.options);
   });
 
   it("uses later rules to break ties", () => {

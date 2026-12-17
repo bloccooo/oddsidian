@@ -1,5 +1,6 @@
 // The small panel that opens from a column's type icon: name, type, and for tags columns the
-// list of options (pills: double-click to rename, × to delete, the dot to change colour).
+// list of options (pills: double-click to rename, × to delete, the dot to change colour, drag
+// to reorder: that order is used to sort and group).
 // Every change is applied at once (one undo step each), like Obsidian's Properties.
 import { type App, setIcon } from "obsidian";
 import {
@@ -17,6 +18,7 @@ import {
   updateColumn
 } from "@oddsidian/shared/table";
 import { Popover } from "./popover";
+import { moveOption } from "./query";
 import { TYPE_ICONS, TYPE_LABELS, confirmDialog } from "./ui";
 
 /** A tags column's list, kept when the column is changed to another type. */
@@ -205,6 +207,7 @@ export function openColumnPopover(host: ColumnHost, anchor: HTMLElement, colId: 
     const rename = (pill: HTMLElement, opt: TagOption) => {
       pill.empty();
       pill.addClass("is-renaming");
+      pill.draggable = false; // so the mouse selects the text being typed
       const field = pill.createEl("input", { type: "text", cls: "odd-table-pill-input" });
       field.value = opt.name;
       field.size = Math.max(4, opt.name.length + 1);
@@ -250,11 +253,54 @@ export function openColumnPopover(host: ColumnHost, anchor: HTMLElement, colId: 
       });
     };
 
+    // Dragging a pill onto another one moves it there: that order is used to sort and group.
+    let dragged: string | null = null;
+    const clearDropMarks = () => {
+      for (const el of Array.from(pills.querySelectorAll(".is-drop-before, .is-drop-after"))) {
+        el.removeClass("is-drop-before", "is-drop-after");
+      }
+    };
+    const makeDraggable = (pill: HTMLElement, opt: TagOption) => {
+      pill.draggable = true;
+      const after = (e: DragEvent) => {
+        const r = pill.getBoundingClientRect();
+        return e.clientX > r.left + r.width / 2;
+      };
+      pill.addEventListener("dragstart", (e) => {
+        dragged = opt.id;
+        pill.addClass("is-dragging");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", opt.name);
+        }
+      });
+      pill.addEventListener("dragend", () => {
+        dragged = null;
+        pill.removeClass("is-dragging");
+        clearDropMarks();
+      });
+      pill.addEventListener("dragover", (e) => {
+        if (!dragged || dragged === opt.id) return;
+        e.preventDefault();
+        clearDropMarks();
+        pill.addClass(after(e) ? "is-drop-after" : "is-drop-before");
+      });
+      pill.addEventListener("dragleave", () => pill.removeClass("is-drop-before", "is-drop-after"));
+      pill.addEventListener("drop", (e) => {
+        const id = dragged;
+        if (!id || id === opt.id) return;
+        e.preventDefault();
+        dragged = null;
+        setOptions((opts) => moveOption(opts, id, opt.id, after(e)));
+      });
+    };
+
     const drawPills = () => {
       pills.empty();
       for (const opt of col()?.options ?? []) {
         const pill = pills.createSpan({ cls: "odd-table-pill odd-table-edit-pill" });
         pill.dataset.color = opt.color;
+        makeDraggable(pill, opt);
         const swatch = pill.createSpan({ cls: "odd-table-swatch", attr: { "aria-label": "Change colour" } });
         swatch.addEventListener("click", () => {
           paletteFor = paletteFor === opt.id ? null : opt.id;

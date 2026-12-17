@@ -314,8 +314,9 @@ body.odd-table-resizing-row {
   box-shadow: inset 0 0 0 2px var(--interactive-accent);
   border-radius: var(--radius-s);
 }
-/* Selected cells (click, then Shift+click): copy with ⌘C, paste with ⌘V. */
-.odd-table .odd-table-cell.is-selected {
+/* Selected cells (click, then Shift+click): copy with ⌘C, paste with ⌘V. Written to win over the
+   row hover colour, so the selection stays visible under the mouse. */
+.odd-table tr.odd-table-row td.odd-table-cell.is-selected {
   background-color: hsla(var(--interactive-accent-hsl), 0.12);
 }
 .odd-table .odd-table-cell.is-selection-anchor:not(.is-editing) {
@@ -809,6 +810,16 @@ body.odd-table-resizing-row {
 }
 .odd-table-edit-pill {
   padding-left: var(--size-2-3);
+  cursor: grab;
+}
+.odd-table-edit-pill.is-dragging {
+  opacity: 0.4;
+}
+.odd-table-edit-pill.is-drop-before {
+  box-shadow: -3px 0 0 var(--interactive-accent);
+}
+.odd-table-edit-pill.is-drop-after {
+  box-shadow: 3px 0 0 var(--interactive-accent);
 }
 .odd-table-pill-name {
   overflow: hidden;
