@@ -52,7 +52,8 @@
 .odd-table-scroller {
   flex: 1;
   overflow: auto;
-  padding: 0 var(--size-4-4) var(--size-4-12) var(--size-4-2);
+  /* No space on the left: the frozen row numbers sit right at the edge, scrolled or not. */
+  padding: 0 var(--size-4-4) var(--size-4-12) 0;
   /* Obsidian's status bar floats over the bottom right of the tab: keep the scrollbar above it. */
   margin-bottom: var(--size-4-8);
 }
@@ -86,9 +87,11 @@ body.odd-table-active .status-bar-item.plugin-word-count {
 .odd-table .odd-table-th {
   border-right: 1px solid var(--table-border-color, var(--background-modifier-border));
 }
-.odd-table .odd-table-cell:nth-child(2),
-.odd-table .odd-table-th:nth-child(2) {
-  border-left: 1px solid var(--table-border-color, var(--background-modifier-border));
+/* The line between the row numbers and the first column belongs to the numbers, so it stays
+   when the cells scroll under them. */
+.odd-table td.odd-table-handle,
+.odd-table th.odd-table-corner {
+  border-right: 1px solid var(--table-border-color, var(--background-modifier-border));
 }
 
 /* Header row stays visible while scrolling */
@@ -143,8 +146,20 @@ body.odd-table-active .status-bar-item.plugin-word-count {
 .odd-table-th:hover .odd-table-th-more {
   opacity: 1;
 }
+/* Sorted: the arrow sits where the ⋯ button is; hovering the header swaps them. */
 .odd-table-th-sort {
+  margin-left: auto;
+  padding: var(--size-2-1);
   color: var(--text-accent);
+}
+.odd-table-th-sort + .odd-table-th-more {
+  display: none;
+}
+.odd-table-th:hover .odd-table-th-sort {
+  display: none;
+}
+.odd-table-th:hover .odd-table-th-sort + .odd-table-th-more {
+  display: flex;
 }
 .odd-table-th-name {
   overflow: hidden;
