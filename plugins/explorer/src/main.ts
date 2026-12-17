@@ -8,6 +8,7 @@ import {
   toggleSetting
 } from "@oddsidian/shared/obsidian";
 import { ExplorerBadges } from "./badges/controller";
+import { CopyPathItems } from "./copypath/controller";
 import { NewFileMenu } from "./create/controller";
 import { HiddenFiles } from "./hidden/controller";
 import { DEFAULT_HIDDEN_PATTERNS, parsePatterns } from "./hidden/plan";
@@ -64,6 +65,7 @@ export default class ExplorerPlugin extends Plugin {
     this.newFiles.load();
     this.tidy = new TidyButtons(this);
     this.tidy.load();
+    new CopyPathItems(this).load();
     this.applyBodyClasses();
     if (Platform.isDesktopApp) {
       this.hidden = new HiddenFiles(this);
