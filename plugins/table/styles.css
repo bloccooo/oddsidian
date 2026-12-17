@@ -110,8 +110,11 @@ body.odd-table-active .status-bar-item.plugin-word-count {
   position: relative;
   cursor: var(--cursor);
 }
-.odd-table-th:hover {
-  background-color: var(--background-modifier-hover) !important;
+/* The hover colour is see-through: lay it over a solid background so the cells scrolling under
+   the header don't show through. */
+.odd-table thead th.odd-table-th:hover {
+  background:
+    linear-gradient(var(--background-modifier-hover), var(--background-modifier-hover)), var(--background-primary);
 }
 .odd-table-th-inner {
   display: flex;
