@@ -32,6 +32,20 @@ export function rangeBetween(order: string[], columns: Column[], a: CellRef, b: 
   };
 }
 
+/** Empties every cell of the range. Returns how many had something in them. */
+export function clearCells(table: Table, range: CellRange): number {
+  let cleared = 0;
+  for (const rowId of range.rows) {
+    const row = findRow(table, rowId);
+    if (!row) continue;
+    for (const colId of range.cols) {
+      if (colId in row.cells) cleared++;
+      delete row.cells[colId];
+    }
+  }
+  return cleared;
+}
+
 /** The cells as text: one line per row, a tab between cells. */
 export function copyText(table: Table, range: CellRange): string {
   const grid = range.rows.map((rowId) => {

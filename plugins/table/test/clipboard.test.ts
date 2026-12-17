@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseTable } from "@oddsidian/shared/table";
-import { copyText, isManyCells, parseTsv, pasteCells, rangeBetween, toTsv } from "../src/clipboard";
+import { clearCells, copyText, isManyCells, parseTsv, pasteCells, rangeBetween, toTsv } from "../src/clipboard";
 
 const sample = () =>
   parseTable(
@@ -68,5 +68,14 @@ describe("copy and paste", () => {
     const fill = { rows: ["r1", "r2"], cols: ["a"] };
     pasteCells(t, ["r1", "r2"], { row: "r1", col: "a" }, [["Same"]], fill);
     expect(t.rows.map((r) => r.cells.a)).toEqual(["Same", "Same"]);
+  });
+});
+
+describe("clearing cells", () => {
+  it("empties only the cells of the range and counts the filled ones", () => {
+    const t = sample();
+    expect(clearCells(t, { rows: ["r1", "r2"], cols: ["a", "b"] })).toBe(3);
+    expect(t.rows[0]!.cells).toEqual({ c: ["o1"] });
+    expect(t.rows[1]!.cells).toEqual({});
   });
 });

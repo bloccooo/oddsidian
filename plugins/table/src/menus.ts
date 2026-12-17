@@ -1,5 +1,5 @@
-// The column menu (header click), the row menu (row number click or right-click) and the
-// Group menu of the toolbar.
+// The column menu (header click), the row menu (row number click or right-click), the menu of
+// a selection of several cells (right-click in it) and the Group menu of the toolbar.
 import { type App, Menu, Notice, Platform, type TFile } from "obsidian";
 import {
   type Column,
@@ -13,6 +13,7 @@ import {
   plainText
 } from "@oddsidian/shared/table";
 import { pluginMethod } from "@oddsidian/shared/obsidian";
+import { type CellRange, clearCells } from "./clipboard";
 import { type RowGroup, defaultOp } from "./query";
 import { TYPE_ICONS, confirmDialog, formatDate } from "./ui";
 
@@ -92,6 +93,61 @@ function deleteColumnAsking(host: MenuHost, col: Column) {
   confirmDialog(host.app, {
     title: "Delete column?",
     text: `“${name}” has something in ${used} ${used === 1 ? "row" : "rows"}. It will be deleted with the column.`,
+    confirm: "Delete",
+    onConfirm: doIt
+  });
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** The menu on a right-click inside a selection of several cells. */
+export function selectionMenu(host: MenuHost, range: CellRange, e: MouseEvent) {
+  const menu = new Menu();
+  const rows = range.rows.length;
+  const cols = range.cols.length;
+  menu.addItem((i) =>
+    i
+      .setTitle("Clear cells")
+      .setIcon("eraser")
+      .onClick(() => host.change(() => clearCells(host.table, range)))
+  );
+  menu.addSeparator();
+  menu.addItem((i) =>
+    i
+      .setTitle(rows === 1 ? "Delete row" : `Delete ${rows} rows`)
+      .setIcon("trash-2")
+      .setWarning(true)
+      .onClick(() => {
+        host.change(() => range.rows.forEach((id) => deleteRow(host.table, id)));
+        new Notice(`${plural(rows, "row", "rows")} deleted. ${undoKey()} to undo.`);
+      })
+  );
+  menu.addItem((i) =>
+    i
+      .setTitle(cols === 1 ? "Delete column" : `Delete ${cols} columns`)
+      .setIcon("trash-2")
+      .setWarning(true)
+      .onClick(() => deleteColumnsAsking(host, range.cols))
+  );
+  menu.showAtMouseEvent(e);
+}
+
+/** Deletes several columns at once; asks first if some rows have something in them. */
+function deleteColumnsAsking(host: MenuHost, colIds: string[]) {
+  if (colIds.length === 1) {
+    const col = findColumn(host.table, colIds[0]!);
+    if (col) deleteColumnAsking(host, col);
+    return;
+  }
+  const doIt = () => {
+    host.change(() => colIds.forEach((id) => deleteColumn(host.table, id)));
+    new Notice(`${plural(colIds.length, "column", "columns")} deleted. ${undoKey()} to undo.`);
+  };
+  const used = host.table.rows.filter((r) => colIds.some((id) => !isEmptyValue(r.cells[id]))).length;
+  if (!used) return doIt();
+  confirmDialog(host.app, {
+    title: `Delete ${colIds.length} columns?`,
+    text: `They have something in ${plural(used, "row", "rows")}. It will be deleted with the columns.`,
     confirm: "Delete",
     onConfirm: doIt
   });

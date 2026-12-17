@@ -39,7 +39,7 @@ import {
 import { type EditStart, type Editing, editDate, editLongText, editText } from "./cell-editors";
 import { type CellRange, copyText, isManyCells, parseTsv, pasteCells, rangeBetween } from "./clipboard";
 import { type RememberedTags, openColumnPopover } from "./column-popover";
-import { type MenuHost, columnMenu, groupMenu, rowMenu } from "./menus";
+import { type MenuHost, columnMenu, groupMenu, rowMenu, selectionMenu } from "./menus";
 import { type CellRef, cellKey, neighbour } from "./navigation";
 import { closePopover, justClosed } from "./popover";
 import { type Arranged, type RowGroup, arrange } from "./query";
@@ -694,6 +694,13 @@ export class TableView extends TextFileView implements HoverParent {
       if ((e.target as HTMLElement).closest("input, textarea, a")) return;
       e.preventDefault();
       const cell = (e.target as HTMLElement).closest<HTMLElement>("td.odd-table-cell");
+      // Inside a selection of several cells: act on all of them.
+      const range = this.selectedRange();
+      if (cell?.hasClass("is-selected") && range) {
+        this.finishEditing(true);
+        selectionMenu(this.host, range, e);
+        return;
+      }
       rowMenu(this.host, row.id, g, null, e, cell?.dataset.col);
     });
 
