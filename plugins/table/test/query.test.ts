@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseTable } from "@oddsidian/shared/table";
-import { arrange, filterRows, moveOption, sortRows } from "../src/query";
+import { arrange, filterRows, moveOption, moveToGroup, sortRows } from "../src/query";
 
 const t = () =>
   parseTable(
@@ -112,5 +112,34 @@ describe("group", () => {
     table.view.filter = [{ col: "d", op: "checked", value: "" }];
     const a = arrange(table);
     expect([a.shown, a.total]).toEqual([2, 3]);
+  });
+});
+
+describe("move to group", () => {
+  const groupOfRow = (table: ReturnType<typeof t>, id: string) =>
+    arrange(table).groups.find((g) => g.rows.some((r) => r.id === id))!;
+  const group = (table: ReturnType<typeof t>, key: string) => arrange(table).groups.find((g) => g.key === key)!;
+  const row = (table: ReturnType<typeof t>, id: string) => table.rows.find((r) => r.id === id)!;
+
+  it("swaps the tag of the group left, keeps the others", () => {
+    const table = t();
+    table.view.group = "s";
+    moveToGroup(table, row(table, "r2"), groupOfRow(table, "r2").key, group(table, "c"));
+    expect(row(table, "r2").cells.s).toEqual(["c", "b"]);
+    moveToGroup(table, row(table, "r1"), groupOfRow(table, "r1").key, group(table, "a"));
+    expect(groupOfRow(table, "r1").key).toBe("a");
+  });
+
+  it("empties the cell for the No … group, sets checkbox and text values", () => {
+    const table = t();
+    table.view.group = "s";
+    moveToGroup(table, row(table, "r1"), groupOfRow(table, "r1").key, { ...group(table, "a"), key: "", cells: {} });
+    expect(row(table, "r1").cells.s).toBeUndefined();
+    table.view.group = "d";
+    moveToGroup(table, row(table, "r1"), groupOfRow(table, "r1").key, group(table, "yes"));
+    expect(row(table, "r1").cells.d).toBe(true);
+    table.view.group = "n";
+    moveToGroup(table, row(table, "r3"), groupOfRow(table, "r3").key, groupOfRow(table, "r1"));
+    expect(row(table, "r3").cells.n).toBe("item 10");
   });
 });

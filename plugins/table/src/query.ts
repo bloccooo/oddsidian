@@ -226,3 +226,24 @@ export function moveOption(opts: TagOption[], id: string, targetId: string, afte
   rest.splice(after ? j + 1 : j, 0, item);
   return rest;
 }
+
+/**
+ * Puts a row in another group by changing its value in the grouped column. Tags: the tag of the
+ * group it leaves is swapped for the target's (its other tags stay); "No …" empties the cell.
+ */
+export function moveToGroup(t: Table, row: Row, fromKey: string, to: RowGroup) {
+  const col = findColumn(t, t.view.group);
+  if (!col || fromKey === to.key) return;
+  const target = to.cells[col.id];
+  if (target === undefined) {
+    delete row.cells[col.id];
+    return;
+  }
+  if (col.type === "tags") {
+    const current = Array.isArray(row.cells[col.id]) ? (row.cells[col.id] as string[]) : [];
+    const kept = current.filter((id) => id !== fromKey && id !== to.key);
+    row.cells[col.id] = [to.key, ...kept];
+    return;
+  }
+  row.cells[col.id] = target;
+}

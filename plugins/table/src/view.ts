@@ -39,10 +39,10 @@ import {
 import { type EditStart, type Editing, editDate, editLongText, editText } from "./cell-editors";
 import { type CellRange, clearCells, copyText, isManyCells, parseTsv, pasteCells, rangeBetween } from "./clipboard";
 import { type RememberedTags, openColumnPopover } from "./column-popover";
-import { type MenuHost, columnMenu, groupMenu, rowMenu, selectionMenu } from "./menus";
+import { type MenuHost, columnMenu, groupLabel, groupMenu, rowMenu, selectionMenu } from "./menus";
 import { type CellRef, cellKey, neighbour } from "./navigation";
 import { closePopover, justClosed } from "./popover";
-import { type Arranged, type RowGroup, arrange } from "./query";
+import { type Arranged, type RowGroup, arrange, moveToGroup } from "./query";
 import { openReplacePopover } from "./replace-popover";
 import { openFilterPopover, openSortPopover } from "./rules-popovers";
 import { TagPicker, type TagPickerHost } from "./tag-picker";
@@ -220,6 +220,12 @@ export class TableView extends TextFileView implements HoverParent {
     this.table = emptyTable();
     this.raw = "";
     this.error = null;
+  }
+
+  /** Columns drawn: the one the rows are grouped by is left out (each group's title shows its value). */
+  private shownColumns(): Column[] {
+    const group = this.table.view.group;
+    return this.table.columns.filter((c) => c.id !== group);
   }
 
   /** Every edit goes through here: one undo step, saved, redrawn. */
@@ -402,6 +408,15 @@ export class TableView extends TextFileView implements HoverParent {
     this.renderEmptyHint(this.scroller, arranged);
     this.fitRows();
     this.decorateComments();
+    // A selection in a column that's now hidden (grouped by it) is dropped.
+    const sel = this.selection;
+    if (
+      sel &&
+      (!this.cellEls.has(cellKey(sel.anchor.row, sel.anchor.col)) ||
+        !this.cellEls.has(cellKey(sel.focus.row, sel.focus.col)))
+    ) {
+      this.selection = null;
+    }
     this.paintSelection();
     this.scroller.scrollTop = top;
     this.scroller.scrollLeft = left;
@@ -470,7 +485,7 @@ export class TableView extends TextFileView implements HoverParent {
   }
 
   private renderTable(parent: HTMLElement, a: Arranged) {
-    const cols = this.table.columns;
+    const cols = this.shownColumns();
     const table = parent.createEl("table", { cls: "odd-table" });
     const colgroup = table.createEl("colgroup");
     colgroup.createEl("col").style.width = `${HANDLE_WIDTH}px`;
@@ -489,7 +504,7 @@ export class TableView extends TextFileView implements HoverParent {
     const addTh = head.createEl("th", { cls: "odd-table-add-col" });
     const addBtn = addTh.createDiv({ cls: "clickable-icon", attr: { "aria-label": "Add a column" } });
     setIcon(addBtn, "plus");
-    addBtn.onclick = () => this.newColumn(cols.length);
+    addBtn.onclick = () => this.newColumn(this.table.columns.length);
 
     const span = String(cols.length + 2);
     a.groups.forEach((g, gi) => {
@@ -501,8 +516,7 @@ export class TableView extends TextFileView implements HoverParent {
         setIcon(inner.createSpan({ cls: "odd-table-group-chevron" }), collapsed ? "chevron-right" : "chevron-down");
         if (g.color) createPill(inner, { name: g.label, color: g.color });
         else {
-          const label = a.grouped.type === "date" && g.key ? formatDate(g.key) : g.label;
-          inner.createSpan({ cls: "odd-table-group-label", text: label });
+          inner.createSpan({ cls: "odd-table-group-label", text: groupLabel(a.grouped, g) });
         }
         inner.createSpan({ cls: "odd-table-group-count", text: String(g.rows.length) });
         inner.onclick = () => {
@@ -510,6 +524,7 @@ export class TableView extends TextFileView implements HoverParent {
           else this.collapsed.add(g.key);
           this.render();
         };
+        this.dropIntoGroup(td.parentElement!, g);
         if (collapsed) return;
       }
       for (const row of g.rows) this.renderRow(body, row, g);
@@ -661,8 +676,8 @@ export class TableView extends TextFileView implements HoverParent {
 
   private clearDropMarks() {
     this.contentEl
-      .querySelectorAll(".is-drop-before, .is-drop-after")
-      .forEach((el) => el.removeClass("is-drop-before", "is-drop-after"));
+      .querySelectorAll(".is-drop-before, .is-drop-after, .is-drop-into")
+      .forEach((el) => el.removeClass("is-drop-before", "is-drop-after", "is-drop-into"));
   }
 
   private renderRow(body: HTMLElement, row: Row, g: RowGroup) {
@@ -706,7 +721,7 @@ export class TableView extends TextFileView implements HoverParent {
       rowMenu(this.host, row.id, g, null, e, cell?.dataset.col);
     });
 
-    for (const col of this.table.columns) {
+    for (const col of this.shownColumns()) {
       const td = tr.createEl("td", { cls: `odd-table-cell is-${col.type}` });
       td.dataset.col = col.id;
       this.cellEls.set(cellKey(row.id, col.id), td);
@@ -719,7 +734,8 @@ export class TableView extends TextFileView implements HoverParent {
 
     handle.draggable = true;
     handle.addEventListener("dragstart", (e) => {
-      if (this.table.view.sort.length) {
+      // Sorted: rows can still go to another group, just not be put in your own order.
+      if (this.table.view.sort.length && !this.table.view.group) {
         e.preventDefault();
         new Notice("The rows are sorted. Remove the sort to put them in your own order.");
         return;
@@ -739,7 +755,7 @@ export class TableView extends TextFileView implements HoverParent {
     });
     tr.addEventListener("dragover", (e) => {
       const d = this.drag;
-      if (d?.kind !== "row" || d.group !== g.key || d.id === row.id) return;
+      if (d?.kind !== "row" || d.id === row.id || (d.group === g.key && this.table.view.sort.length)) return;
       e.preventDefault();
       const r = tr.getBoundingClientRect();
       this.clearDropMarks();
@@ -751,7 +767,35 @@ export class TableView extends TextFileView implements HoverParent {
       e.preventDefault();
       const after = tr.hasClass("is-drop-after");
       this.drag = null;
-      this.change(() => moveRow(this.table, d.id, row.id, after));
+      this.change(() => {
+        const moved = findRow(this.table, d.id);
+        if (moved) moveToGroup(this.table, moved, d.group, g);
+        if (!this.table.view.sort.length) moveRow(this.table, d.id, row.id, after);
+      });
+    });
+  }
+
+  /** A group's title row takes rows dragged from another group (handy when it's empty or folded). */
+  private dropIntoGroup(tr: HTMLElement, g: RowGroup) {
+    tr.addEventListener("dragover", (e) => {
+      const d = this.drag;
+      if (d?.kind !== "row" || d.group === g.key) return;
+      e.preventDefault();
+      this.clearDropMarks();
+      tr.addClass("is-drop-into");
+    });
+    tr.addEventListener("drop", (e) => {
+      const d = this.drag;
+      if (d?.kind !== "row" || d.group === g.key) return;
+      e.preventDefault();
+      this.drag = null;
+      this.change(() => {
+        const moved = findRow(this.table, d.id);
+        if (moved) moveToGroup(this.table, moved, d.group, g);
+        // First in the group, under its title.
+        const first = g.rows.find((r) => r.id !== d.id);
+        if (first && !this.table.view.sort.length) moveRow(this.table, d.id, first.id, false);
+      });
     });
   }
 
@@ -975,7 +1019,7 @@ export class TableView extends TextFileView implements HoverParent {
   private selectedRange(): CellRange | null {
     const s = this.selection;
     if (!s) return null;
-    const range = rangeBetween(this.order, this.table.columns, s.anchor, s.focus);
+    const range = rangeBetween(this.order, this.shownColumns(), s.anchor, s.focus);
     return range.rows.length && range.cols.length ? range : null;
   }
 
@@ -1056,7 +1100,7 @@ export class TableView extends TextFileView implements HoverParent {
     const order = [...this.order];
     const start = { row: range.rows[0]!, col: range.cols[0]! };
     let result: ReturnType<typeof pasteCells> | null = null;
-    this.change(() => (result = pasteCells(this.table, order, start, parseTsv(text), range)));
+    this.change(() => (result = pasteCells(this.table, order, start, parseTsv(text), range, this.shownColumns())));
     const res = result as ReturnType<typeof pasteCells> | null;
     if (!res?.range.rows.length) return;
     const last = { row: res.range.rows.at(-1)!, col: res.range.cols.at(-1)! };
@@ -1200,7 +1244,7 @@ export class TableView extends TextFileView implements HoverParent {
       redrawCell: (rowId, colId) => this.redrawCell(rowId, colId),
       moveTo: (rowId, colId, move, close) => {
         // Worked out before closing: saving may move the row (sorted or grouped tables).
-        const target = neighbour(this.order, this.table.columns, rowId, colId, move);
+        const target = neighbour(this.order, this.shownColumns(), rowId, colId, move);
         close();
         this.goTo(target);
       }

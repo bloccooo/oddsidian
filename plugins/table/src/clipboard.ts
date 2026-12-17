@@ -121,16 +121,18 @@ export interface PasteResult {
 /**
  * Pastes a block of text cells, its top-left corner at `start`. Goes down the rows in the order
  * shown and adds rows at the end when it runs out; never adds columns (what doesn't fit is left
- * out). A single copied cell fills the whole `fill` range, like spreadsheets do. Edits `table`.
+ * out). A single copied cell fills the whole `fill` range, like spreadsheets do. `columns`: the
+ * ones shown, left to right (a hidden one is skipped). Edits `table`.
  */
 export function pasteCells(
   table: Table,
   order: string[],
   start: CellRef,
   grid: string[][],
-  fill?: CellRange
+  fill?: CellRange,
+  columns: Column[] = table.columns
 ): PasteResult {
-  const ids = table.columns.map((c) => c.id);
+  const ids = columns.map((c) => c.id);
   const c0 = ids.indexOf(start.col);
   const r0 = order.indexOf(start.row);
   const none = { range: { rows: [], cols: [] }, droppedCols: 0 };

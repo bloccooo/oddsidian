@@ -14,7 +14,7 @@ import {
 } from "@oddsidian/shared/table";
 import { pluginMethod } from "@oddsidian/shared/obsidian";
 import { type CellRange, clearCells } from "./clipboard";
-import { type RowGroup, defaultOp } from "./query";
+import { type RowGroup, arrange, defaultOp, moveToGroup } from "./query";
 import { TYPE_ICONS, confirmDialog, formatDate } from "./ui";
 
 /** Longest text quoted above a comment on a cell. */
@@ -40,10 +40,11 @@ export interface MenuHost {
   openReplace(col: Column, anchor: HTMLElement): void;
 }
 
-const below = (menu: Menu, el: HTMLElement, gap = 0) => {
+const bottomLeft = (el: HTMLElement, gap = 0) => {
   const r = el.getBoundingClientRect();
-  menu.showAtPosition({ x: r.left, y: r.bottom + gap });
+  return { x: r.left, y: r.bottom + gap };
 };
+const below = (menu: Menu, el: HTMLElement, gap = 0) => menu.showAtPosition(bottomLeft(el, gap));
 
 export function columnMenu(host: MenuHost, col: Column, th: HTMLElement) {
   const menu = new Menu();
@@ -180,6 +181,11 @@ export function rowMenu(
   item("Insert above", "arrow-up", () => host.insertRow(index(), g));
   item("Insert below", "arrow-down", () => host.insertRow(index() + 1, g));
   item("Duplicate", "copy", () => host.change(() => duplicateRow(host.table, rowId)));
+  const others = arrange(host.table).groups.filter((x) => x.key !== g.key);
+  if (host.table.view.group && others.length) {
+    const at = e ? { x: e.clientX, y: e.clientY } : anchor ? bottomLeft(anchor) : null;
+    item("Move to group…", "folder-input", () => at && moveToGroupMenu(host, rowId, g, others, at));
+  }
   menu.addSeparator();
   menu.addItem((i) =>
     i
@@ -190,6 +196,28 @@ export function rowMenu(
   );
   if (e) menu.showAtMouseEvent(e);
   else if (anchor) below(menu, anchor);
+}
+
+/** The groups a row can go to (after "Move to group…"), where the row menu was. */
+function moveToGroupMenu(host: MenuHost, rowId: string, from: RowGroup, to: RowGroup[], at: { x: number; y: number }) {
+  const menu = new Menu();
+  const col = findColumn(host.table, host.table.view.group);
+  for (const g of to) {
+    menu.addItem((i) =>
+      i.setTitle(groupLabel(col, g)).onClick(() =>
+        host.change(() => {
+          const row = findRow(host.table, rowId);
+          if (row) moveToGroup(host.table, row, from.key, g);
+        })
+      )
+    );
+  }
+  menu.showAtPosition(at);
+}
+
+/** A group's title: its value (dates written out), or "No …". */
+export function groupLabel(col: Column | undefined, g: RowGroup): string {
+  return col?.type === "date" && g.key ? formatDate(g.key) : g.label;
 }
 
 export function groupMenu(host: MenuHost, anchor: HTMLElement) {

@@ -53,8 +53,10 @@ level checklist…). Never meant for big data.
   each group has its own, and the new row starts in that group.
 - **Sort / Filter / Group** (toolbar): saved in the file, so the **whole team sees the same
   view**. Several sorts (later ones break ties); filters must all match; grouping by tags uses
-  each row's first tag (in option order) and shows every option. Rows can't be dragged while
-  sorted, and only within their group while grouped.
+  each row's first tag (in option order) and shows every option. The grouped column is hidden
+  (each group's title shows its value). Move a row to another group with **Move to group…** in its
+  menu, or drag it onto a row or the title of another group (tags: the old group's tag is swapped
+  for the new one, other tags stay). Rows can't be reordered while sorted.
 - **Undo**: ⌘/Ctrl+Z and ⌘/Ctrl+Shift+Z (any change, including sorting and resizing). When a
   teammate's change arrives, earlier steps are forgotten: undoing them would erase that change.
 

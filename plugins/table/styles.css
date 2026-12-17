@@ -289,6 +289,10 @@ body.odd-table-resizing-row {
 .odd-table tr.is-drop-after td:not(.odd-table-handle) {
   box-shadow: inset 0 -2px 0 var(--interactive-accent);
 }
+.odd-table tr.odd-table-group.is-drop-into .odd-table-group-inner {
+  background-color: var(--background-modifier-hover);
+  box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
 .odd-table th.is-drop-before {
   box-shadow: inset 2px 0 0 var(--interactive-accent);
 }
