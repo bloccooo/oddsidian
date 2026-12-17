@@ -45,7 +45,9 @@ export class TagPicker {
     private readonly host: TagPickerHost,
     private readonly td: HTMLElement,
     private readonly row: Row,
-    private readonly col: Column
+    private readonly col: Column,
+    /** Typed on the selected cell: goes in the search box. */
+    typed = ""
   ) {
     this.key = cellKey(row.id, col.id);
     this.before = Array.isArray(row.cells[col.id]) ? [...(row.cells[col.id] as string[])] : [];
@@ -81,6 +83,7 @@ export class TagPicker {
         this.pop.close();
       }
     });
+    this.input.value = typed;
     this.redraw();
     this.pop.place();
     this.input.focus();

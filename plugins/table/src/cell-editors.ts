@@ -11,6 +11,19 @@ const LONGTEXT_MAX_PX = 420;
 /** A date `change` this soon after a key press was typed, not picked in the calendar. */
 const AFTER_KEY_MS = 300;
 
+/**
+ * Where the text cursor starts: at the `end` (a click), `all` the text selected (Enter, Tab), or
+ * the text replaced by what was `typed` on the selected cell.
+ */
+export type EditStart = "end" | "all" | { typed: string };
+
+/** Puts the cursor in a cell editor that has its text already. */
+function placeCursor(el: HTMLInputElement | HTMLTextAreaElement, start: EditStart) {
+  el.focus();
+  if (start === "all") el.select();
+  else el.setSelectionRange(el.value.length, el.value.length);
+}
+
 /** The editor open on a cell. `finish` closes it (saving, or not). */
 export interface Editing {
   key: string;
@@ -45,8 +58,7 @@ function moveKey(host: CellHost, e: KeyboardEvent, row: Row, col: Column, finish
 
 const textOf = (row: Row, col: Column) => (typeof row.cells[col.id] === "string" ? (row.cells[col.id] as string) : "");
 
-/** `selectAll`: the text starts selected (opened from the keyboard); else the cursor is at the end. */
-export function editText(host: CellHost, td: HTMLElement, row: Row, col: Column, selectAll = false) {
+export function editText(host: CellHost, td: HTMLElement, row: Row, col: Column, start: EditStart = "end") {
   const key = cellKey(row.id, col.id);
   const original = textOf(row, col);
   td.empty();
@@ -56,7 +68,7 @@ export function editText(host: CellHost, td: HTMLElement, row: Row, col: Column,
   const input = wraps
     ? td.createEl("textarea", { cls: "odd-table-input odd-table-input-wrap", attr: { rows: "1" } })
     : td.createEl("input", { type: "text", cls: "odd-table-input" });
-  input.value = original;
+  input.value = typeof start === "object" ? start.typed : original;
   if (input instanceof HTMLTextAreaElement) {
     const grow = () => {
       input.style.height = "auto";
@@ -86,12 +98,10 @@ export function editText(host: CellHost, td: HTMLElement, row: Row, col: Column,
     }
   });
   input.addEventListener("blur", () => finish(true));
-  input.focus();
-  if (selectAll) input.select();
-  else input.setSelectionRange(input.value.length, input.value.length);
+  placeCursor(input, start);
 }
 
-export function editLongText(host: CellHost, td: HTMLElement, row: Row, col: Column, selectAll = false) {
+export function editLongText(host: CellHost, td: HTMLElement, row: Row, col: Column, start: EditStart = "end") {
   const key = cellKey(row.id, col.id);
   const original = textOf(row, col);
   td.addClass("is-editing");
@@ -112,7 +122,7 @@ export function editLongText(host: CellHost, td: HTMLElement, row: Row, col: Col
   });
   const ta = pop.el.createEl("textarea", { cls: "odd-table-longtext-input", attr: { placeholder: "Write here…" } });
   holder.ta = ta;
-  ta.value = original;
+  ta.value = typeof start === "object" ? start.typed : original;
   holder.suggest = new LinkSuggest(host.app, ta, () => host.sourcePath());
   const mod = Platform.isMacOS ? "⌘" : "Ctrl";
   pop.el.createDiv({ cls: "odd-table-longtext-hint", text: `${mod}+Enter or click outside to finish` });
@@ -139,9 +149,7 @@ export function editLongText(host: CellHost, td: HTMLElement, row: Row, col: Col
   });
   grow();
   pop.place();
-  ta.focus();
-  if (selectAll) ta.select();
-  else ta.setSelectionRange(ta.value.length, ta.value.length);
+  placeCursor(ta, start);
 }
 
 export function editDate(host: CellHost, td: HTMLElement, row: Row, col: Column) {

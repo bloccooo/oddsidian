@@ -10,7 +10,8 @@ level checklist…). Never meant for big data.
   _New table_ command. It starts with a Name and a Tags column and three empty rows.
 - **Cells**: like a spreadsheet, a click **selects** a cell (⌘/Ctrl+C copies it, ⌘/Ctrl+V
   replaces it); a **second click** or a double-click edits it, the cursor at the end; **Enter**
-  edits it with its text all selected (typing replaces it).
+  edits it with its text all selected; just **typing** on a selected text or tags cell starts
+  editing it, replacing its text (tags: searching for what you type).
   - _Text_: one line. `**bold**`, `*italic*`, `[[links]]` (typing `[[` suggests files) and
     URLs. Escape cancels.
   - _Long text_: shows one line in the table (or more, see _Taller rows_); editing opens a small editor over the cell.

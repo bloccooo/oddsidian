@@ -5,6 +5,7 @@ import {
   type HoverPopover,
   Keymap,
   Notice,
+  Platform,
   Scope,
   TextFileView,
   type WorkspaceLeaf,
@@ -35,7 +36,7 @@ import {
   serializeTable,
   setCell
 } from "@oddsidian/shared/table";
-import { type Editing, editDate, editLongText, editText } from "./cell-editors";
+import { type EditStart, type Editing, editDate, editLongText, editText } from "./cell-editors";
 import { type CellRange, copyText, isManyCells, parseTsv, pasteCells, rangeBetween } from "./clipboard";
 import { type RememberedTags, openColumnPopover } from "./column-popover";
 import { type MenuHost, columnMenu, groupMenu, rowMenu } from "./menus";
@@ -138,6 +139,8 @@ export class TableView extends TextFileView implements HoverParent {
     this.registerDomEvent(this.contentEl, "mouseover", (e) => this.onLinkHover(e));
     // Several cells copied, pasted while typing in a cell: fill the cells instead.
     this.registerDomEvent(this.contentEl, "paste", (e) => this.onPasteInCell(e), true);
+    // Typing on a selected cell edits it, replacing its text (like a spreadsheet).
+    this.registerDomEvent(this.contentEl.ownerDocument, "keydown", (e) => this.onTypeKey(e));
     // A click outside the cells forgets the selection.
     this.registerDomEvent(this.contentEl, "mousedown", (e) => {
       if (!(e.target as HTMLElement).closest("td.odd-table-cell")) this.select(null);
@@ -920,6 +923,20 @@ export class TableView extends TextFileView implements HoverParent {
     else this.select({ row: rowId, col: colId });
   }
 
+  /** A letter, digit or symbol typed on a selected text or tags cell: edit it, starting with that. */
+  private onTypeKey(e: KeyboardEvent) {
+    const s = this.selection;
+    if (!s || this.editing || e.defaultPrevented || e.isComposing || this.typing()) return;
+    // Shortcuts aren't typing; ⌥ on a Mac and AltGr (Ctrl+Alt) on Windows type symbols like @.
+    const shortcut = e.metaKey || (e.ctrlKey && !e.altKey) || (e.altKey && !e.ctrlKey && !Platform.isMacOS);
+    if (e.key.length !== 1 || shortcut) return;
+    if (this.app.workspace.getActiveViewOfType(TableView) !== this) return;
+    const type = findColumn(this.table, s.anchor.col)?.type;
+    if (type !== "text" && type !== "longtext" && type !== "tags") return;
+    e.preventDefault();
+    this.startEdit(s.anchor.row, s.anchor.col, { typed: e.key });
+  }
+
   /** Enter on a selected cell edits it, its text all selected (typing replaces it). */
   private onEnterKey(e: KeyboardEvent) {
     const s = this.selection;
@@ -1039,8 +1056,8 @@ export class TableView extends TextFileView implements HoverParent {
     if (notes.length) new Notice(notes.join(" "));
   }
 
-  /** Opens a cell's editor. `selectAll`: its text starts selected (from the keyboard), else the cursor goes at the end. */
-  private startEdit(rowId: string, colId: string, selectAll = false) {
+  /** Opens a cell's editor (`start`: where the cursor goes, see EditStart). */
+  private startEdit(rowId: string, colId: string, start: EditStart = "end") {
     this.finishEditing(true); // may redraw the table, so look the cell up afterwards
     const row = findRow(this.table, rowId);
     const col = findColumn(this.table, colId);
@@ -1049,11 +1066,11 @@ export class TableView extends TextFileView implements HoverParent {
     this.select({ row: rowId, col: colId }); // also when moving with Enter / Tab
     switch (col.type) {
       case "text":
-        return editText(this.host, td, row, col, selectAll);
+        return editText(this.host, td, row, col, start);
       case "longtext":
-        return editLongText(this.host, td, row, col, selectAll);
+        return editLongText(this.host, td, row, col, start);
       case "tags":
-        return void new TagPicker(this.host, td, row, col);
+        return void new TagPicker(this.host, td, row, col, typeof start === "object" ? start.typed : "");
       case "date":
         return editDate(this.host, td, row, col);
       case "checkbox":
@@ -1118,7 +1135,7 @@ export class TableView extends TextFileView implements HoverParent {
   private goTo(target: CellRef | null) {
     if (!target) return;
     this.cellEls.get(cellKey(target.row, target.col))?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    this.startEdit(target.row, target.col, true);
+    this.startEdit(target.row, target.col, "all");
   }
 
   /** What the menus, the Sort / Filter panels and the cell editors work with (see their `*Host` types). */
