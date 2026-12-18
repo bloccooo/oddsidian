@@ -4,6 +4,7 @@ import { RIBBON_ORDER, type RibbonItem } from "@oddsidian/shared/ribbon";
 import { PRESENCE_PEOPLE_METHOD, type PersonStatus, type PresencePeople } from "@oddsidian/shared/identity";
 import { openPluginSettings, pluginMethod } from "@oddsidian/shared/obsidian";
 import { type App, Menu, setIcon } from "obsidian";
+import { peopleTooltip } from "./people-tooltip";
 
 const MAX_AVATARS = 4;
 
@@ -62,15 +63,8 @@ export class PeopleButton {
     if (others.length > MAX_AVATARS - 1) {
       stack.createDiv({ cls: "odd-people-more", text: `+${others.length - (MAX_AVATARS - 1)}` });
     }
-    const online = others.filter((p) => p.status !== "offline").length;
-    el.setAttr(
-      "aria-label",
-      presence
-        ? online
-          ? `${online} teammate${online === 1 ? "" : "s"} here`
-          : `You (${me.name}). ${presence.connection}`
-        : `You (${me.name})`
-    );
+    const nameOf = (id: string) => displayFor(everyone, { id }).name;
+    el.setAttr("aria-label", peopleTooltip(me.name, others, nameOf, presence?.connection ?? null));
   }
 
   private onClick(e: MouseEvent) {

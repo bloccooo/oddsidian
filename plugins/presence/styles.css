@@ -13,8 +13,14 @@
 .odd-presence-avatar + .odd-presence-avatar {
   margin-left: -5px;
 }
-.odd-presence-avatar.is-faded {
-  opacity: 0.45;
+/* A veil of the page colour, not opacity: overlapping see-through avatars show each other's edges. */
+.odd-presence-avatar.is-faded::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--background-primary);
+  opacity: 0.55;
 }
 .odd-presence-dot {
   position: absolute;

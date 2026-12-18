@@ -64,6 +64,7 @@
   align-items: center;
 }
 .odd-people-avatar {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -81,12 +82,22 @@
 .odd-people-avatar + .odd-people-avatar {
   margin-top: -6px;
 }
-.odd-people-avatar.is-idle {
+/* Faded with a veil of the ribbon colour, not opacity: the avatars overlap, and a see-through
+   one shows the edge of the one under it. */
+.odd-people-avatar.is-idle::after,
+.odd-people-avatar.is-offline::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ribbon-background, var(--background-secondary));
   opacity: 0.5;
 }
 .odd-people-avatar.is-offline {
-  opacity: 0.35;
   filter: grayscale(1);
+}
+.odd-people-avatar.is-offline::after {
+  opacity: 0.65;
 }
 .odd-people-more {
   margin-top: 2px;

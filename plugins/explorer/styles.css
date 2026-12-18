@@ -223,6 +223,19 @@ body.odd-minimal-properties .metadata-container:not(:hover):not(:focus-within) .
   font-weight: 600;
   box-shadow: 0 0 0 1.5px var(--background-secondary);
 }
+/* Faded avatars get a veil of the file list colour instead of opacity: they overlap, and a
+   see-through one shows the edge of its neighbour. */
+.odd-badge.mod-avatar.is-faded {
+  opacity: 1;
+}
+.odd-badge.mod-avatar.is-faded::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--background-secondary);
+  opacity: 0.55;
+}
 /* Several people on one row overlap a little. */
 .odd-badge.mod-avatar + .odd-badge.mod-avatar {
   margin-left: -6px;
